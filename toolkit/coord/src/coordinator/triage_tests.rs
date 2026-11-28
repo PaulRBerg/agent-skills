@@ -250,6 +250,63 @@ fn ineligible_repository_never_reaches_the_inventory_refresh() {
 }
 
 #[test]
+fn checkout_off_main_is_skipped_until_main_is_checked_out_again() {
+    let repo = repository(true);
+    let (coordinator, origin) = fixture(repo.path(), 100.0);
+    add_finding(&coordinator, repo.path(), "stale prose", 1.0);
+    let checkout = |arguments: &[&str]| {
+        assert!(
+            Command::new("git").arg("checkout").args(arguments).current_dir(repo.path()).status().unwrap().success()
+        );
+    };
+    let launcher = FakeLauncher::default();
+
+    for arguments in [["-q", "-b", "feature"], ["-q", "--detach", "main"]] {
+        checkout(&arguments);
+        assert_eq!(
+            coordinator.schedule_findings_triage_for(repo.path(), &origin, &launcher).unwrap(),
+            TriageSchedule::Skipped("branch"),
+            "{arguments:?}"
+        );
+    }
+    assert!(launcher.specs.lock().unwrap().is_empty());
+
+    checkout(&["-q", "main"]);
+    assert!(matches!(
+        coordinator.schedule_findings_triage_for(repo.path(), &origin, &launcher).unwrap(),
+        TriageSchedule::Launched { .. }
+    ));
+}
+
+#[test]
+fn active_or_queued_work_in_the_repository_blocks_the_launch_until_released() {
+    let repo = repository(true);
+    let (coordinator, origin) = fixture(repo.path(), 100.0);
+    add_finding(&coordinator, repo.path(), "stale prose", 1.0);
+    let root = crate::host::git_root(repo.path()).unwrap();
+    let holder = Identity { client: Client::Codex, session_id: "holder".to_owned() };
+    let waiter = Identity { client: Client::Codex, session_id: "waiter".to_owned() };
+    for (peer, expected) in [(&holder, OutcomeKind::Ready), (&waiter, OutcomeKind::Blocked)] {
+        register_peer(&coordinator, peer, &root);
+        assert_eq!(
+            coordinator.start_for(peer.clone(), "edit notes", &[PathBuf::from("NOTES.md")], &[], &root).unwrap().kind,
+            expected,
+        );
+    }
+    let launcher = FakeLauncher::default();
+    let schedule = || coordinator.schedule_findings_triage_for(repo.path(), &origin, &launcher).unwrap();
+
+    // Active work, then only queued work, keeps the repository non-quiescent.
+    assert_eq!(schedule(), TriageSchedule::Skipped("ineligible"));
+    coordinator.done_for(&holder, &root).unwrap();
+    assert_eq!(schedule(), TriageSchedule::Skipped("ineligible"));
+    assert!(launcher.specs.lock().unwrap().is_empty());
+
+    coordinator.done_for(&waiter, &root).unwrap();
+    assert!(matches!(schedule(), TriageSchedule::Launched { .. }));
+}
+
+#[test]
 fn launch_failure_writes_the_specific_reconcile_detail() {
     let repo = repository(true);
     let (coordinator, origin) = fixture(repo.path(), 100.0);

@@ -39,3 +39,4 @@ assert_cmd.workspace = true
 predicates.workspace = true
 proptest = "1.7"
 temp-env = "0.3"
+tokio = { version = "1.47", features = ["test-util"] }

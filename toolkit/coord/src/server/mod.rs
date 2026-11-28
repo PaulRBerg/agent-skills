@@ -516,24 +516,25 @@ mod tests {
         result.expect("shutdown must finish while the SSE client stays connected").unwrap();
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn shared_poller_polls_once_per_tick_regardless_of_subscriber_count() {
-        // Independently polling SSE clients would read `generation()` roughly
-        // twice as often with two subscribers as with one. The shared poller
-        // performs exactly one source poll per tick no matter how many
-        // subscribers are attached, so the counts below should match.
+        // Independently polling SSE clients would read `generation()` once
+        // per subscriber per tick. The shared poller reads it once per tick
+        // no matter how many subscribers are attached. The paused clock makes
+        // the tick count exact: ticks at 0, 1, 2, and 3 seconds, plus the one
+        // read the first snapshot refresh performs.
         async fn generation_reads_with(subscribers: usize) -> usize {
             let service = Arc::new(SnapshotService::new(Source::new(1)));
             let receivers: Vec<_> = (0..subscribers).map(|_| service.subscribe_poll()).collect();
-            tokio::time::sleep(Duration::from_millis(3_200)).await;
+            tokio::time::sleep(Duration::from_millis(3_500)).await;
             let reads = service.source.generation_reads.load(Ordering::SeqCst);
             drop(receivers);
             reads
         }
 
-        let (one, two) = tokio::join!(generation_reads_with(1), generation_reads_with(2));
-        assert!(one > 0, "expected at least one poll: one={one}");
-        assert!((one as i64 - two as i64).abs() <= 1, "one={one} two={two}");
+        for subscribers in [1, 2, 5] {
+            assert_eq!(generation_reads_with(subscribers).await, 5, "subscribers={subscribers}");
+        }
     }
 
     #[test]

@@ -220,6 +220,62 @@ fn rule_b_unconfirmed_without_active_delegate_row_stays_ready() {
     let _ = host.wait();
 }
 
+/// Rule (b) is confirmed only by the ledger: the same Codex subagent
+/// environment that stays `READY` above is rejected while the root has an
+/// active delegate row, and accepted again once that delegate stops.
+#[test]
+fn rule_b_active_delegate_row_rejects_lifecycle_commands_until_the_delegate_stops() {
+    let fixture = Fixture::new();
+    let mut host = spawn_synthetic_host(&fixture, "root");
+    assert_strong_session(&fixture, "root");
+    let subagent_hook = |event: &str| {
+        let mut hook = fixture
+            .command()
+            .args(["hook", "codex"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("run hook");
+        let payload = json!({
+            "hook_event_name": event,
+            "session_id": "root",
+            "cwd": fixture.root,
+            "transcript_path": "opaque:child",
+            "agent_id": "child",
+        });
+        hook.stdin.take().unwrap().write_all(payload.to_string().as_bytes()).unwrap();
+        assert!(hook.wait().expect("hook exit").success(), "{event} hook failed");
+    };
+    let subagent = |arguments: &[&str]| {
+        fixture
+            .command()
+            .env("CODEX_SESSION_ID", "root")
+            .env("CODEX_THREAD_ID", "child")
+            .args(arguments)
+            .output()
+            .expect("run ai-coord as a Codex subagent")
+    };
+
+    subagent_hook("SubagentStart");
+    for arguments in [&["start", "x", "README.md"][..], &["draft", "x", "README.md"], &["wait", "-t", "1"], &["done"]] {
+        let rejected = subagent(arguments);
+        let stderr = String::from_utf8_lossy(&rejected.stderr);
+        assert_eq!(rejected.status.code(), Some(64), "{arguments:?}: stderr={stderr}");
+        assert!(stderr.contains("delegate of codex/root"), "{arguments:?}: stderr={stderr}");
+    }
+    // Delegate-safe commands stay available under the confirmed signal.
+    let touched = subagent(&["touched"]);
+    assert_eq!(touched.status.code(), Some(0), "stderr={}", String::from_utf8_lossy(&touched.stderr));
+
+    subagent_hook("SubagentStop");
+    let start = subagent(&["start", "x", "README.md"]);
+    assert_eq!(start.status.code(), Some(0), "stderr={}", String::from_utf8_lossy(&start.stderr));
+    assert_eq!(String::from_utf8_lossy(&start.stdout), "READY\tREADME.md\n");
+
+    let _ = host.kill();
+    let _ = host.wait();
+}
+
 /// The guard sits only on `lifecycle_identity()`, which the lifecycle-claim
 /// and recommendation-mutation commands use; every other `required_identity()` caller —
 /// including `touched` (explicitly permitted for delegates by the
@@ -241,6 +297,36 @@ fn rule_a_delegate_environment_still_allows_touched_and_inbox_but_rejects_start(
         fixture.command().envs(delegate_env).args(["start", "x", "README.md"]).output().expect("run ai-coord start");
     assert_eq!(start.status.code(), Some(64), "stderr={}", String::from_utf8_lossy(&start.stderr));
     assert!(String::from_utf8_lossy(&start.stderr).contains("delegate of codex/parent"));
+}
+
+#[test]
+fn rule_a_delegate_environment_rejects_every_lifecycle_command() {
+    let fixture = Fixture::new();
+    let other = tempfile::tempdir().expect("second repository");
+    let init = Command::new("git").args(["init", "--quiet"]).current_dir(other.path()).output().expect("git init");
+    assert!(init.status.success(), "git init: {}", String::from_utf8_lossy(&init.stderr));
+    let first = fixture.root.join("README.md");
+    let second = other.path().join("README.md");
+    let (first, second) = (first.to_str().unwrap(), second.to_str().unwrap());
+    let delegate_env = [("AI_COORD_CLIENT", "codex"), ("AI_COORD_SESSION_ID", "parent"), ("CODEX_SESSION_ID", "child")];
+
+    for arguments in [
+        &["draft", "x", "README.md"][..],
+        &["draft", "--name", "plan", "x", "README.md"],
+        &["start", "--draft"],
+        &["bundle", "draft", "x", first, second],
+        &["bundle", "start", "x", first, second],
+        &["bundle", "start", "--draft"],
+        &["wait", "-t", "1"],
+        &["done"],
+    ] {
+        let rejected = fixture.command().envs(delegate_env).args(arguments).output().expect("run lifecycle command");
+        let stderr = String::from_utf8_lossy(&rejected.stderr);
+        assert_eq!(rejected.status.code(), Some(64), "{arguments:?}: stderr={stderr}");
+        assert!(stderr.contains("delegate of codex/parent"), "{arguments:?}: stderr={stderr}");
+    }
+    assert_eq!(fixture.json_status()["work"], json!([]));
+    assert_eq!(fixture.json_status()["drafts"], json!([]));
 }
 
 #[test]
