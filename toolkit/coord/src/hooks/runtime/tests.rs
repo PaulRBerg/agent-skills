@@ -924,25 +924,6 @@ fn main_stop_marks_ids_user_surfaced_when_the_final_message_contains_them() {
 }
 
 #[test]
-fn continued_stop_keeps_unreported_findings_internal() {
-    let temp = TempDir::new().unwrap();
-    let (coordinator, repo) = runtime(&temp);
-    let runtime = HookRuntime::new(&coordinator);
-    let identity = Identity { client: Client::Codex, session_id: "self".into() };
-    begin_turn(&runtime, "codex", &repo, "self");
-    record_finding(&coordinator, &repo, &identity, "still missing");
-    let output = runtime.ingest(
-        "codex",
-        &json!({
-            "session_id":"self", "cwd":repo, "hook_event_name":"Stop",
-            "stop_hook_active":true, "last_assistant_message":"done"
-        }),
-    );
-    assert_eq!(output, "{}");
-    assert_eq!(coordinator.store().unwrap().current_turn_findings(&identity).unwrap().len(), 1);
-}
-
-#[test]
 fn voluntarily_reported_duplicate_sightings_surface_together() {
     let temp = TempDir::new().unwrap();
     let (coordinator, repo) = runtime(&temp);

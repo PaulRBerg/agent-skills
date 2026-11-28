@@ -284,7 +284,7 @@ fn coordination_commands_preserve_tsv_outputs_and_embedded_codes() {
 }
 
 #[test]
-fn baseline_and_touched_outputs_preserve_sorted_machine_contracts() {
+fn baseline_touched_and_scope_outputs_preserve_machine_contracts() {
     let fixture = Fixture::new();
     let mut host = spawn_synthetic_host(&fixture, "machine-output-host");
     assert_strong_session(&fixture, "machine-output-host");
@@ -825,13 +825,18 @@ fn direct_start_rejects_a_directory_scope_before_opening_an_incompatible_or_unre
     connection.pragma_update(None, "user_version", 17).unwrap();
     drop(connection);
 
-    let output = fixture.output(&["start", "regenerate all reports", "src"]);
-    output.assert().failure().code(64);
-    output.assert().stdout(predicate::str::is_empty());
-    assert!(
-        String::from_utf8_lossy(&output.stderr)
-            .contains("re-run: ai-coord start --recursive 'src' 'regenerate all reports'")
-    );
+    for unreadable in [false, true] {
+        if unreadable {
+            fs::write(fixture.state.join("state.db"), b"not a database").unwrap();
+        }
+        let output = fixture.output(&["start", "regenerate all reports", "src"]);
+        output.assert().failure().code(64);
+        output.assert().stdout(predicate::str::is_empty());
+        assert!(
+            String::from_utf8_lossy(&output.stderr)
+                .contains("re-run: ai-coord start --recursive 'src' 'regenerate all reports'")
+        );
+    }
 }
 
 #[test]

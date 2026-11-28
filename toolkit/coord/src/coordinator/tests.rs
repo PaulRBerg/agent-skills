@@ -388,7 +388,7 @@ fn draft_promotion_modes_reject_mismatches_without_mutating_the_draft() {
 }
 
 #[test]
-fn sweep_draft_promotion_rejects_a_stale_draft_after_replacement() {
+fn draft_promotion_rejects_a_stale_draft_after_replacement() {
     let owner = identity("owner");
     let (_temp, roots, coordinator) = fixture(1, &[(&owner, 0, 22)]);
     coordinator.draft_for(owner.clone(), None, "old", &[PathBuf::from("old.rs")], &[], &roots[0]).unwrap();
@@ -572,7 +572,7 @@ fn blocked_expansion_through_draft_promotion_keeps_the_draft() {
 
 #[cfg(unix)]
 #[test]
-fn sweep_bundle_draft_revalidates_physical_repository_roots() {
+fn bundle_draft_revalidates_physical_repository_roots() {
     let owner = identity("owner");
     let (temp, roots, coordinator) = fixture(2, &[(&owner, 1, 23)]);
     coordinator
@@ -705,7 +705,7 @@ fn wait_returns_released_when_replacement_drops_the_observed_repository_claim() 
 }
 
 #[test]
-fn sweep_ordinary_start_rechecks_repository_after_inventory_refresh() {
+fn ordinary_start_rechecks_repository_after_inventory_refresh() {
     let owner = identity("owner");
     let (temp, roots) = repos(2);
     let mut store = Store::open(temp.path().join("state.db")).unwrap();
@@ -995,7 +995,7 @@ fn repo_filtered_snapshot_includes_the_complete_claim_vector() {
 }
 
 #[test]
-fn sweep_repo_message_targets_include_bundle_peers_once_and_exclude_the_sender() {
+fn repo_message_targets_include_bundle_peers_once_and_exclude_the_sender() {
     let sender = identity("sender");
     let bundled = identity("bundled");
     let local = identity("local");

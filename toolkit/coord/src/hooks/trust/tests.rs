@@ -120,6 +120,16 @@ fn retries_three_fresh_discoveries_only_on_config_version_conflict() {
         transcripts.push(server.writes.clone());
         servers.push(server);
     }
+    let other_failure = FakeTransport::from_results([
+        ok(1, json!({})),
+        ok(2, hooks_response(&fixture.hooks_path, "untrusted", "hash")),
+        ok(3, config_response(&fixture.config_path(), "v1")),
+        error(4, json!({ "code": -32600 })),
+    ]);
+    let mut runtime = FakeRuntime::new([other_failure]);
+    assert!(!trust_codex_hooks_with(&mut runtime, &fixture.hooks_path).unwrap_err().version_conflict);
+    assert_eq!(runtime.connects, 1);
+
     let mut runtime = FakeRuntime::new(servers);
 
     let error = trust_codex_hooks_with(&mut runtime, &fixture.hooks_path).unwrap_err();

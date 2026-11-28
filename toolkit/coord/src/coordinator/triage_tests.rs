@@ -180,7 +180,7 @@ fn add_finding_at(
 }
 
 #[test]
-fn exact_opt_in_branch_and_work_guards_control_launch() {
+fn opt_in_repository_launches_with_triager_identity_and_disabled_repository_is_skipped() {
     let repo = repository(true);
     let (coordinator, origin) = fixture(repo.path(), 100.0);
     add_finding(&coordinator, repo.path(), "stale prose", 1.0);
@@ -506,7 +506,7 @@ fn fixed_result_cannot_claim_an_unapproved_safe_document() {
 }
 
 #[test]
-fn sweep_safe_document_scopes_exclude_tracked_symlinks_to_code() {
+fn safe_document_scopes_exclude_tracked_symlinks_to_code() {
     let repo = repository(true);
     fs::remove_file(repo.path().join("README.md")).unwrap();
     std::os::unix::fs::symlink("src/lib.rs", repo.path().join("README.md")).unwrap();
@@ -527,7 +527,7 @@ fn sweep_safe_document_scopes_exclude_tracked_symlinks_to_code() {
 }
 
 #[test]
-fn sweep_triage_child_is_reaped_when_prompt_delivery_fails() {
+fn triage_child_is_reaped_when_prompt_delivery_fails() {
     let mut command = Command::new("sh");
     command.args(["-c", "exec 0<&-; exec sleep 30"]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
     configure_process_group(&mut command);
@@ -540,7 +540,7 @@ fn sweep_triage_child_is_reaped_when_prompt_delivery_fails() {
 }
 
 #[test]
-fn sweep_triage_child_preserves_success_after_prompt_delivery() {
+fn triage_child_preserves_success_after_prompt_delivery() {
     let mut command = Command::new("sh");
     command.args(["-c", "cat >/dev/null"]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
     configure_process_group(&mut command);
@@ -559,7 +559,7 @@ fn sweep_triage_child_preserves_success_after_prompt_delivery() {
 }
 
 #[test]
-fn sweep_triage_deadline_interrupts_blocked_prompt_and_reaps_the_process_group() {
+fn triage_deadline_interrupts_blocked_prompt_and_reaps_the_process_group() {
     let mut command = Command::new("sh");
     command.args(["-c", "sleep 30 & wait"]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null());
     configure_process_group(&mut command);

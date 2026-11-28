@@ -309,7 +309,7 @@ fn initialization_is_concurrency_safe() {
 }
 
 #[test]
-fn prompt_waiver_updates_are_atomic_and_observers_preserve_them() {
+fn prompt_waiver_updates_bump_generation_and_observers_preserve_them() {
     let temporary = tempdir().unwrap();
     let mut store = Store::open(temporary.path().join("state.db")).unwrap();
     let owner = identity(Client::Codex, "owner");
@@ -1670,13 +1670,14 @@ fn touched_paths_are_bounded_sorted_and_report_eviction() {
     let mut store = Store::open(temporary.path().join("state.db")).unwrap();
     let owner = identity(Client::Codex, "owner");
     store.upsert_session(&session_update(&owner, 0.0)).unwrap();
-    let paths = (0..1_005).map(|index| format!("src/{index:04}.rs")).collect::<Vec<_>>();
+    let paths = (0..1_005).rev().map(|index| format!("src/{index:04}.rs")).collect::<Vec<_>>();
 
     store.record_touched(&owner, "/repo", &paths, 1.0).unwrap();
 
     let touched = store.touched(&owner, "/repo").unwrap();
     assert!(touched.truncated);
     assert_eq!(touched.paths.len(), 1_000);
+    assert!(touched.paths.is_sorted());
     assert_eq!(touched.paths.first().map(String::as_str), Some("src/0005.rs"));
     assert_eq!(touched.paths.last().map(String::as_str), Some("src/1004.rs"));
 }

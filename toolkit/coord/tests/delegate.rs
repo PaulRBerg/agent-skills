@@ -163,6 +163,18 @@ fn rule_a_override_with_differing_host_identity_leaves_read_only_commands_unaffe
         .expect("run ai-coord status");
     let code = status.status.code().expect("status exit code");
     assert!(matches!(code, 0 | 2), "status exit code: {code}; stderr={}", String::from_utf8_lossy(&status.stderr));
+
+    for command in ["baseline", "scope", "trailer"] {
+        let output = fixture
+            .command()
+            .env("AI_COORD_CLIENT", "codex")
+            .env("AI_COORD_SESSION_ID", "parent")
+            .env("CODEX_SESSION_ID", "child")
+            .arg(command)
+            .output()
+            .expect("run read-only ai-coord command");
+        assert_eq!(output.status.code(), Some(0), "{command}: stderr={}", String::from_utf8_lossy(&output.stderr));
+    }
 }
 
 #[test]
