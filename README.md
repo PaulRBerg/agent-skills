@@ -1,5 +1,9 @@
 # Agent Skills
 
+<!-- yarkr:badges:start -->
+[![Indexed on Yarkr](https://api.yarkr.com/functions/v1/api/api/v1/badges/repos/PaulRBerg/agent-skills/version.svg)](https://yarkr.com/arks/paulrberg/agent-skills)
+<!-- yarkr:badges:end -->
+
 PRB's collection of AI agent skills and the CLIs they rely on. Designed to work across agents, but primarily built for
 [Claude Code](https://claude.com/product/claude-code) and [Codex](https://github.com/openai/codex).
 
@@ -27,6 +31,40 @@ cargo +nightly install --locked --git https://github.com/PaulRBerg/agent-skills 
 
 From a clone, `just toolkit::install-cli` installs the supported CLIs into `~/.local/bin`. See
 [toolkit installation](toolkit/README.md#installation) for prerequisites and Linux clipboard setup.
+
+<!-- yarkr:install:start -->
+## Install with Yarkr
+
+This repo is indexed on [Yarkr](https://yarkr.com/arks/paulrberg/agent-skills) as the ark [paulrberg/agent-skills](https://yarkr.com/arks/paulrberg/agent-skills), so its skills install into Claude Code, Codex, Cursor and other agent harnesses with one command.
+
+### CLI
+
+Install the whole ark, which Yarkr keeps equal to this repo:
+
+```bash
+npx yarkr-cli sync paulrberg/agent-skills
+```
+
+Or add individual skills:
+
+```bash
+npx yarkr-cli add skill:paulrberg/agent-skills/agents-brain
+npx yarkr-cli add skill:paulrberg/agent-skills/agents-docs
+npx yarkr-cli add skill:paulrberg/agent-skills/agents-introspection
+```
+
+No Node.js? `curl -fsSL https://yarkr.com/install.sh | sh` (macOS, Linux) or `irm https://yarkr.com/install.ps1 | iex` (Windows PowerShell) installs `yarkr` as a standalone binary; then type `yarkr` in place of `npx yarkr-cli`.
+
+### MCP
+
+Connect your agent to the ark over MCP:
+
+```bash
+npx yarkr-cli mcp add paulrberg/agent-skills
+```
+
+Or point any MCP client at `https://api.yarkr.com/functions/v1/api/mcp/o/paulrberg/agent-skills`.
+<!-- yarkr:install:end -->
 
 ## Skills
 
