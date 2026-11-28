@@ -117,68 +117,70 @@ impl JsoncDocument {
 
     pub(crate) fn insert_member(&self, object: &ObjectNode, key: &str, value: &Value) -> Result<Self, JsoncError> {
         let indentation = container_indentation(&self.text, object.opening, object.closing);
-        let child_indentation = format!("{indentation}  ");
         let member = format!(
             "{}: {}",
             serde_json::to_string(key).expect("string serializes"),
-            render_value(value, &child_indentation)
+            render_value(value, &format!("{indentation}  "))
         );
-        if let Some(last) = object.members.last() {
-            let document =
-                if last.comma.is_none() { self.replace(last.value.end, last.value.end, ",")? } else { self.clone() };
-            let object = find_object(&document.root, object.opening).expect("object survives insertion");
-            let suffix = if last.comma.is_some() { "," } else { "" };
-            document.insert_before_closing(object, &format!("{member}{suffix}"))
-        } else {
-            self.insert_before_closing(object, &member)
-        }
+        let last = object.members.last().map(|last| (last.value.end, last.comma));
+        self.append_entry(object.opening, object.closing, last, &member)
     }
 
     pub(crate) fn append_element(&self, array: &ArrayNode, value: &Value) -> Result<Self, JsoncError> {
         let indentation = container_indentation(&self.text, array.opening, array.closing);
-        let child_indentation = format!("{indentation}  ");
-        let element = render_value(value, &child_indentation);
-        if let Some(last) = array.elements.last() {
-            let document =
-                if last.comma.is_none() { self.replace(last.value.end, last.value.end, ",")? } else { self.clone() };
-            let array = find_array(&document.root, array.opening).expect("array survives insertion");
-            let suffix = if last.comma.is_some() { "," } else { "" };
-            document.insert_before_closing_array(array, &format!("{element}{suffix}"))
-        } else {
-            self.insert_before_closing_array(array, &element)
-        }
+        let element = render_value(value, &format!("{indentation}  "));
+        let last = array.elements.last().map(|last| (last.value.end, last.comma));
+        self.append_entry(array.opening, array.closing, last, &element)
     }
 
     pub(crate) fn remove_member(&self, object: &ObjectNode, index: usize) -> Result<Self, JsoncError> {
         let member = &object.members[index];
-        if let Some(comma) = member.comma {
-            self.replace(member.start, comma + 1, "")
-        } else if index > 0 {
-            let previous = &object.members[index - 1];
-            self.replace(previous.comma.expect("preceding member has comma"), member.end, "")
-        } else {
-            self.replace(member.start, member.end, "")
-        }
+        let previous_comma =
+            index.checked_sub(1).map(|previous| object.members[previous].comma.expect("preceding member has comma"));
+        self.remove_entry(member.start, member.end, member.comma, previous_comma)
     }
 
     pub(crate) fn remove_element(&self, array: &ArrayNode, index: usize) -> Result<Self, JsoncError> {
         let element = &array.elements[index];
-        if let Some(comma) = element.comma {
-            self.replace(element.start, comma + 1, "")
-        } else if index > 0 {
-            let previous = &array.elements[index - 1];
-            self.replace(previous.comma.expect("preceding element has comma"), element.end, "")
-        } else {
-            self.replace(element.start, element.end, "")
+        let previous_comma =
+            index.checked_sub(1).map(|previous| array.elements[previous].comma.expect("preceding element has comma"));
+        self.remove_entry(element.start, element.end, element.comma, previous_comma)
+    }
+
+    /// Append `rendered` after the container's last entry, whose value end and
+    /// trailing comma are `last`. A missing separator is added after that value,
+    /// and an existing trailing comma stays trailing after the new entry.
+    fn append_entry(
+        &self,
+        opening: usize,
+        closing: usize,
+        last: Option<(usize, Option<usize>)>,
+        rendered: &str,
+    ) -> Result<Self, JsoncError> {
+        match last {
+            None => self.insert_before(opening, closing, rendered),
+            Some((_, Some(_))) => self.insert_before(opening, closing, &format!("{rendered},")),
+            // The inserted comma precedes `closing`, shifting it by one byte.
+            Some((value_end, None)) => {
+                self.replace(value_end, value_end, ",")?.insert_before(opening, closing + 1, rendered)
+            }
         }
     }
 
-    fn insert_before_closing(&self, object: &ObjectNode, rendered: &str) -> Result<Self, JsoncError> {
-        self.insert_before(object.opening, object.closing, rendered)
-    }
-
-    fn insert_before_closing_array(&self, array: &ArrayNode, rendered: &str) -> Result<Self, JsoncError> {
-        self.insert_before(array.opening, array.closing, rendered)
+    /// Remove an entry with its own comma, or else with the preceding entry's
+    /// comma, so the container stays well-formed.
+    fn remove_entry(
+        &self,
+        start: usize,
+        end: usize,
+        comma: Option<usize>,
+        previous_comma: Option<usize>,
+    ) -> Result<Self, JsoncError> {
+        match (comma, previous_comma) {
+            (Some(comma), _) => self.replace(start, comma + 1, ""),
+            (None, Some(previous_comma)) => self.replace(previous_comma, end, ""),
+            (None, None) => self.replace(start, end, ""),
+        }
     }
 
     fn insert_before(&self, opening: usize, closing: usize, rendered: &str) -> Result<Self, JsoncError> {
@@ -399,24 +401,6 @@ impl Parser<'_> {
     }
     fn error(&self, message: &str) -> JsoncError {
         JsoncError::Parse { position: self.index, message: message.to_owned() }
-    }
-}
-
-fn find_object(node: &ValueNode, opening: usize) -> Option<&ObjectNode> {
-    match &node.kind {
-        NodeKind::Object(object) if object.opening == opening => Some(object),
-        NodeKind::Object(object) => object.members.iter().find_map(|member| find_object(&member.value, opening)),
-        NodeKind::Array(array) => array.elements.iter().find_map(|element| find_object(&element.value, opening)),
-        NodeKind::Scalar(_) => None,
-    }
-}
-
-fn find_array(node: &ValueNode, opening: usize) -> Option<&ArrayNode> {
-    match &node.kind {
-        NodeKind::Object(object) => object.members.iter().find_map(|member| find_array(&member.value, opening)),
-        NodeKind::Array(array) if array.opening == opening => Some(array),
-        NodeKind::Array(array) => array.elements.iter().find_map(|element| find_array(&element.value, opening)),
-        NodeKind::Scalar(_) => None,
     }
 }
 

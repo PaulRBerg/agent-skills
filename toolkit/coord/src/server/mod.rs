@@ -79,9 +79,7 @@ pub(crate) trait SnapshotSource: Send + Sync + 'static {
 
 pub(crate) struct SnapshotService<S> {
     source: Arc<S>,
-    cache_ttl: Duration,
     cache: Mutex<Option<CachedSnapshot>>,
-    now: Arc<dyn Fn() -> SystemTime + Send + Sync>,
     shutdown: watch::Sender<bool>,
     /// Latest snapshot published by the shared background poller; `None`
     /// until the first successful poll. Every SSE stream subscribes to this
@@ -99,27 +97,21 @@ struct CachedSnapshot {
 
 impl<S: SnapshotSource> SnapshotService<S> {
     pub(crate) fn new(source: S) -> Self {
-        Self::with_cache_ttl(source, Duration::from_secs(CACHE_SECONDS))
-    }
-
-    pub(crate) fn with_cache_ttl(source: S, cache_ttl: Duration) -> Self {
         Self {
             source: Arc::new(source),
-            cache_ttl,
             cache: Mutex::new(None),
-            now: Arc::new(SystemTime::now),
             shutdown: watch::channel(false).0,
             poll_tx: watch::channel(None).0,
             poll_task: Mutex::new(None),
         }
     }
 
-    /// Return the process-wide cached snapshot, refreshing at most once per two
-    /// seconds in the normal constructor.
+    /// Return the process-wide cached snapshot, refreshing at most once per
+    /// [`CACHE_SECONDS`].
     pub(crate) fn snapshot(&self) -> Result<DashboardSnapshotV2> {
         let mut cache = self.cache.lock().expect("snapshot cache lock poisoned");
         if let Some(cached) = cache.as_ref() &&
-            cached.refreshed_at.elapsed() < self.cache_ttl
+            cached.refreshed_at.elapsed() < Duration::from_secs(CACHE_SECONDS)
         {
             return Ok(cached.payload.clone());
         }
@@ -130,7 +122,7 @@ impl<S: SnapshotSource> SnapshotService<S> {
         let payload = DashboardSnapshotV2 {
             snapshot: self.source.snapshot()?,
             messages: self.source.messages()?,
-            generated_at: rfc3339_utc((self.now)()),
+            generated_at: rfc3339_utc(SystemTime::now()),
             generation,
         };
         *cache = Some(CachedSnapshot { refreshed_at: Instant::now(), payload: payload.clone() });
@@ -340,11 +332,6 @@ fn should_send(last_generation: Option<u64>, generation: u64, since_last_send: D
 }
 
 /// Encode the exact named event framing used by the dashboard EventSource.
-#[cfg(test)]
-pub(crate) fn sse_snapshot_frame(payload: &impl Serialize) -> Result<String> {
-    Ok(format!("event: snapshot\ndata: {}\n\n", compact_json(payload)?))
-}
-
 fn sse_snapshot_event(payload: &impl Serialize) -> Result<Event> {
     Ok(Event::default().event("snapshot").data(compact_json(payload)?))
 }
@@ -455,18 +442,18 @@ mod tests {
         }
     }
 
-    #[test]
-    fn exact_sse_frame_is_named_and_compact() {
-        assert_eq!(
-            sse_snapshot_frame(&json!({ "generation": 7 })).unwrap(),
-            "event: snapshot\ndata: {\"generation\":7}\n\n"
-        );
+    #[tokio::test]
+    async fn exact_sse_frame_is_named_and_compact() {
+        let event = sse_snapshot_event(&json!({ "generation": 7 })).unwrap();
+        let body = Sse::new(stream! { yield Ok::<Event, Infallible>(event); }).into_response().into_body();
+        let frame = axum::body::to_bytes(body, usize::MAX).await.unwrap();
+        assert_eq!(frame, "event: snapshot\ndata: {\"generation\":7}\n\n");
     }
 
     #[test]
     fn snapshots_share_the_cache_but_generation_does_not() {
         let source = Source::new(3);
-        let service = SnapshotService::with_cache_ttl(source, Duration::from_secs(2));
+        let service = SnapshotService::new(source);
         let first = service.snapshot().unwrap();
         let second = service.snapshot().unwrap();
         assert_eq!(first, second);
@@ -476,7 +463,7 @@ mod tests {
     }
 
     #[test]
-    fn sweep_snapshot_generation_does_not_acknowledge_changes_during_collection() {
+    fn snapshot_generation_does_not_acknowledge_changes_during_collection() {
         let mut source = Source::new(3);
         source.bump_on_snapshot = true;
         let service = SnapshotService::new(source);
@@ -486,7 +473,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sweep_server_rejects_non_loopback_binding() {
+    async fn server_rejects_non_loopback_binding() {
         for host in ["0.0.0.0", "::", "192.0.2.1"] {
             let error = tokio::time::timeout(Duration::from_millis(250), serve(BrokenSource, host, 0))
                 .await
@@ -497,7 +484,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sweep_shutdown_closes_live_sse_streams() {
+    async fn shutdown_closes_live_sse_streams() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let service = SnapshotService::new(Source::new(1));
@@ -530,7 +517,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sweep_shared_poller_polls_once_per_tick_regardless_of_subscriber_count() {
+    async fn shared_poller_polls_once_per_tick_regardless_of_subscriber_count() {
         // Independently polling SSE clients would read `generation()` roughly
         // twice as often with two subscribers as with one. The shared poller
         // performs exactly one source poll per tick no matter how many
@@ -563,7 +550,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sweep_server_rejects_a_forged_host_header() {
+    async fn server_rejects_a_forged_host_header() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let listener = TcpListener::bind((DEFAULT_HOST, 0)).await.unwrap();
@@ -584,7 +571,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sweep_server_rejects_a_missing_host_header() {
+    async fn server_rejects_a_missing_host_header() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let listener = TcpListener::bind((DEFAULT_HOST, 0)).await.unwrap();
@@ -611,7 +598,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sweep_server_accepts_loopback_host_header_variants() {
+    async fn server_accepts_loopback_host_header_variants() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         for host_header in ["127.0.0.1", "LOCALHOST:9999", "[::1]:4477"] {
@@ -637,7 +624,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn snapshot_and_404_are_json() {
+    async fn snapshot_404_and_500_responses_are_json() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let listener = TcpListener::bind((DEFAULT_HOST, 0)).await.unwrap();
