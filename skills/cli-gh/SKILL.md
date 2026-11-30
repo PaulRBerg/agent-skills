@@ -100,7 +100,11 @@ Use this workflow when the user asks why CI fails or asks to fix a failing run. 
   `gh config set clipboard disabled`.
 - `gh auth login --expiring` (2.103+) prefers expiring OAuth tokens that `gh` refreshes. To prefer them on every
   sign-in, run `gh config set expiring_credentials enabled`. Run `gh auth token` each time you need a token. Never cache
-  its output. `GH_TOKEN` and `GITHUB_TOKEN` values never refresh.
+  its output. `GH_TOKEN` and `GITHUB_TOKEN` values never refresh. From 2.106.0, on GitHub Enterprise Server before 3.23,
+  `gh` falls back to a non-expiring token with a warning.
+- In 2.106.0+, `gh auth logout` revokes the account's GitHub CLI OAuth token on GitHub. It also removes saved HTTPS
+  credentials for the host from Git credential helpers. Copies of that token elsewhere stop working. Treat logout as an
+  external mutation that needs authorization. `--no-revoke` removes only local credentials and leaves the token valid.
 - `gh auth status` refreshes an expired or near-expiry refreshable token unless you pass `--no-refresh`. With that flag,
   2.103.3+ reports the token as expired, not invalid. To renew it, run the command without the flag. Do not run
   `gh auth refresh` for this case.

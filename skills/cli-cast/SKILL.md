@@ -288,6 +288,10 @@ Cast 1.10.0+ supports Tempo T14 configurable accounts. Apply these rules to them
   Before that approval, review the decoded unsigned transaction.
 - `cast wallet assemble` builds the signed transaction from owner signatures. `cast publish` broadcasts it.
 
+`cast keychain authorize`, `revoke`, and other keychain subcommands that change onchain state sign and submit. Apply the
+same phases to them. In Cast 1.10.1+, they check the root signer against `--from` or `ETH_FROM`. A signer mismatch
+fails. Fix the sender or root signer. Do not remove `--from` to bypass the check.
+
 Pass the selected fees explicitly. EIP-1559 uses `--gas-price` and `--priority-gas-price`. A fixed legacy policy uses
 `--legacy --gas-price` without `--priority-gas-price`. Under the default Ethereum policy, use the reviewed Rabby Slow
 pair.

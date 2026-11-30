@@ -17,6 +17,8 @@ import { RegistryProvider, useAtomSet, useAtomValue } from "@effect/atom-react";
 
 - `Atom.make(value)` creates writable state. `Atom.make(get => value)` creates derived state.
 - An Effect or Stream passed to `Atom.make` produces an `AsyncResult` (v3 `Result`), not the raw success value.
+- From 4.1.6, a Stream atom that completes without emitting fails with `Cause.NoSuchElementError` and keeps
+  `previousSuccess`. Handle that failure when an empty run is a valid state.
 - Use `Atom.family` for stable parameterized atoms and `Atom.keepAlive` only when state must outlive component mounts.
 - When atoms need an Effect runtime with services, use `Atom.runtime(layer)`. Its `atom`, `fn`, and `pull` accept
   Effects requiring those services.

@@ -40,7 +40,7 @@ selects another available browser integration, follow its tool contract.
   authorization.
 
 For released tool behavior, consult the
-[upstream tool reference](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/chrome-devtools-mcp-v1.13.0/docs/tool-reference.md).
+[upstream tool reference](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/chrome-devtools-mcp-v1.14.0/docs/tool-reference.md).
 The current session's schemas determine which tools and parameters are available.
 
 ## Reference Routing
@@ -113,15 +113,17 @@ the requested result, then close only those tabs unless the user asked to leave 
   that page. Use `handle_dialog` only on a page that this task owns or depends on, within the task's authority.
 - Prefer `fill_form` for batches of inputs, selects, checkboxes, and radio buttons. For `upload_file`, use the current
   `filePaths` array schema with task-authorized files on the browser host.
-- For CSS cascade questions, use `get_css_styles` with a UID from a fresh snapshot. Paginate with `pageIdx` and
-  `pageSize` to inspect additional matched and inherited rules.
+- For CSS cascade questions, use `get_css_styles` with a UID from a fresh snapshot. Its first entry shows the element's
+  computed styles. To add unmatched properties to that entry, pass them in `computedProperties`. Paginate with `pageIdx`
+  and `pageSize` to inspect additional matched and inherited rules.
 - For a screenshot, pass `uid` to capture one element when only that element matters. Pass `filePath` when the image is
   evidence for the user rather than input for your next decision. Accept wrapper screenshot defaults. Request
-  `format: "png"` when lossless output is required. PNG, `fullPage`, and `filePath` cannot bypass the wrapper's
-  1600-pixel width and height caps. Full-resolution output requires an authorized wrapper configuration change. A
-  `fullPage` capture of a page with CSS animations can show blank or stale regions, especially in a background tab,
-  while computed styles report the finished state. To verify an animated end state, scroll the region into view and take
-  a viewport screenshot, or emulate `prefersReducedMotion: "reduce"` before the capture.
+  `format: "png"` when lossless output is required. For a transparent background, pass `omitBackground: true` with PNG
+  or WebP. PNG, `fullPage`, and `filePath` cannot bypass the wrapper's 1600-pixel width and height caps. Full-resolution
+  output requires an authorized wrapper configuration change. A `fullPage` capture of a page with CSS animations can
+  show blank or stale regions, especially in a background tab, while computed styles report the finished state. To
+  verify an animated end state, scroll the region into view and take a viewport screenshot, or emulate
+  `prefersReducedMotion: "reduce"` before the capture.
 - Paginate and filter console, network, memory, and other high-volume results.
 - To change the rendered size, use `emulate` with `viewport`. Use `resize_page` only when the OS window size itself
   matters. It fails with `Restore window to normal state before setting content size` on a maximized or full-screen
