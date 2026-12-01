@@ -3,8 +3,8 @@
 Use this reference for a question about Codex hooks, managed hooks, hook trust, or automating hook configuration. Fetch
 and cite the live official source first:
 
-- [Codex hooks](https://developers.openai.com/codex/hooks)
-- [Codex app-server](https://developers.openai.com/codex/app-server)
+- [Codex hooks](https://learn.chatgpt.com/docs/hooks)
+- [Codex app-server](https://learn.chatgpt.com/docs/app-server)
 
 ## Official behavior
 

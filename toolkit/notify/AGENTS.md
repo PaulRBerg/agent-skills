@@ -361,8 +361,8 @@ ai-notify link codex --profile review
 
 Profile names may contain letters, numbers, hyphens, and underscores. The profile file overlays the base
 `~/.codex/config.toml`, so it only needs a `notify` value when it should override the base. See the official
-[profile](https://developers.openai.com/codex/config-advanced#profiles) and
-[notification](https://developers.openai.com/codex/config-advanced#notifications) documentation.
+[profile](https://learn.chatgpt.com/docs/config-file/config-advanced#profiles) and
+[notification](https://learn.chatgpt.com/docs/config-file/config-advanced#notifications) documentation.
 
 Codex appends the JSON payload as the final CLI argument, so the effective command looks like:
 
@@ -452,7 +452,7 @@ database file before retrying with this ai-notify version.
 
 - [Claude Code](https://code.claude.com/docs/en/overview)
 - [Claude Code hooks](https://code.claude.com/docs/en/hooks)
-- [Codex CLI advanced configuration](https://developers.openai.com/codex/config-advanced)
+- [Codex CLI advanced configuration](https://learn.chatgpt.com/docs/config-file/config-advanced)
 
 ### Contributing
 

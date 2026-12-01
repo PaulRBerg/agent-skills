@@ -35,16 +35,16 @@ docs.
 
 ## Route official sources
 
-- For Codex, start only at `https://developers.openai.com`. Resolve `scripts/fetch-doc.sh` relative to this skill
-  directory. Run `fetch-doc.sh codex-manual`. Search the returned path narrowly with `rg`. Read only the matching
-  heading range into context. The fixed manual and schema endpoints may redirect to their exact
-  `https://learn.chatgpt.com/docs/` counterparts.
+- For Codex, resolve `scripts/fetch-doc.sh` relative to this skill directory. Start with `fetch-doc.sh codex-manual`.
+  Search the returned path narrowly with `rg`. Read only the matching heading range.
+- For Codex product claims, use exact official topic pages under `https://learn.chatgpt.com/docs/`,
+  `https://learn.chatgpt.com/guides/`, or on `https://developers.openai.com`. Use the manual to identify the topic. Use
+  the API and Cookbook pages named below as supporting model guidance. Confirm product capabilities and settings against
+  product documentation.
 - For model prompting in Codex, first find the current prompting topic in the Codex manual and read it when available.
-  The manual's exact prompting topic on `https://learn.chatgpt.com/guides/` is an allowed direct source. Also read the
-  [OpenAI latest-model guide](https://developers.openai.com/api/docs/guides/latest-model#prompting-best-practices). It
-  covers the current GPT model family. Check which models each example covers. Treat model-specific advice as measured
-  on the named model. Confirm API parameters and settings against Codex product documentation before applying them to
-  Codex.
+  Also read the
+  [OpenAI latest-model guide](https://developers.openai.com/api/docs/guides/latest-model#prompting-best-practices).
+  Check which models each example covers. Treat model-specific advice as measured on the named model.
 - For `$imagegen` and Codex image-prompting questions, read the manual's exact
   [Image generation](https://learn.chatgpt.com/docs/image-generation) topic first. When detailed prompting patterns or
   production examples are needed, also read the
@@ -57,15 +57,16 @@ docs.
   [Claude Code best practices](https://code.claude.com/docs/en/best-practices.md). Also read
   [Anthropic prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)
   and relevant model-specific prompting pages linked from it. Treat model-specific advice as measured on the named
-  model. Confirm API parameters and settings against Claude Code product documentation before applying them to Claude
-  Code.
+  model. Before applying that advice to another model, test it with evaluations on the target model. If evaluation is
+  unavailable, state that the advice is unverified for that model. Confirm API parameters and settings against Claude
+  Code product documentation before applying them to Claude Code.
 - For Codex, accept a `cached` manual for ordinary product questions. Use `--refresh` for release/change questions,
   materially disputed freshness, schema/config discrepancies, conflicts with observed local behavior, and other
   explicitly unstable cases.
 - When the Codex manual contains sufficient supporting text and identifies the final topic-specific official URL, answer
   from that evidence and cite the topic URL. When the manual identifies the topic page but lacks enough detail, fetch
-  that exact Markdown page directly. Run one compact domain-restricted search only when the exact official page remains
-  unknown. Never search merely to rediscover a URL already identified by the manual.
+  that exact Markdown page directly. When the exact page remains unknown, run one compact search restricted to the
+  official Codex product sources above. Never search merely to rediscover a URL already identified by the manual.
 - For a specific Claude Code topic, run a compact domain-restricted web search for the exact official page. Then fetch
   its Markdown representation when available. Retrieve only the page or section needed for the answer. Never fetch a
   complete documentation inventory as a discovery shortcut.
@@ -86,8 +87,11 @@ Interpret helper diagnostics precisely:
   days old. Disclose its validation timestamp and the retrieval failure. Do not describe `cached` or `stale` evidence as
   fetched live.
 
-Follow redirects only within the source's official domain, except for the helper's exact Codex artifact redirects to
-`https://learn.chatgpt.com/docs/`. Cite the final page URL reported by the helper or live fetch.
+Follow topic-page redirects only within the source's allowed hostname and path scope. For the helper's two fixed
+artifacts, only the exact redirects from `https://developers.openai.com/codex/codex-manual.md` and
+`https://developers.openai.com/codex/config-schema.json` to `https://learn.chatgpt.com/docs/codex-manual.md` and
+`https://learn.chatgpt.com/docs/config-schema.json`, respectively, are allowed across hosts. Cite the final official
+topic URL. If the artifact itself is the evidence, cite the final artifact URL reported by the helper.
 
 ## Investigate under-documented Codex configuration
 
@@ -124,8 +128,8 @@ Investigate only the key or feature relevant to the request. Do not turn this pr
 
 For Codex hooks, app-server, managed hooks, or hook-trust operations, fetch the relevant official pages:
 
-- `https://developers.openai.com/codex/hooks`
-- `https://developers.openai.com/codex/app-server`
+- `https://learn.chatgpt.com/docs/hooks`
+- `https://learn.chatgpt.com/docs/app-server`
 
 Read [the version-aware hooks reference](references/codex-hooks.md) in the same parallel batch, because the fetches and
 the read are independent. Use its local protocol and config details only when the installed client is explicitly

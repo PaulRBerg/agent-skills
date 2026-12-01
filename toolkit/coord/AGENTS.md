@@ -156,7 +156,7 @@ and `recommend show` remain delegate-safe.
 
 ## Upstream documentation
 
-- Codex hooks: <https://developers.openai.com/codex/hooks>
+- Codex hooks: <https://learn.chatgpt.com/docs/hooks>
 - Claude Code hooks: <https://code.claude.com/docs/en/hooks>
 
 Codex hook, app-server, and hook-trust changes require `$agents-docs` and verification against the current official
@@ -302,7 +302,7 @@ preserves repository-local head-of-line fairness, and avoids opposite-order dead
 Provider permissions must allow the state-only `draft` command during planning. Claude otherwise describes Plan mode as
 read-only in its [permission-mode documentation](https://code.claude.com/docs/en/permission-modes). Codex command write
 capability remains governed by its configured permissions and sandbox according to the
-[Codex manual](https://developers.openai.com/codex/codex-manual.md).
+[Codex sandbox documentation](https://learn.chatgpt.com/docs/sandboxing).
 
 `start` emits one tab-separated result:
 
