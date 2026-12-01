@@ -40,10 +40,12 @@ target chains.
   queries, use a `jq -c` selector with named fields, such as `jq -c '.chains[] | {chainId, category}'`.
 - If a chain is absent, do not route through another provider, web search, Chainlist, or an unlisted RPC to work around
   scope. Ask for a feature request at <https://github.com/PaulRBerg/agent-skills>.
-- A target row with `defunct` identifies a chain its operator shut down. Its history is final through
-  `defunct.finalStateBlock`. Later empty blocks or missing provider history are not coverage gaps. Without
-  `finalStateBlock`, the chain may still accept exit transactions such as withdrawals. In that case, treat it as live.
-  State the shutdown in the result.
+- A target row with `defunct` identifies a chain its operator shut down. If `defunct.finalStateBlock` is defined, its
+  history is final through that block. Later empty blocks or missing provider history are not coverage gaps. If
+  `defunct.recoveryChainId` is defined, the operator closed ordinary withdrawals and balances are claimed on that
+  network. In that case, do not treat later RPC headers as evidence that balances remain available on the chain. Without
+  either field, the chain may still accept exit transactions such as withdrawals. In that case, treat it as live. State
+  the shutdown in the result.
 - Own every discrete read and bounded live subscription handed off by `cli-cast`, including chain, block, fee, nonce,
   `eth_call`, `eth_estimateGas`, transaction, receipt, log, balance, code, storage, proof, and ENS queries. Complete the
   read here even when its result will prepare, simulate, or verify later state-changing work.

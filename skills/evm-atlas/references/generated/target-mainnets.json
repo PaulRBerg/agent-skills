@@ -91,7 +91,11 @@
       "explorerUrl": "https://blastscan.io",
       "explorerAddressUrl": "https://blastscan.io/address/{address}",
       "explorerTxUrl": "https://blastscan.io/tx/{tx_hash}",
-      "routeMesh": true
+      "routeMesh": true,
+      "defunct": {
+        "recoveryChainId": 1,
+        "since": "2026-11-03"
+      }
     },
     {
       "chainName": "BNB Chain",
