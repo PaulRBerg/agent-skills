@@ -58,20 +58,20 @@ across skills or depend on another repository unless that repository is required
 
 ## Spend Context Deliberately
 
-Every skill pays one of two costs:
+Choose whether the client can select the skill automatically. Automatic discovery can add the description to the agent's
+context. Require explicit invocation when the user should decide whether the skill runs.
 
-- **Context load** — a model-invoked skill's `description` sits in the agent's context window every turn, spending
-  tokens and attention.
-- **Cognitive load** — a user-invoked skill is invisible to the agent. The human must remember when to invoke it. Spend
-  this where human judgment matters.
+- **Automatic selection.** Keep the client's default invocation policy. Codex shortens descriptions first when its
+  initial list reaches the context budget. It may then omit skills. Put the main use case and its trigger words first.
+  Give each distinct branch one trigger phrase. [Codex skill documentation](https://learn.chatgpt.com/docs/build-skills)
+- **Explicit invocation only.** In Claude Code, set `disable-model-invocation: true`. Keep `user-invocable` at its
+  default so users can run `/name`. In Codex, set `policy.allow_implicit_invocation: false` in `agents/openai.yaml`.
+  Users can still select the skill with `$name` in Codex CLI and IDE extensions. Write a one-line summary for the user.
+  [Claude Code invocation control](https://code.claude.com/docs/en/skills#control-who-invokes-a-skill) and
+  [Codex invocation policy](https://learn.chatgpt.com/docs/build-skills#optional-metadata)
 
-Choose:
-
-- **Model-invoked** (omit `disable-model-invocation`): the agent and other skills can reach it. Write a model-facing
-  description with one trigger phrase per distinct branch.
-- **User-invoked** (`disable-model-invocation: true`): disable automatic model selection. Its description becomes a
-  human-facing one-line summary. An explicitly authorized workflow may still load its instructions through supported
-  host mechanisms. Absence from automatic discovery does not prove it is unavailable.
+If Codex omits a known skill from the initial list, use its supplied `SKILL.md` path or look up its name in the
+supported skill locations. Apply the client's invocation policy before using it.
 
 Inline what every branch needs. Route conditional detail directly from `SKILL.md`. The wording of the link must say when
 to read it. Co-locate a concept's definition, rules, and caveats. Keep each meaning in one authoritative place.
@@ -81,12 +81,11 @@ when a cheap lookup answers the question. Document conventions, reasons, and pit
 Repeat discoverable facts only when the lookup cost justifies maintaining a copy.
 
 Judge context economy relative to the current target models. Remove a sentence when it does not change their behavior.
-Resolve disagreements with representative runs rather than intuition. Prune descriptions hardest because they may load
-on every turn.
+Resolve disagreements with representative runs rather than intuition. Prioritize concise descriptions because they can
+load before the skill body.
 
 Prefer domain-first capability names such as `large-file-refactor`. Keep memorable verb-based exceptions when clearer.
-Use familiar domain terms from the user's prompts, docs, and code. Give a model-facing description one trigger per
-distinct branch, without repeating identity already in the body.
+Use familiar domain terms from the user's prompts, docs, and code. Omit identity the skill body already states.
 
 ## Structure Instructions and Examples
 

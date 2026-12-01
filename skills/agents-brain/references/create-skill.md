@@ -63,10 +63,20 @@ validator behavior. Read a `stale` result before using it. Disclose its validati
 the completion report. If the helper cannot return a valid file, stop before writing. Never fetch the agentskills.io
 specification directly or create its cache in a repository or skill installation.
 
-Use an available web tool to retrieve the current
-[Claude Code frontmatter reference](https://code.claude.com/docs/en/skills#frontmatter-reference). Do this in the same
-turn as the helper run, because the two retrievals are independent. Confirm field shapes, naming rules, and
-progressive-disclosure conventions from both sources. Do not guess because the formats change.
+Use an available web tool to retrieve the current provider references in the same turn as the helper run. Confirm
+portable fields and naming rules in the specification. Confirm Claude-specific fields in the
+[Claude Code frontmatter reference](https://code.claude.com/docs/en/skills#frontmatter-reference). Use the
+[Codex skill documentation](https://learn.chatgpt.com/docs/build-skills#optional-metadata) for `agents/openai.yaml`
+fields and Codex discovery behavior.
+
+The project-local symlink exposes the skill to standalone Claude Code discovery. Reject `synced` as a folder name and
+`anthropic-skills` or its namespace as a folder or frontmatter name.
+[Claude Code skill locations](https://code.claude.com/docs/en/skills#where-skills-live) and
+[reserved namespace](https://code.claude.com/docs/en/skills#names-reserved-for-synced-skills)
+
+If the skill must load in Claude Code on Macs with computer use enabled, choose a name other than `computer-use`. Claude
+Code reserves that name in those sessions starting with v2.1.332.
+[Claude Code changelog](https://code.claude.com/docs/en/changelog#2-1-332)
 
 ### 4. Define the Contract and Layout
 

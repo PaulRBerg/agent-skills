@@ -68,23 +68,29 @@ Reference: <https://code.claude.com/docs/en/skills#control-who-invokes-a-skill>
 
 Use these fields to control who can invoke a skill: the user, Claude, or both.
 
-| Field                      | Type      | Default | Effect                                                                            | Use when                                                                       |
-| -------------------------- | --------- | ------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `user-invocable`           | `boolean` | `true`  | Controls visibility in the `/` slash-command menu                                 | Claude should auto-load background knowledge without exposing a slash command  |
-| `disable-model-invocation` | `boolean` | `false` | Prevents Claude from auto-loading the skill. Removes its description from context | The skill is a side-effect workflow that should run only when invoked manually |
+| Field                      | Type      | Default | Effect when changed                                                    | Use when                                                  |
+| -------------------------- | --------- | ------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
+| `user-invocable`           | `boolean` | `true`  | Hides the skill from the `/` menu and blocks direct `/name` invocation | Claude should load background knowledge as needed         |
+| `disable-model-invocation` | `boolean` | `false` | Blocks autonomous selection and removes the description from context   | The user should explicitly authorize the skill invocation |
 
 Combined behavior:
 
-| Frontmatter                      | `/` menu | Claude auto-invokes | Description in context |
-| -------------------------------- | -------- | ------------------- | ---------------------- |
-| Defaults                         | Yes      | Yes                 | Yes                    |
-| `disable-model-invocation: true` | Yes      | No                  | No                     |
-| `user-invocable: false`          | No       | Yes                 | Yes                    |
-| Both disabled                    | No       | No                  | No                     |
+| Frontmatter                      | `/` menu and direct `/name` | Claude auto-invokes | Description in context |
+| -------------------------------- | --------------------------- | ------------------- | ---------------------- |
+| Defaults                         | Yes                         | Yes                 | Yes                    |
+| `disable-model-invocation: true` | Yes                         | No                  | No                     |
+| `user-invocable: false`          | No                          | Yes                 | Yes                    |
+| Both restrictions                | No                          | No                  | No                     |
 
-Do not treat `agents/openai.yaml` as authoritative. Do not treat `user-invocable` as Codex's implicit-invocation
-equivalent. Claude documents `user-invocable` as slash-menu visibility. `disable-model-invocation` controls whether
-Claude can load the skill automatically. Codex has no equivalent metadata bit for `user-invocable`.
+For a user-invocable skill, `/name` at the start of the message runs the skill directly. After plain text, a separate
+`/name` with no attached punctuation authorizes invocation for that turn. Claude can then choose to run the skill even
+with `disable-model-invocation: true`.
+[Where you write the skill's name](https://code.claude.com/docs/en/skills#where-you-write-the-skills-name)
+
+`disable-model-invocation: true` also blocks subagent preloading and invocation by a session-scoped scheduled task whose
+prompt is the skill. [Claude Code frontmatter reference](https://code.claude.com/docs/en/skills#frontmatter-reference)
+
+`SKILL.md` controls catalog invocation policy. Codex has no equivalent field for `user-invocable`.
 
 Omit default-valued invocation fields. Absent `disable-model-invocation` means `false`. Absent `user-invocable` means
 `true`. When behavior differs from those defaults, add only `disable-model-invocation: true` or `user-invocable: false`.
@@ -100,6 +106,10 @@ Use `context` to control where a skill runs.
 
 When `context: fork` is set, `agent` selects the subagent type. Both `agent` and `background` are invalid without
 `context: fork`.
+
+Forked skills run in the background by default. Set `background: false` if the invoking turn must wait for the result or
+the skill needs a tool unavailable to background subagents. Claude Code also waits in non-interactive sessions.
+[Run skills in a subagent](https://code.claude.com/docs/en/skills#run-skills-in-a-subagent)
 
 | `agent` value | Description                                        |
 | ------------- | -------------------------------------------------- |
@@ -151,9 +161,18 @@ Agent clients and the generic `skills` CLI do not interpret this field themselve
 - Keep `agents/openai.yaml` for every catalog skill. Its presence and invocation policy do not imply Codex
   compatibility.
 
+For standalone Claude Code installs, choose an unreserved folder and frontmatter name. Claude Code reserves `synced` as
+a folder name and `anthropic-skills` and its namespace as folder and frontmatter names.
+[Claude Code skill locations](https://code.claude.com/docs/en/skills#where-skills-live) and
+[reserved namespace](https://code.claude.com/docs/en/skills#names-reserved-for-synced-skills)
+
+If the skill must load in Claude Code on Macs with computer use enabled, choose a name other than `computer-use`. Claude
+Code reserves that name in those sessions starting with v2.1.332.
+[Claude Code changelog](https://code.claude.com/docs/en/changelog#2-1-332)
+
 ## Codex Metadata
 
-Reference: <https://developers.openai.com/codex/skills.md#optional-metadata>
+Reference: <https://learn.chatgpt.com/docs/build-skills#optional-metadata>
 
 Every skill must include `skills/<name>/agents/openai.yaml` with invocation policy derived from `SKILL.md`. `SKILL.md`
 is authoritative.
