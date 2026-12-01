@@ -6,8 +6,8 @@ an equally explicit overwrite instruction. Create other context docs only on exp
 creation, apply `references/maintain-skills.md` first. Explicit skill creation uses this skill's
 `references/create-skill.md`.
 
-Success means each selected package root has the requested human and agent context. CLAUDE.md handling matches the
-installed Claude Code. See Claude Code Compatibility in SKILL.md. Generated claims pass repository-defined validation.
+Success means each selected package root has the requested human and agent context. CLAUDE.md handling follows the
+effective loading rules for each scope. Generated claims pass repository-defined validation.
 
 ## Select Targets
 
@@ -84,16 +84,15 @@ Parent files hold shared defaults. Nested files contain only local deltas.
 
 ## Handle CLAUDE.md
 
-Run the version check from Claude Code Compatibility in SKILL.md. When `agents_md_native=true`, create no CLAUDE.md
-symlinks. In that case, delete any existing symlink to a sibling AGENTS.md in the selected tree. Otherwise, create a
-sibling compatibility symlink for each created AGENTS.md:
+Apply the [Claude Code Compatibility](../SKILL.md#claude-code-compatibility) rules for each selected scope, including
+verified cleanup within the authorized scope. When those rules call for a new sibling link, create it beside AGENTS.md:
 
 ```sh
-(cd "$dir" && ln -sfn AGENTS.md CLAUDE.md)
+(cd "$dir" && ln -sn AGENTS.md CLAUDE.md)
 ```
 
-Write only when CLAUDE.md is missing or already a symlink. A regular CLAUDE.md blocks only that symlink target. Leave it
-untouched. Report the conflict.
+Before writing, confirm the destination is missing, including a check for dangling symlinks. Report a conflict at that
+path and continue with independent targets.
 
 ## Create Context Docs on Request
 

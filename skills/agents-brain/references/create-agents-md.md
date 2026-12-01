@@ -42,9 +42,10 @@ Report unrecognized flags. Continue only when they cannot change scope, safety, 
 Run the Repository Guard Rail from SKILL.md. Set `<scope>` to the resolved `path` or the invocation working directory.
 Stop if `<scope>` is outside `repo_root` or inside an excluded installed `skills/` tree.
 
-Read every AGENTS.md and CLAUDE.md from `repo_root` down to `<scope>`, and every existing AGENTS.md below `<scope>`. A
-new file states only its delta from this chain. Classify each existing target as missing, existing, or blocked by a
-regular CLAUDE.md. Without `--force`, leave existing AGENTS.md files untouched. Recommend `maintain` for their drift.
+Read every AGENTS.md and CLAUDE.md from `repo_root` down to `<scope>`, and every existing AGENTS.md below `<scope>`.
+Check the effective Claude Code and Codex instruction chains for the intended working directories. A new file states
+only its delta from inherited guidance. Without `--force`, leave existing AGENTS.md files untouched. Recommend
+`maintain` for their drift.
 
 ### 2. Collect Evidence
 
@@ -77,11 +78,15 @@ Otherwise, put the rule in the nearest parent file and name the path it applies 
 - Prefer the shallowest directory that covers the whole delta. Create deeper files only for deeper deltas.
 - For a generated or vendored tree, put the do-not-edit rule in the parent file. Do not create a file inside the tree.
 
-Agents load nested files differently. Claude Code loads a subdirectory AGENTS.md when it reads a file in that
-subdirectory. Codex loads AGENTS.md files only from the project root down to its working directory. Codex also stops
-adding files when their combined size reaches its configured limit (32 KiB by default). For these reasons, link each
-nested AGENTS.md from the scope-root file with the condition that requires it, for example
-``Before you edit `contracts/`, read `contracts/AGENTS.md`.`` Keep each file small.
+For Claude Code, use [Claude Code Compatibility](../SKILL.md#claude-code-compatibility) to decide when nested files
+load. For Codex, check the chain from the project root to the intended working directory. Codex checks
+`AGENTS.override.md`, then `AGENTS.md`, then configured fallbacks. It selects at most one nonempty file per directory.
+The project chain has a combined limit of `project_doc_max_bytes` (32 KiB by default). If a new AGENTS.md would displace
+an active fallback, carry over its applicable guidance.
+[Codex instruction discovery](https://learn.chatgpt.com/docs/agent-configuration/agents-md)
+
+Keep each file small. Link each nested AGENTS.md from the scope-root file with the condition that requires it. For
+example, ``Before you edit `contracts/`, read `contracts/AGENTS.md`.``
 
 With `--root-only`, record each positive decision as a recommendation.
 
@@ -103,8 +108,10 @@ Handle CONTRIBUTING.md section. Never create README.md in this route.
 - Run repository-defined Markdown formatting and checks on the created files when they exist.
 - Check that every command, path, script, recipe, and link in the created files exists.
 - Check that every nested file is linked from the scope-root file.
-- When `agents_md_native=true`, verify that no CLAUDE.md symlink remains in the scope. Otherwise, verify that every
-  created symlink resolves to its sibling AGENTS.md.
+- Verify the resulting Claude instruction chain with [Claude Code Compatibility](../SKILL.md#claude-code-compatibility).
+  Check that each retired link is absent and each retained or created sibling symlink resolves to its AGENTS.md.
+- For Codex, report creation separately from automatic loading. Report any file shadowed by a nonempty
+  `AGENTS.override.md`, outside the working directory chain, or truncated or skipped at the configured size limit.
 - Complete the meaning and style review in [asd-ste100.md](asd-ste100.md) for every created file.
 
 Lead with `### ✅ AGENTS.md created` only after writes and checks pass. Use

@@ -106,17 +106,9 @@ CLAUDE.md symlink. Require explicit confirmation.
 
 ## CLAUDE.md Decisions
 
-Apply Claude Code Compatibility in SKILL.md, including its version check. When `agents_md_native=true`, also retire
-repository checks, hooks, and instructions that require the symlink.
-
-Otherwise, create or refresh the sibling symlink with this command:
-
-```sh
-(cd "$dir" && ln -sfn AGENTS.md CLAUDE.md)
-```
-
-Before writing, require `test -L "$dir/CLAUDE.md" || test ! -e "$dir/CLAUDE.md"`. A regular CLAUDE.md blocks only that
-target. Leave it untouched and report the conflict.
+Apply [Claude Code Compatibility](../SKILL.md#claude-code-compatibility) to each selected scope. For warranted creation,
+use [Handle CLAUDE.md](create-docs.md#handle-claudemd). If a check, hook, or instruction exists only to support an
+obsolete link, retire it when the edit is authorized.
 
 After changing placement or symlinks, rediscover affected targets and confirm no local constraint was orphaned.
 

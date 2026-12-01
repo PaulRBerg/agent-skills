@@ -42,8 +42,8 @@ sections govern `maintain`. Each creation reference owns its route's scope, work
 Maintain repo-local context as one coherent system. It includes these targets:
 
 - Human-facing README.md files.
-- Agent-facing AGENTS.md files, with companion CLAUDE.md symlinks only for pre-native Claude Code. See Claude Code
-  Compatibility below.
+- Agent-facing AGENTS.md files and companion CLAUDE.md symlinks. See
+  [Claude Code Compatibility](#claude-code-compatibility).
 - Existing project-installed skills under `.agents/skills` and eligible source-catalog skills under `skills/<name>/`.
 - Context docs: other Markdown files, under any name or directory, that provide durable guidance for agents or humans.
   Examples include conventions, command catalogs, data-format rules, workflow runbooks, and reference material.
@@ -87,8 +87,9 @@ General principles in the Anthropic guide.
 
 Treat model-specific observations as evidence for the models they name. Check the relevant model-specific section or
 linked page when a task depends on that behavior. Apply the advice to other models only when shared guidance supports
-it. When defaults differ, state the desired behavior directly. For example, tell the agent which facts to include in a
-completion report.
+it. Before applying a model-specific technique from anywhere in the Anthropic guide to another model, evaluate it on
+that model. When defaults differ, state the desired behavior directly. For example, tell the agent which facts to
+include in a completion report.
 
 If a workflow needs more or less effort, use documented host controls where available. Check the result on
 representative tasks. Ask for evidence and a brief explanation of material decisions when the reader needs them. Do not
@@ -149,9 +150,8 @@ useful planned change set.
   Inspection-only intent, Plan Mode, and `--dry-run` do not. Carry out evidence-backed removal, merging, and creation
   when the request or standing repository instructions authorize those lifecycle actions.
 - Require explicit confirmation before deleting README.md, AGENTS.md, regular CLAUDE.md files, or context-doc targets.
-  `--force` authorizes documented overwrites, not deletions. The one standing exception is a CLAUDE.md symlink to a
-  sibling AGENTS.md when the installed Claude Code reads AGENTS.md natively (see Claude Code Compatibility): delete it
-  without asking.
+  Use `--force` only for documented overwrites. As a standing exception, delete in-scope sibling CLAUDE.md symlinks
+  without further confirmation when [Claude Code Compatibility](#claude-code-compatibility) verifies they are obsolete.
 - Resolve scope from the requested outcome. Preview a large change set, then continue when it is already authorized.
   File count alone is not an approval boundary. Ask only when an unresolved choice changes scope or intended meaning.
 - Keep context edits documentation-only. When authorized, skill lifecycle work may change the affected skill's owned
@@ -205,7 +205,8 @@ invocation working directory before discovery or writes. It prints one `key=valu
 - `managed_skill_root`: `<repo_root>/skills` when the repository root is `~/.agents`, `~/.codex`, or `~/.claude`.
   Otherwise empty.
 - `claude_version`: the installed Claude Code version. Empty when `claude` is missing.
-- `agents_md_native`: `true` when Claude Code 2.1.277 or later is installed. Otherwise `false`.
+- `agents_md_native`: `true` when Claude Code 2.1.277 or later is installed. Otherwise `false`. This reports version
+  support only.
 
 The helper exits 1 with an `abort:` message on stderr at the filesystem root, outside a Git repository, when the
 repository root is `/` or `$HOME`, when the repository is nested under an agent configuration repository, or when the
@@ -222,21 +223,27 @@ repository boundary in `references/maintain-skills.md` before lifecycle work.
 
 ## Claude Code Compatibility
 
-Claude Code v2.1.277 and later read `AGENTS.md` directly whenever no `CLAUDE.md`, `.claude/CLAUDE.md`, or
-`CLAUDE.local.md` exists in the working directory or above it, so a CLAUDE.md symlink is no longer needed. Use the
-`agents_md_native` value that `scripts/preflight.sh` printed. Run the helper once per run before a workflow touches
-CLAUDE.md.
+Run the preflight helper once before a workflow touches CLAUDE.md. Use `agents_md_native` to check version support. Use
+the [Claude Code loading rules](https://code.claude.com/docs/en/memory.md#agents-md) to determine which instructions
+load in each affected scope and expected environment. Check the effective **Project instructions** setting, plugin and
+provider availability, and `claudeMdExcludes`. Respect `managed-only`, including its on-demand loading rules.
 
-When `agents_md_native=true`:
+In default mode, `CLAUDE.md`, `.claude/CLAUDE.md`, and `CLAUDE.local.md` can suppress direct AGENTS.md loading. At
+startup, check the working directory and its ancestors. Exclude `~/.claude/CLAUDE.md` and managed CLAUDE.md from the
+suppression check. When Claude reads a file in a subdirectory, also check that subdirectory for its own suppressing
+files. Check whether `--add-dir` instruction loading or `InstructionsLoaded` hooks depend on the CLAUDE.md path.
 
-- Do not create CLAUDE.md symlinks.
-- Delete every CLAUDE.md that is a symlink resolving to its sibling AGENTS.md, in the same pass and across the whole
-  selected tree, using `git rm` when tracked. Leave regular CLAUDE.md and CLAUDE.local.md files untouched. Report them.
-  Any such file at or above the repository root still suppresses direct AGENTS.md loading unless the user sets **Project
-  instructions** to `claude-md-and-agents-md` in `/config`.
-
-When `claude` is missing or older, keep the pre-native behavior. In that case, create or refresh a sibling symlink only
-where CLAUDE.md is missing or already a symlink. Never delete one under the pre-native behavior.
+- When `agents_md_native=true`, retire verified obsolete links in the authorized scope. Evaluate candidate removals
+  together against the instruction chain that would remain, excluding the links proposed for removal. If a link must
+  stay, recheck the affected chains. Delete only links that resolve to their sibling AGENTS.md and whose removal
+  preserves required loading and hooks. Use `git rm` for tracked links. Keep existing links when their need or the
+  effect of removal is uncertain.
+- Create a sibling link only where the repository permits it, CLAUDE.md is missing, and a link provides needed
+  instruction loading without suppressing other required instructions. For an older or missing Claude Code installation,
+  default to a sibling link within those limits. If existing instructions already load through another route, omit the
+  link.
+- Leave settings, regular files, and unrelated links untouched. Report loading conflicts and uncertainty that affect the
+  decision.
 
 Snapshot `git status --short` before broad edits. Preserve unrelated pre-existing changes and re-check expected paths
 after generators or broad commands.
@@ -270,9 +277,9 @@ in `references/asd-ste100.md` for every authored or changed agent-facing prose t
 source and new prose with the authoritative requirements. Review protected content and precision exceptions explicitly.
 
 If skill frontmatter or `agents/openai.yaml` changed in a project-installed skill, run its invocation metadata check.
-When `agents_md_native=true`, verify that no CLAUDE.md symlink remains. Otherwise, verify that every retained or created
-symlink resolves to its sibling AGENTS.md. In `--dry-run`, report commands that would depend on planned files instead of
-running them.
+Verify the resulting instruction chain with [Claude Code Compatibility](#claude-code-compatibility). Check that each
+retired link is absent and each retained or created sibling symlink resolves to its AGENTS.md. Report any loading you
+could not verify. In `--dry-run`, report commands that would depend on planned files instead of running them.
 
 Lead with `### ✅ Context updated` only after writes and required validation pass,
 `### ⚠️ Context updated — validation failed` when files were written but required checks fail,

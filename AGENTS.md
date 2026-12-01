@@ -18,7 +18,8 @@ orchestration-heavy work. Their recommendations may change.
   Covers the current GPT model family. Check which models each example covers.
 
 Treat advice that names a model as measured on that model. Apply it to other models only when the cross-model guidance
-supports it. When guides give opposite corrections for different models, state the wanted behavior directly. Do not
+supports it. Before applying a model-specific technique from anywhere in the Anthropic guide to another model, evaluate
+it on that model. When guides give opposite corrections for different models, state the wanted behavior directly. Do not
 write a correction to one model's default, such as "be brief" or "write more".
 
 The summaries below remind you of guidance that holds across current models. They do not replace the guides.
@@ -83,7 +84,7 @@ Treat visual structure as information architecture, not decoration.
   rely on. Follow `toolkit/AGENTS.md` there.
 - Keep the `README.md` skills table complete when skills are added, renamed, removed, or change purpose. Assign one
   primary category per skill, reusing an existing category when it fits. Sort rows by category, then skill name.
-- Claude Code reads `AGENTS.md` directly. Do not add a `CLAUDE.md`.
+- Use `AGENTS.md` for repository instructions. Do not add a `CLAUDE.md`.
 
 ## Commands
 
