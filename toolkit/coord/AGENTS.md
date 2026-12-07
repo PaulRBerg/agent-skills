@@ -250,8 +250,10 @@ with `--recursive` or replace it with the actual files. Existing regular files, 
 planned files are valid positional scopes. Existing files and symlinks are rejected for `--recursive`. A nonexistent
 path is accepted there as an explicitly planned subtree.
 
-Scopes remain repository-relative and literal. Globs, non-printable paths, normalized scopes over 120 characters, and
-paths outside the repository are rejected.
+Scopes remain repository-relative and literal. `[` and `]` are ordinary characters, so a route file such as
+`app/[id]/page.tsx` or a directory such as `app/[...catchAll]` is claimed exactly as written and never as a character
+class. Quote such paths in the shell. `*` and `?` wildcards, non-printable paths, normalized scopes over 120 characters,
+and paths outside the repository are rejected.
 
 Both `draft` and direct `start` require at least one scope. `draft` normalizes and atomically remembers the same exact
 scope model as `start`, but performs no provider inventory, Git-dirt arbitration, queue insertion, or peer notification.

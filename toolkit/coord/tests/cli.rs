@@ -869,6 +869,67 @@ fn labels_that_fail_scope_normalization_do_not_break_validation() {
 }
 
 #[test]
+fn bracket_route_scopes_claim_block_and_settle_literally() {
+    let fixture = Fixture::new();
+    let stdout = |session: &str, arguments: &[&str]| {
+        String::from_utf8_lossy(&fixture.output_as(session, arguments).stdout).into_owned()
+    };
+    for directory in ["app/[id]", "app/i"] {
+        fs::create_dir_all(fixture.root.join(directory)).unwrap();
+        fs::write(fixture.root.join(directory).join("page.tsx"), "clean\n").unwrap();
+    }
+    commit_paths(&fixture, &["app"]);
+
+    assert_eq!(stdout("route-planner", &["draft", "optional catch-all", "app/[[...slug]]/page.tsx"]), "DRAFT\t1\n");
+    assert_eq!(
+        stdout("route-holder", &["start", "dynamic routes", "app/[id]/page.tsx", "--recursive", "app/[...catchAll]"]),
+        "READY\tapp/[id]/page.tsx\tapp/[...catchAll]\n"
+    );
+    assert_eq!(stdout("route-holder", &["scope"]), "app/[...catchAll]\trecursive\napp/[id]/page.tsx\texact\n");
+
+    // Read as a glob, `[id]` would also reserve the sibling `i` directory.
+    assert_eq!(stdout("route-sibling", &["start", "sibling route", "app/i/page.tsx"]), "READY\tapp/i/page.tsx\n");
+    for path in ["app/[id]/page.tsx", "app/[...catchAll]/page.tsx"] {
+        let blocked = fixture.output_as("route-peer", &["start", "same route", path]);
+        blocked.assert().failure().code(3);
+        assert!(String::from_utf8_lossy(&blocked.stdout).starts_with("BLOCKED\t"), "{path}");
+    }
+    for session in ["route-peer", "route-sibling", "route-holder"] {
+        assert_eq!(stdout(session, &["done"]), "DONE\treleased\n");
+    }
+
+    fs::write(fixture.root.join("app/i/page.tsx"), "sibling dirt\n").unwrap();
+    assert_eq!(stdout("route-holder", &["start", "dynamic route", "app/[id]/page.tsx"]), "READY\tapp/[id]/page.tsx\n");
+    assert_eq!(stdout("route-holder", &["done"]), "DONE\treleased\n");
+    fs::write(fixture.root.join("app/[id]/page.tsx"), "route dirt\n").unwrap();
+    let settling = fixture.output_as("route-holder", &["start", "dynamic route", "--recursive", "app/[id]"]);
+    settling.assert().failure().code(2);
+    assert_eq!(String::from_utf8_lossy(&settling.stdout), "UNKNOWN\tdirty-settling:app/[id]/page.tsx\n");
+    assert_eq!(stdout("route-holder", &["done"]), "DONE\treleased\n");
+
+    let second = fixture._temporary.path().join("z-repo");
+    fs::create_dir_all(&second).unwrap();
+    assert!(Command::new("git").args(["init", "--quiet"]).current_dir(&second).status().unwrap().success());
+    let first_root = fs::canonicalize(&fixture.root).unwrap().to_string_lossy().into_owned();
+    let second_root = fs::canonicalize(&second).unwrap().to_string_lossy().into_owned();
+    let first_path = format!("{first_root}/app/[id]/layout.tsx");
+    let second_path = format!("{second_root}/app/[...catchAll]");
+    assert_eq!(
+        stdout("route-bundle", &["bundle", "start", "two roots", &first_path, "--recursive", &second_path]),
+        format!("READY\t{first_path}\t{second_path}\n")
+    );
+    assert_eq!(stdout("route-bundle", &["done"]), "DONE\treleased\n");
+
+    assert!(
+        stdout("route-holder", &["finding", "add", "--path", "app/[id]/page.tsx", "route finding"])
+            .starts_with("ADDED\t")
+    );
+    let wildcard = fixture.output_as("route-holder", &["start", "wildcard", "app/[id]/*.tsx"]);
+    wildcard.assert().failure().code(64);
+    assert!(String::from_utf8_lossy(&wildcard.stderr).contains("invalid literal scope: \"app/[id]/*.tsx\""));
+}
+
+#[test]
 fn promotion_revalidates_paths_and_repository_without_consuming_the_draft() {
     let fixture = Fixture::new();
     let mut host = spawn_synthetic_host(&fixture, "revalidate-host");

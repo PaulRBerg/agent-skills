@@ -1060,8 +1060,6 @@ fn out_of_scope_write_and_touched_paths_accept_bracket_route_names() {
 
     let runtime = HookRuntime::new(&coordinator);
     runtime.ingest("claude", &json!({"session_id":"self", "cwd":repo, "hook_event_name":"SessionStart"}));
-    // `app/[slug]/page.tsx` contains bracket characters a user-supplied scope
-    // literal would reject; the touched-path normalizer must still accept it.
     let output = runtime.ingest(
         "claude",
         &json!({

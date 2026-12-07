@@ -128,6 +128,37 @@ mod tests {
     }
 
     #[test]
+    fn bracket_scope_dirt_excludes_siblings_a_glob_reading_would_match() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        git(root, &["init", "-q"]);
+        for directory in ["app/[id]", "app/i", "app/d"] {
+            fs::create_dir_all(root.join(directory)).unwrap();
+            fs::write(root.join(directory).join("page.tsx"), "before").unwrap();
+        }
+        commit(root);
+        let exact = [Scope { path: "app/[id]/page.tsx".to_owned(), kind: ScopeKind::Exact }];
+        let recursive = [Scope { path: "app/[id]".to_owned(), kind: ScopeKind::Recursive }];
+        let inspect = |scopes: &[Scope]| {
+            let mut dirty = git_dirty_paths_in(root, &[scopes[0].path.clone()]).unwrap();
+            dirty.sort();
+            dirty
+        };
+
+        fs::write(root.join("app/i/page.tsx"), "after").unwrap();
+        fs::write(root.join("app/d/page.tsx"), "after").unwrap();
+        assert!(inspect(&exact).is_empty());
+        assert!(inspect(&recursive).is_empty());
+        assert!(relevant_dirty(&exact, &git_dirty_paths(root).unwrap()).is_empty());
+
+        fs::write(root.join("app/[id]/page.tsx"), "after").unwrap();
+        fs::write(root.join("app/[id]/layout.tsx"), "new").unwrap();
+        assert_eq!(inspect(&exact), ["app/[id]/page.tsx"]);
+        assert_eq!(inspect(&recursive), ["app/[id]/layout.tsx", "app/[id]/page.tsx"]);
+        assert_eq!(relevant_dirty(&exact, &git_dirty_paths(root).unwrap()), ["app/[id]/page.tsx"]);
+    }
+
+    #[test]
     fn scoped_dirt_preserves_renames_across_scope_boundaries() {
         let temp = TempDir::new().unwrap();
         let root = temp.path();

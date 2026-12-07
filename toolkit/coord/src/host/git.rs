@@ -51,9 +51,9 @@ pub(crate) fn git_root(cwd: &Path) -> Option<PathBuf> {
 /// (missing components included), enforce the repository boundary, and reject
 /// non-printable output. This is the shared resolution every path normalizer
 /// needs; it deliberately omits the scope-literal rules in [`normalize_scopes`]
-/// (globs, the length cap) because best-effort touched-path observation must
-/// accept names a user-supplied scope literal would reject, such as
-/// `app/[slug]/page.tsx` or a path over the scope length cap.
+/// (wildcards, the length cap) because best-effort touched-path observation
+/// must accept names a user-supplied scope literal would reject, such as
+/// `notes/why?.md` or a path over the scope length cap.
 pub(crate) fn normalize_repo_path(raw: &Path, cwd: &Path, root: &Path) -> Result<String> {
     let root = weakly_canonical(root)
         .map_err(|error| AppError::usage(format!("could not resolve repository root: {error}")))?;
@@ -92,7 +92,7 @@ pub(crate) fn normalize_repo_path(raw: &Path, cwd: &Path, root: &Path) -> Result
     Ok(value)
 }
 
-/// Normalize user-supplied scope literals: layers the glob and length rules
+/// Normalize user-supplied scope literals: layers the wildcard and length rules
 /// documented for `draft`/`start` on top of [`normalize_repo_path`].
 pub(crate) fn normalize_scopes(raw_scopes: &[PathBuf], cwd: &Path, root: &Path) -> Result<Vec<String>> {
     let mut normalized = Vec::new();
@@ -186,10 +186,15 @@ pub(crate) fn normalize_work_claim_bundle(files: &[PathBuf], recursive: &[PathBu
         .collect()
 }
 
-/// The UTF-8 text of a user-supplied scope literal, rejecting empty input and glob metacharacters.
+/// The UTF-8 text of a user-supplied scope literal, rejecting empty input and `*`/`?` wildcards.
+///
+/// Scopes are matched as plain strings and reach Git only as literal pathspecs,
+/// so `[` and `]` are ordinary characters (`app/[id]/page.tsx`). A wildcard is
+/// still rejected because it signals a caller expecting expansion: accepted as
+/// a literal, it would grant a claim on a file that does not exist.
 fn literal_scope_text(raw: &Path) -> Result<&str> {
     let display = raw.to_str().ok_or_else(|| AppError::usage("scope is not valid UTF-8"))?;
-    if display.is_empty() || display.chars().any(|value| matches!(value, '*' | '?' | '[' | ']')) {
+    if display.is_empty() || display.chars().any(|value| matches!(value, '*' | '?')) {
         return Err(AppError::usage(format!("invalid literal scope: {display:?}")));
     }
     Ok(display)
@@ -594,6 +599,81 @@ mod tests {
         let temp = TempDir::new().unwrap();
         assert!(normalize_scopes(&[PathBuf::from("*.rs")], temp.path(), temp.path()).is_err());
         assert!(normalize_scopes(&[PathBuf::from("../outside")], temp.path(), temp.path()).is_err());
+    }
+
+    #[test]
+    fn bracket_route_scopes_normalize_unchanged_while_wildcards_stay_rejected() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        fs::create_dir_all(root.join("app/[id]")).unwrap();
+        fs::write(root.join("app/[id]/page.tsx"), "export {}\n").unwrap();
+
+        let scopes = normalize_work_scopes(
+            &[PathBuf::from("app/[id]/page.tsx"), PathBuf::from("app/[[...slug]]/page.tsx")],
+            &[PathBuf::from("app/[...catchAll]")],
+            root,
+            root,
+        )
+        .unwrap();
+        assert_eq!(
+            scopes,
+            vec![
+                scope("app/[id]/page.tsx", false),
+                scope("app/[[...slug]]/page.tsx", false),
+                scope("app/[...catchAll]", true)
+            ]
+        );
+        assert_eq!(
+            normalize_work_scopes(&[], &[PathBuf::from("app/[id]")], root, root).unwrap(),
+            vec![scope("app/[id]", true)]
+        );
+        assert!(normalize_work_scopes(&[PathBuf::from("app/[id]")], &[], root, root).is_err());
+
+        for wildcard in ["app/*.tsx", "app/pag?.tsx", "app/[id]/*.tsx"] {
+            let error = normalize_scopes(&[PathBuf::from(wildcard)], root, root).unwrap_err();
+            assert_eq!(error.to_string(), format!("invalid literal scope: {wildcard:?}"));
+        }
+    }
+
+    #[test]
+    fn bundle_accepts_bracket_route_scopes() {
+        let temp = TempDir::new().unwrap();
+        let first = temp.path().join("first");
+        let second = temp.path().join("second");
+        fs::create_dir_all(first.join("app/[id]")).unwrap();
+        fs::create_dir_all(&second).unwrap();
+        for root in [&first, &second] {
+            git_init(root);
+        }
+
+        let claims = normalize_work_claim_bundle(
+            &[first.join("app/[id]/page.tsx"), second.join("file.rs")],
+            &[first.join("app/[id]/nested"), second.join("app/[...catchAll]")],
+        )
+        .unwrap();
+
+        assert_eq!(claims[0].scopes, [scope("app/[id]/nested", true), scope("app/[id]/page.tsx", false)]);
+        assert_eq!(claims[1].scopes, [scope("app/[...catchAll]", true), scope("file.rs", false)]);
+        assert!(normalize_work_claim_bundle(&[first.join("app/[id]/*.tsx"), second.join("file.rs")], &[]).is_err());
+    }
+
+    #[test]
+    fn bracket_scopes_match_literally_instead_of_as_character_classes() {
+        let exact = scope("app/[id]/page.tsx", false);
+        let recursive = scope("app/[id]", true);
+        for sibling in ["app/i/page.tsx", "app/d/page.tsx"] {
+            let sibling_scope = scope(sibling, false);
+            assert!(!scopes_contain_path(&[exact.clone(), recursive.clone()], sibling));
+            assert!(!scopes_overlap(&exact, &sibling_scope));
+            assert!(!scopes_overlap(&recursive, &sibling_scope));
+        }
+        assert!(scopes_contain_path(std::slice::from_ref(&exact), "app/[id]/page.tsx"));
+        assert!(scopes_contain_path(std::slice::from_ref(&recursive), "app/[id]/nested/layout.tsx"));
+        assert!(scopes_overlap(&recursive, &exact));
+        assert_eq!(
+            relevant_dirty(&[exact], &["app/i/page.tsx".to_owned(), "app/[id]/page.tsx".to_owned()]),
+            vec!["app/[id]/page.tsx"]
+        );
     }
 
     #[test]
