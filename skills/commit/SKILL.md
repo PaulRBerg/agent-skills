@@ -57,9 +57,9 @@ Before requesting a push, read the current branch with `git symbolic-ref --short
 `git config --get branch.<name>.remote` and `git remote`. Config exit `1` means the branch has no configured remote.
 Other command failures are errors, not evidence that no remote exists.
 
-When no branch remote and no named remotes exist, omit `--push` and `--rebase`. Complete the local commit and report
-`Push skipped: no remote configured.` For push-only work, report the skip without invoking `ai-commit push`. Do not
-create a remote or retry. If the user requires remote publication, report the missing destination as a blocker.
+When no branch remote and no named remotes exist, complete any requested commit without `--push` or `--rebase`. Skip
+`ai-commit push` silently. If the requested outcome requires a push, report the missing destination as a blocker. Do not
+create a remote or retry.
 
 `ai-commit` pushes to the configured upstream: `branch.<name>.remote` and `branch.<name>.merge`. The remote can be a
 named remote or a URL, even when `git remote` is empty. Without a branch remote, `ai-commit` uses `origin`. Other
@@ -196,7 +196,8 @@ and push stand. Replay the same command once. If it fails again, report the stde
 
 ## 5. Completion and Receipt
 
-Keep the receipt compact and forward its outcome lines without decoration:
+Use the receipt to verify the result. In a broader task, report Git details only when they affect the requested outcome.
+For a Git task, report the requested result:
 
 - `COMMITTED <transaction-id> <commit-oid>` proves commit creation or idempotent recovery. It completes local commit
   work when a push is unauthorized or skipped because no remote exists.
@@ -207,7 +208,7 @@ Keep the receipt compact and forward its outcome lines without decoration:
   push. In the commit workflow, an `INTEGRATED` line follows it.
 - `PUSHED <branch>` or `PUSHED_NEW <branch>` proves propagation and completes push-authorized or push-only work.
 - `PUSH_SKIPPED <branch> no-remote` means no branch remote or named remotes exist. No fetch, rebase, or push ran. The
-  local commit remains complete, and its receipt is not marked pushed. Do not retry or claim remote publication.
+  local commit remains complete. Apply the reporting rule under Push Destination.
 - `PUSHED <transaction-id> <commit-oid>` is the retained proof returned when an already-pushed transaction is replayed.
 - `INTEGRATED <transaction-id> <head-oid>` discloses that the branch no longer contains the transaction's original
   commit, but HEAD holds its content, for example after a rebase or an identical upstream commit. The `PUSHED` line that
