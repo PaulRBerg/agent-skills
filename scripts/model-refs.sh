@@ -6,7 +6,7 @@ set -eu
 repo_root=$(cd "$(dirname "$0")/.." && pwd -P)
 cd "$repo_root"
 
-# Alias-heavy routing files also name bare model aliases (Luna/high, sol_medium) and the router model.
+# Alias-heavy routing files also name bare model aliases (luna_xhigh, sol_medium) and the router model.
 alias_files='skills/orchestration/scripts/select-model.py skills/orchestration/references/jev-routing.md'
 
 run_rg() {
