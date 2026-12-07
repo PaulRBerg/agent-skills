@@ -56,10 +56,10 @@
 - **Mapping:** both source files contribute to `skills/agents-brain/references/asd-ste100.md`.
 - **Known source pin:** `32511c6992ecb5f1971e46a2943f2e6adceedafe`. This identifies the adapted component source, not a
   whole-skill rebase base.
-- **Last reviewed target:** `65c8ab6ef5fcb3619c8e6daca43e68627f3d7b4a` on 2026-11-23. Previous review:
-  `cd62d297d5ef7cf9f59718cadc233ab2876ea013`. The mapped `references/writing-rules.md` is unchanged from the known
-  source pin. The mapped `SKILL.md` has three changes. All three are outside the local adaptation, so the local
-  reference did not change.
+- **Last reviewed target:** `c5026c9e262e62bf8c500a46a195a92b2469765f` on 2026-12-07. Since the previous review at
+  `65c8ab6ef5fcb3619c8e6daca43e68627f3d7b4a`, the only mapped change raised `metadata.version` from `0.4.0` to `0.4.1`.
+  Upstream frontmatter remains outside the adaptation. The mapped `references/writing-rules.md` still matches the known
+  source pin.
 
 | Incoming change in `SKILL.md`                                                | Local disposition                                                                                         |
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
