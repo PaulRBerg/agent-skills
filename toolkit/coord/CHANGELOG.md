@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.3] - 2026-12-07
+
+### Fixed
+
+- Fix ignored files producing out-of-claim warnings when a touched path starts with pathspec magic such as `:!` ([`a667891`](https://github.com/PaulRBerg/agent-skills/commit/a667891))
+
 ## [1.1.2] - 2026-12-07
 
 ### Fixed
@@ -76,6 +82,7 @@
 
 _First release._
 
+[1.1.3]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.3
 [1.1.2]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.2
 [1.1.1]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.1
 [1.1.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.0
