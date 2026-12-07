@@ -95,7 +95,8 @@ stay stuck behind that transaction. Target that nonce instead of queueing anothe
 clear the node's replacement bump, usually 10-20% on both the fee cap and the tip.
 
 For Ethereum mainnet, [references/ethereum-gas.md](references/ethereum-gas.md) defines the default gas policy. Under
-that policy, fetch a fresh Rabby `slow` quote before simulation. Bind its EIP-1559 fee pair before simulation.
+that policy, fetch a fresh Rabby `slow` quote before simulation, or use its `eth_feeHistory` fallback when Rabby fails.
+Bind the EIP-1559 fee pair before simulation.
 
 The user or a consuming skill may explicitly choose a different gas policy. Their choice may include a fixed legacy gas
 price for an exact-zero sweep. Honor that choice. It does not require a separate policy-exception approval. Record its
@@ -214,6 +215,8 @@ Before a transaction signature or broadcast, present one concrete review contain
 - nonce, gas estimate/limit, fee assumptions, expected total cost, upfront reserve, and any protocol-enforced fee caps,
 - chain-specific fee components, inclusion-price uncertainty outside those caps, and expected refunds or residuals,
 - the selected gas policy and source,
+- for the `eth_feeHistory` fallback, the source, newest block, quote time, max fee per gas, and max priority fee per
+  gas,
 - for Rabby Slow, the oracle URL, tier, quote time, estimated inclusion time, max fee per gas, and max priority fee per
   gas,
 - for a legacy policy, the fixed gas price and transaction type,

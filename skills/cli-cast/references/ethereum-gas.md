@@ -6,8 +6,9 @@ instead of fetching or enforcing this fee pair. Review that selected policy. Do 
 override.
 
 Rabby's keyless gas-market endpoint supplies the wallet's `slow`, `normal`, and `fast` tiers. These include separate
-EIP-1559 max-fee and priority-fee values. It is a public runtime API, not a documented third-party SLA. On an outage or
-schema change, stop instead of substituting another source.
+EIP-1559 max-fee and priority-fee values. It is a public runtime API, not a documented third-party SLA. When it rate
+limits, fails, or changes schema, use the [`eth_feeHistory` fallback](#fallback-eth_feehistory) below. Do not substitute
+`cast gas-price`, `eth_gasPrice`, or another third-party oracle.
 
 ## Fetch the Quote
 
@@ -25,11 +26,10 @@ Set `CLI_CAST_SKILL_DIR` to the absolute directory containing this `SKILL.md`. T
 `https://api.rabby.io/v2/wallet/gas_market`, selects exactly one `slow` entry, and rejects malformed, non-integer,
 incoherent, or incorrectly ordered tiers. Do not reuse a quote for another transaction or a restarted review.
 
-The endpoint limits the request rate. The helper sends one request and exits `75` on HTTP 429. A rate limit is not an
-outage. Wait at least five minutes before the next request, and do not poll faster, because each request during the
-limit prolongs it. Observed 2026-12-07: about a dozen quotes in six minutes started a limit that lasted about five
-minutes, and the limit returned after two more quotes. Before a sequence of several Ethereum transactions, count the
-quotes it needs and space them. Do not substitute another fee source while you wait.
+The endpoint limits the request rate. The helper sends one request and exits `75` on HTTP 429. Each request during the
+limit prolongs it, so do not retry it in a loop. Observed 2026-12-07: about a dozen quotes in six minutes started a
+limit that lasted five minutes or more, and it returned after two more quotes. On exit `75` or any other helper failure,
+use the [`eth_feeHistory` fallback](#fallback-eth_feehistory) for that transaction instead of waiting.
 
 Ask `$evm-atlas` for one read packet containing the resolved Ethereum chain ID, latest block number and hash, and that
 block's base fee. Require chain ID `1`. Then bind the returned values locally:
@@ -41,8 +41,8 @@ RABBY_SLOW_BASE_FEE_WEI="$EVM_ATLAS_BASE_FEE_WEI"
 test "$RABBY_SLOW_MAX_FEE_WEI" -ge "$RABBY_SLOW_BASE_FEE_WEI"
 ```
 
-If validation fails, fetch once more. If the second result fails, stop. Do not substitute `cast gas-price`,
-`eth_gasPrice`, Normal, or Fast.
+If validation fails, fetch once more. If the second result fails, use the `eth_feeHistory` fallback. Do not substitute
+`cast gas-price`, `eth_gasPrice`, Normal, or Fast.
 
 ## Bind the Fees
 
@@ -75,3 +75,27 @@ Immediately before broadcast, have `$evm-atlas` fetch the latest block and base 
 reviewed max fee, the transaction is not currently includable. Under that condition, obtain a new Slow quote. Simulate
 again. Present a revised review. For replacements or cancellations, if Slow does not satisfy the required fee bump, stop
 instead of silently increasing the tier.
+
+## Fallback: eth_feeHistory
+
+Use this fallback only when the Rabby helper fails. It derives the slow pair from the chain itself, so it has no
+third-party dependency or rate limit beyond RouteMesh's.
+
+Ask `$evm-atlas` for `eth_feeHistory` on chain `1` with block count `0x14`, newest block `latest`, and reward
+percentiles `[25]`. Pipe the response, either the JSON-RPC envelope or its bare `result`, to the helper:
+
+```sh
+FEEHISTORY_SLOW_QUOTE=$(printf '%s\n' "$EVM_ATLAS_FEE_HISTORY_JSON" | "$CLI_CAST_SKILL_DIR/scripts/feehistory-slow-gas.sh")
+FEEHISTORY_SLOW_MAX_FEE_WEI=$(printf '%s\n' "$FEEHISTORY_SLOW_QUOTE" | jq -er '.max_fee_per_gas_wei')
+FEEHISTORY_SLOW_PRIORITY_FEE_WEI=$(printf '%s\n' "$FEEHISTORY_SLOW_QUOTE" | jq -er '.max_priority_fee_per_gas_wei')
+```
+
+The helper makes no network request. It sets the priority fee to the median of the 20 blocks' 25th-percentile tips,
+floored at 1 wei. It sets the max fee to twice the next block's base fee plus that tip. Twice the base fee covers six
+consecutive full blocks of base-fee growth. The charge stays the inclusion base fee plus the tip. The helper rejects
+fewer than 10 blocks, missing rewards, and malformed or oversized quantities.
+
+Bind and use the pair exactly as for a Rabby quote, including the base-fee check before broadcast. In the review, name
+the source as `eth_feeHistory` (25th-percentile median tip over 20 blocks), the newest block, and the quote time instead
+of the Rabby oracle fields. A 25th-percentile tip can include more slowly than Rabby Slow. When inclusion stalls past
+the review's expectation, prepare a replacement through the normal replacement rules.
