@@ -323,7 +323,9 @@ pub(crate) fn git_ignored_paths(root: &Path, paths: &[String]) -> Vec<String> {
     if paths.is_empty() {
         return Vec::new();
     }
-    let input = paths.iter().flat_map(|path| path.bytes().chain([0])).collect::<Vec<_>>();
+    // `check-ignore` reads a leading `:` as pathspec magic and rejects the whole batch for a name such as
+    // `:!notes.log`. It accepts no literal-pathspec option, so `./` keeps every name a plain path.
+    let input = paths.iter().flat_map(|path| b"./".iter().copied().chain(path.bytes()).chain([0])).collect::<Vec<_>>();
     let output = run_output_with_input_timeout(
         Command::new("git").args(["-C"]).arg(root).args(["check-ignore", "-z", "--stdin"]),
         Some(&input),
@@ -337,7 +339,8 @@ pub(crate) fn git_ignored_paths(root: &Path, paths: &[String]) -> Vec<String> {
         .stdout
         .split(|byte| *byte == 0)
         .filter(|entry| !entry.is_empty())
-        .filter_map(|entry| std::str::from_utf8(entry).ok().map(str::to_owned))
+        .filter_map(|entry| std::str::from_utf8(entry).ok())
+        .map(|entry| entry.strip_prefix("./").unwrap_or(entry).to_owned())
         .collect()
 }
 
@@ -633,6 +636,17 @@ mod tests {
             let error = normalize_scopes(&[PathBuf::from(wildcard)], root, root).unwrap_err();
             assert_eq!(error.to_string(), format!("invalid literal scope: {wildcard:?}"));
         }
+    }
+
+    #[test]
+    fn ignored_paths_accept_names_that_start_with_pathspec_magic() {
+        let temp = TempDir::new().unwrap();
+        let root = temp.path();
+        git_init(root);
+        fs::write(root.join(".gitignore"), "*.log\n").unwrap();
+        let paths = [":!bang.log", ":colon.log", "app/[id]/x.log", "kept.txt"].map(str::to_owned);
+
+        assert_eq!(git_ignored_paths(root, &paths), [":!bang.log", ":colon.log", "app/[id]/x.log"]);
     }
 
     #[test]
