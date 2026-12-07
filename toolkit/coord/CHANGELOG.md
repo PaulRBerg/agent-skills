@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.2] - 2026-12-07
+
+### Fixed
+
+- Fix scopes containing `[` or `]` being rejected, so bracketed route paths such as `app/[id]/page.tsx` can be claimed exactly ([`7203e2d`](https://github.com/PaulRBerg/agent-skills/commit/7203e2d))
+
 ## [1.1.1] - 2026-11-13
 
 ### Fixed
@@ -70,6 +76,7 @@
 
 _First release._
 
+[1.1.2]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.2
 [1.1.1]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.1
 [1.1.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.0
 [1.0.6]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.0.6
