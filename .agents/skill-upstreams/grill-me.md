@@ -65,6 +65,11 @@ upstream `agents/openai.yaml` files did not change.
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Fact-finding subagents start with fresh contexts | Adapted. Delegated fact-finding goes to a subagent that starts with a fresh context window. Keep the local availability condition and fallback. |
 
+## Local decision on 2026-12-07
+
+Pause all interview questions until every investigating subagent reports back. This supersedes the independent-question
+rule recorded on 2026-10-24.
+
 ## Safe Update Boundary
 
 Use the last reconciled target above as the comparison base for later updates. Follow the successor implementation and
