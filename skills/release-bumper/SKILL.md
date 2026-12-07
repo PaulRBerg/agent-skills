@@ -25,7 +25,8 @@ unresolved package selection or dependency-range policy changes the release set 
 remains a separate external write governed below.
 
 A request to push, ship, or publish the release authorizes the tag pushes in step 12. It also authorizes approval of the
-staged npm versions that those pushes create, as step 14 defines. Do not ask the user to approve them by hand.
+staged npm versions that those pushes create. Use `$chromium-browser` and the matching 1Password passkey on npmjs.com.
+When the user asks to finish an already staged release, resume at step 14 with its existing tag and CI run.
 
 ## Arguments
 
@@ -129,9 +130,8 @@ tag. It does not judge importance, wording, or semantic category.
     - Report that pushing the recommended tags triggers npm publication.
     - Recommend push commands with at most three tags each, because GitHub creates no tag push events above that
       threshold. See the push-event limits link in step 13.
-    - For staged publishing, each version stays unpublished until someone approves it with 2FA. When this execution
-      pushed the tags, read `references/npm-staged-approval.md` and approve each staged version through
-      `$chromium-browser`. Do not stop to ask the user to approve it.
+    - For a staged release you pushed or the user asked you to finish, follow `references/npm-staged-approval.md`.
+      Approve each verified version in npmjs.com through `$chromium-browser`.
     - When the tags are not pushed, report that approval is pending. If the user pushes the tags later in the same
       session, run the approval workflow then.
     - Never run `npm publish`, `npm stage approve`, or `npm stage reject`.
@@ -145,9 +145,8 @@ package set is known, and do not infer a tag convention when discovery reports o
 Dry-run completion requires a discovery-backed, agent-reviewed action preview with zero writes. Release completion
 requires validated manifests and stable changelogs, formatting, one commit and annotated tag per package in dependency
 order, and a report of created commits/tags, agent-decided skips, the exact tag-push command or commands, any applicable
-GitHub release proposal, and any CI npm publication notice. When this execution pushed tags to a staged-publish
-workflow, completion also requires a `npm view` result for each approved version, or the exact human gate that blocks
-it.
+GitHub release proposal, and any CI npm publication notice. For each staged release you publish or resume, verify the
+published version with `npm view` or report the exact human gate that blocks it.
 
 Use `### ⛔ Release stopped — working tree is not clean`, `### ⚠️ Release decision required`,
 `### 🔎 Release preview — no files, commits, or tags written`, or `### 🏁 Release complete` as applicable. Keep helper

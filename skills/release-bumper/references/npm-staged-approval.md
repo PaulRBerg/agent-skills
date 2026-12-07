@@ -1,29 +1,28 @@
 # npm Staged Publish Approval
 
-Approve the staged npm versions that this execution's tag pushes created. Use the npmjs.com web UI in the shared
-Chromium browser through `$chromium-browser`. Do not use `npm stage approve`, because its 2FA prompt needs a person at
-the terminal.
+Use `$chromium-browser` to approve the release in npmjs.com with the maintainer's saved 1Password passkey.
 
 ## Scope
 
-- Approve only a staged version that matches a tag this execution pushed. Never approve another staged version.
+- Approve only a version from a tag you pushed for this release or a staged release the user asked you to finish.
 - Never reject a staged version. Never run `npm publish`, `npm stage approve`, or `npm stage reject`.
 - Do not change npm account, package access, token, or trusted-publisher settings.
 
 ## Collect Stage Facts
 
-For each pushed tag, find the tag-triggered run of the staged-publish workflow. The run's `headBranch` is the tag name.
+For each package, find its tag-triggered run of the staged-publish workflow in the expected repository. The run's
+`headBranch` is the tag name. When resuming a release, match the run's `headSha` to the tagged commit.
 
 ```sh
 gh run list --workflow <workflow-file> --event push -L 10 \
-  --json databaseId,headBranch,status,conclusion
+  --json databaseId,headBranch,headSha,status,conclusion
 gh run watch <run-id> --exit-status
 gh run view <run-id> --log | rg --no-config 'npm notice (name|version|shasum):|staged with id'
 ```
 
 From the log, record the package name, version, shasum, and stage ID. The stage line has this form:
 `+ <package>@<version> (staged with id <stage-id>)`. If the run fails or the log has no stage line, stop. Report the run
-URL and the missing fact.
+URL and the missing fact. If the registry already serves this version with the same shasum, its approval is complete.
 
 ## Open the Staged Packages Page
 

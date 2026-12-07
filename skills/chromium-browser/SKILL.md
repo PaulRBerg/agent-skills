@@ -151,12 +151,12 @@ restrictions. Do not ask for separate permission for this prerequisite.
    through one. Then check for a 1Password sign-in prompt or field suggestion. If absent, open 1Password from Chromium's
    toolbar or Extensions menu. Confirm the extension is signed in and unlocked. Installation alone does not establish
    readiness.
-3. Use page tools for exposed page controls. 1Password menus and prompts are not in the page's DOM or accessibility
-   tree. Use host computer-use/CUA for the toolbar, extension popup, or suggestions that DevTools cannot reach. Claude
-   Code computer-use grants browsers screenshot-only access, so it cannot click them. Try `click_at` at the control's
-   page coordinates. If the 1Password control does not respond, treat the step as a human gate. Finish outstanding
-   browser calls before switching controllers. Keep the same profile and task tab. An absent DevTools control does not
-   prove that 1Password is unavailable.
+3. Check the foreground page's accessibility snapshot for the 1Password prompt. If it exposes the matching account and
+   sign-in button, use those controls. Use host computer-use/CUA for the toolbar or prompts DevTools cannot reach.
+   Claude Code computer-use grants browsers screenshot-only access, so it cannot click them. Try `click_at` at the
+   control's page coordinates. If the 1Password control does not respond, treat the step as a human gate. Finish
+   outstanding browser calls before switching controllers. Keep the same profile and task tab. An absent DevTools
+   control does not prove that 1Password is unavailable.
 4. Select the saved login that matches the site and intended account. Use task context and visible account labels to
    distinguish multiple matches. If the intended account remains ambiguous, ask the user to choose before filling.
 5. Activate the matching 1Password sign-in or autofill action. The extension can submit automatically, so inspect the
