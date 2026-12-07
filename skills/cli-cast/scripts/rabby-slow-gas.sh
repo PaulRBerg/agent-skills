@@ -11,17 +11,32 @@ command -v jq >/dev/null 2>&1 || {
 }
 
 endpoint='https://api.rabby.io/v2/wallet/gas_market'
-response=$(
-  curl --fail --silent --show-error \
+# Curl retries HTTP 429, and every retry prolongs the rate limit. Thus, send one request and report the status.
+body_file=$(mktemp)
+trap 'rm -f "$body_file"' EXIT
+http_code=$(
+  curl --silent --show-error \
     --connect-timeout 5 \
     --max-time 10 \
-    --retry 2 \
-    --retry-delay 1 \
     --request POST \
     --header 'content-type: application/json' \
     --data '{"chain_id":"eth"}' \
+    --output "$body_file" \
+    --write-out '%{http_code}' \
     "$endpoint"
 )
+case "$http_code" in
+  200) ;;
+  429)
+    echo 'rabby-slow-gas: rate limited (HTTP 429); wait at least five minutes before the next request' >&2
+    exit 75
+    ;;
+  *)
+    echo "rabby-slow-gas: unexpected HTTP status $http_code" >&2
+    exit 1
+    ;;
+esac
+response=$(cat "$body_file")
 quoted_at_unix=$(date +%s)
 quoted_at=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
 

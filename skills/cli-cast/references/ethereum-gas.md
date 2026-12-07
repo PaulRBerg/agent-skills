@@ -25,6 +25,12 @@ Set `CLI_CAST_SKILL_DIR` to the absolute directory containing this `SKILL.md`. T
 `https://api.rabby.io/v2/wallet/gas_market`, selects exactly one `slow` entry, and rejects malformed, non-integer,
 incoherent, or incorrectly ordered tiers. Do not reuse a quote for another transaction or a restarted review.
 
+The endpoint limits the request rate. The helper sends one request and exits `75` on HTTP 429. A rate limit is not an
+outage. Wait at least five minutes before the next request, and do not poll faster, because each request during the
+limit prolongs it. Observed 2026-12-07: about a dozen quotes in six minutes started a limit that lasted about five
+minutes, and the limit returned after two more quotes. Before a sequence of several Ethereum transactions, count the
+quotes it needs and space them. Do not substitute another fee source while you wait.
+
 Ask `$evm-atlas` for one read packet containing the resolved Ethereum chain ID, latest block number and hash, and that
 block's base fee. Require chain ID `1`. Then bind the returned values locally:
 
