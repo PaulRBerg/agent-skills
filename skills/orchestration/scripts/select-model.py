@@ -86,8 +86,8 @@ CLAUDE_IMPLEMENTATION = ("sonnet_medium", "sonnet_high", "opus_medium", "opus_hi
 ROUTES = {
     "native-codex": {"research": ("luna_xhigh", "sol_medium", "sol_high"), "implementation": CODEX_IMPLEMENTATION},
     "codex-cli": {"research": ("luna_xhigh", "sol_medium"), "implementation": CODEX_IMPLEMENTATION},
-    "native-claude": {"research": CLAUDE_IMPLEMENTATION[:4], "implementation": CLAUDE_IMPLEMENTATION},
-    "claude-cli": {"research": CLAUDE_IMPLEMENTATION[:4], "implementation": CLAUDE_IMPLEMENTATION},
+    "native-claude": {"research": CLAUDE_IMPLEMENTATION[:5], "implementation": CLAUDE_IMPLEMENTATION},
+    "claude-cli": {"research": CLAUDE_IMPLEMENTATION[:5], "implementation": CLAUDE_IMPLEMENTATION},
 }
 
 

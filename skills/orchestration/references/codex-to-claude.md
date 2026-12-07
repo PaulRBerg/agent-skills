@@ -21,10 +21,11 @@ its model unless the user requested a model too. Preserve its configured effort 
 selection source in each manifest brief.
 
 Verify `--effort` support before selecting an explicit CLI effort. Supported effort flag values alone do not prove a
-model supports each value. The `claude-cli` route offers Sonnet/medium, Sonnet/high, Opus/medium, Opus/high, Opus/xhigh,
-and Fable/high for implementation. Opus/xhigh serves the hardest level only when a filter removes Fable. Remove
-unverified pairs with the routing filters. On a selected or explicit supported effort, add `--effort '<agent-effort>'`
-to the launch template. If fallback preserves configured effort, omit that flag.
+model supports each value. The `claude-cli` route offers Sonnet/medium, Sonnet/high, Opus/medium, Opus/high, and
+Opus/xhigh for research. For implementation, it also offers Fable/high. In that ladder, Opus/xhigh serves the hardest
+level only when a filter removes Fable. Remove unverified pairs with the routing filters. On a selected or explicit
+supported effort, add `--effort '<agent-effort>'` to the launch template. If fallback preserves configured effort, omit
+that flag.
 
 Use this table in the shared `## Orchestration` plan section:
 

@@ -98,7 +98,7 @@ class SelectModelTests(unittest.TestCase):
             ("native-codex", "research"): ["luna_xhigh", "sol_medium", "sol_high"],
             ("native-codex", "implementation"): ["luna_xhigh", "sol_medium", "sol_high", "sol_xhigh", "astra_xhigh"],
             ("codex-cli", "research"): ["luna_xhigh", "sol_medium"],
-            ("native-claude", "research"): ["sonnet_medium", "sonnet_high", "opus_medium", "opus_high"],
+            ("native-claude", "research"): ["sonnet_medium", "sonnet_high", "opus_medium", "opus_high", "opus_xhigh"],
             ("claude-cli", "implementation"): [
                 "sonnet_medium",
                 "sonnet_high",
@@ -124,10 +124,10 @@ class SelectModelTests(unittest.TestCase):
         self.assertEqual(opener.open.call_count, 2)
         states = sorted(json.loads(call.args[0].data)["state"] for call in opener.open.call_args_list)
         self.assertTrue(states[1].endswith("Context:\nResearch."))
-        # On the Claude routes, only implementation reaches Fable. Research stops at Opus.
+        # On the Claude routes, only implementation reaches Fable. Research stops at Opus/xhigh.
         results = self.call(answer=demand_answer([0, 0, 0, 0, 1]), payload={**payload, "route": "native-claude"})[0]
         self.assertEqual(
-            [(result["model"], result["effort"]) for result in results], [("fable", "high"), ("opus", "high")]
+            [(result["model"], result["effort"]) for result in results], [("fable", "high"), ("opus", "xhigh")]
         )
 
     def test_filters_fold_distribution_onto_narrowed_ladder(self):
