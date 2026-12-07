@@ -163,12 +163,12 @@ fake_path="$fake_bin:$PATH"
 expected_result='{"status":"completed","summary":"done","changed_files":[],"verification":[],"residual_risks":[],"blockers":[]}'
 
 help_output="$("$runner" --help)"
-[[ "$help_output" == *'Allowed models: gpt-6.2-astra, gpt-6.2-sol, gpt-6.1-terra'* ]] ||
+[[ "$help_output" == *'Allowed models: gpt-6.2-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna'* ]] ||
   fail "runner help omits a supported model"
 [[ "$help_output" != *'ephemeral'* ]] || fail "runner help incorrectly describes sessions as ephemeral"
 [[ "$help_output" == *'--resume SESSION_ID'* ]] || fail "runner help omits --resume"
 
-for model in gpt-6.2-astra gpt-6.2-sol gpt-6.1-terra; do
+for model in gpt-6.2-astra gpt-6.2-sol gpt-6.1-terra gpt-6-luna; do
   for effort in medium high xhigh max; do
     actual_result="$(
       cd "$repo"
@@ -190,7 +190,7 @@ assert_arg never
 assert_arg -C
 assert_arg "$repo_root"
 assert_arg -m
-assert_arg gpt-6.1-terra
+assert_arg gpt-6-luna
 assert_arg -c
 assert_arg 'model_reasoning_effort="max"'
 assert_arg 'service_tier="default"'
@@ -280,7 +280,7 @@ exec_line="$(grep -nFx -- 'exec' "$args_file" | cut -d: -f1)"
 
 (
   cd "$repo"
-  expect_failure 64 'must be gpt-6.2-astra, gpt-6.2-sol, or gpt-6.1-terra' env PATH="$fake_path" \
+  expect_failure 64 'must be gpt-6.2-astra, gpt-6.2-sol, gpt-6.1-terra, or gpt-6-luna' env PATH="$fake_path" \
     "$runner" --model gpt-6-unknown --effort high --timeout-seconds 5
   expect_failure 64 'must be medium, high, xhigh, or max' env PATH="$fake_path" \
     "$runner" --model gpt-6.2-sol --effort low --timeout-seconds 5

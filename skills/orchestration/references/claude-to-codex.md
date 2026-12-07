@@ -26,12 +26,12 @@ boundary, relevant repository constraints, and stopping rule from the shared pro
 Before each new research brief launches, follow [Jev configuration routing](jev-routing.md) with route `codex-cli`. Use
 these research tiers as the local fallback when Jev cannot provide a sound selection:
 
-| Investigation                          | Model           | Effort   | Baseline timeout |
-| -------------------------------------- | --------------- | -------- | ---------------- |
-| Bounded, routine survey                | `gpt-6.1-terra` | `high`   | 10 minutes       |
-| Involved survey across unfamiliar code | `gpt-6.2-sol`   | `medium` | 15 minutes       |
+| Investigation                          | Model         | Effort   | Baseline timeout |
+| -------------------------------------- | ------------- | -------- | ---------------- |
+| Bounded, routine survey                | `gpt-6-luna`  | `high`   | 10 minutes       |
+| Involved survey across unfamiliar code | `gpt-6.2-sol` | `medium` | 15 minutes       |
 
-For local fallback, use Terra for bounded surveys and Sol for involved ones. Under unconstrained routing, Astra is
+For local fallback, use Luna for bounded surveys and Sol for involved ones. Under unconstrained routing, Astra is
 implementation-only. Research gathers evidence. The parent synthesizes it. Without an explicit user override, never
 select `low`, `ultra`, or `max`.
 
@@ -47,9 +47,9 @@ or research-only response. Do not reconcile the working tree.
 Use this exact host-specific table inside the shared `## Orchestration` plan section:
 
 ```markdown
-| Agent | Wave | Depends on | Scope              | Model                                         | Effort                  | Timeout             | Implementation brief                                   | Completion evidence                 |
-| ----- | ---- | ---------- | ------------------ | --------------------------------------------- | ----------------------- | ------------------- | ------------------------------------------------------ | ----------------------------------- |
-| `A1`  | `1`  | `none`     | `<files/behavior>` | `<gpt-6.1-terra\|gpt-6.2-sol\|gpt-6.2-astra>` | `<medium\|high\|xhigh>` | `<minutes> minutes` | `<outcome, edits, constraints, and stopping criteria>` | `<commands and observable results>` |
+| Agent | Wave | Depends on | Scope              | Model                                      | Effort                  | Timeout             | Implementation brief                                   | Completion evidence                 |
+| ----- | ---- | ---------- | ------------------ | ------------------------------------------ | ----------------------- | ------------------- | ------------------------------------------------------ | ----------------------------------- |
+| `A1`  | `1`  | `none`     | `<files/behavior>` | `<gpt-6-luna\|gpt-6.2-sol\|gpt-6.2-astra>` | `<medium\|high\|xhigh>` | `<minutes> minutes` | `<outcome, edits, constraints, and stopping criteria>` | `<commands and observable results>` |
 ```
 
 Before each new implementation brief launches, follow [Jev configuration routing](jev-routing.md) with route
@@ -57,7 +57,7 @@ Before each new implementation brief launches, follow [Jev configuration routing
 
 | Work                                                                              | Model           | Effort             | Baseline timeout |
 | --------------------------------------------------------------------------------- | --------------- | ------------------ | ---------------- |
-| Bounded, routine implementation                                                   | `gpt-6.1-terra` | `high`             | 10 minutes       |
+| Bounded, routine implementation                                                   | `gpt-6-luna`    | `high`             | 10 minutes       |
 | Everyday or involved implementation                                               | `gpt-6.2-sol`   | `medium` or `high` | 20 minutes       |
 | Semantic or cross-cutting implementation                                          | `gpt-6.2-sol`   | `xhigh`            | 40 minutes       |
 | Hardest implementation: interacting invariants or difficult algorithmic reasoning | `gpt-6.2-astra` | `xhigh`            | 40 minutes       |
