@@ -21,12 +21,12 @@ precedence over this workflow.
 | ------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `native-codex`                 | `terra_high`, `sol_medium`, `sol_high`                     | `terra_high`, `sol_medium`, `sol_high`, `sol_xhigh`, `astra_xhigh`       |
 | `codex-cli`                    | `terra_high`, `sol_medium`                                 | `terra_high`, `sol_medium`, `sol_high`, `sol_xhigh`, `astra_xhigh`       |
-| `native-claude` / `claude-cli` | `sonnet_medium`, `sonnet_high`, `opus_medium`, `opus_high` | `sonnet_medium`, `sonnet_high`, `opus_medium`, `opus_high`, `opus_xhigh` |
+| `native-claude` / `claude-cli` | `sonnet_medium`, `sonnet_high`, `opus_medium`, `opus_high` | `sonnet_medium`, `sonnet_high`, `opus_medium`, `opus_high`, `fable_high` |
 
 The helper returns exact model strings: `gpt-6.1-terra`, `gpt-6.2-sol`, and `gpt-6.2-astra` for Codex, and the aliases
-`sonnet` and `opus` for Claude. Each candidate serves one demand level. Levels run from 0 (routine) to 4 (hardest), in
-the table order. When filters narrow a ladder, each demand level goes to the nearest remaining candidate. A tie goes to
-the stronger candidate.
+`sonnet`, `opus`, and `fable` for Claude. Each candidate serves one demand level. Levels run from 0 (routine) to 4
+(hardest), in the table order. When filters narrow a ladder, each demand level goes to the nearest remaining candidate.
+A tie goes to the stronger candidate.
 
 For Native Claude, determine per-call effort support as [the native adapter](native-claude.md#configuration) describes.
 If the tool lacks effort control, set `inherit_effort: true`. The helper then offers one candidate per model with effort
@@ -36,10 +36,10 @@ settings leave no choice, skip Jev.
 
 An explicit model can expose supported efforts beyond the presets. An example is a user-named model that no preset
 contains. Verify those pairs. Then replace the preset with a `candidates` list of `{id, model, effort, level}` objects.
-Give each candidate the demand level from 0 to 4 that it serves best. To add Opus/xhigh to a research ladder, verify its
-support and need, then pass that ladder as `candidates`. An explicit effort can narrow supported models. If the route
-cannot honor a requested value, report the adapter incompatibility. Do not use Jev to replace an incompatible user
-request.
+Give each candidate the demand level from 0 to 4 that it serves best. No preset contains Opus/xhigh, and no research
+ladder contains Fable. To add such a pair to a ladder, verify its support and need, then pass that ladder as
+`candidates`. An explicit effort can narrow supported models. If the route cannot honor a requested value, report the
+adapter incompatibility. Do not use Jev to replace an incompatible user request.
 
 If only one configuration remains, the helper returns `status: fixed` without a network request. You may also skip the
 helper in that case. Use the configuration directly and record `selection: fixed` in the brief. For the Native Claude

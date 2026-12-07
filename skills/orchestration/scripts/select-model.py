@@ -78,10 +78,10 @@ PAIRS = {
     "sonnet_high": ("sonnet", "high", 1),
     "opus_medium": ("opus", "medium", 2),
     "opus_high": ("opus", "high", 3),
-    "opus_xhigh": ("opus", "xhigh", 4),
+    "fable_high": ("fable", "high", 4),
 }
 CODEX_IMPLEMENTATION = ("terra_high", "sol_medium", "sol_high", "sol_xhigh", "astra_xhigh")
-CLAUDE_IMPLEMENTATION = ("sonnet_medium", "sonnet_high", "opus_medium", "opus_high", "opus_xhigh")
+CLAUDE_IMPLEMENTATION = ("sonnet_medium", "sonnet_high", "opus_medium", "opus_high", "fable_high")
 ROUTES = {
     "native-codex": {"research": ("terra_high", "sol_medium", "sol_high"), "implementation": CODEX_IMPLEMENTATION},
     "codex-cli": {"research": ("terra_high", "sol_medium"), "implementation": CODEX_IMPLEMENTATION},

@@ -89,7 +89,7 @@ class SelectModelTests(unittest.TestCase):
         self.assertEqual(body["state"], BRIEF["task"] + "\n\nContext:\nImplementation. Two files.")
         question = body["questions"]["demand"]
         self.assertEqual((question["type"], question["criteria"]), ("score", list(ROUTER.DEMAND_LEVELS)))
-        self.assertNotRegex(json.dumps(question), r"(?i)gpt|terra|sol\b|astra|sonnet|opus|effort:")
+        self.assertNotRegex(json.dumps(question), r"(?i)gpt|terra|sol\b|astra|sonnet|opus|fable|effort:")
         response.read.assert_called_once_with(ROUTER.MAX_BYTES + 1)
         self.assertEqual(opener.open.call_args.kwargs["timeout"], ROUTER.TIMEOUT_SECONDS)
 
@@ -104,7 +104,7 @@ class SelectModelTests(unittest.TestCase):
                 "sonnet_high",
                 "opus_medium",
                 "opus_high",
-                "opus_xhigh",
+                "fable_high",
             ],
         }
         for (route, kind), ids in expected.items():
@@ -124,6 +124,11 @@ class SelectModelTests(unittest.TestCase):
         self.assertEqual(opener.open.call_count, 2)
         states = sorted(json.loads(call.args[0].data)["state"] for call in opener.open.call_args_list)
         self.assertTrue(states[1].endswith("Context:\nResearch."))
+        # On the Claude routes, only implementation reaches Fable. Research stops at Opus.
+        results = self.call(answer=demand_answer([0, 0, 0, 0, 1]), payload={**payload, "route": "native-claude"})[0]
+        self.assertEqual(
+            [(result["model"], result["effort"]) for result in results], [("fable", "high"), ("opus", "high")]
+        )
 
     def test_filters_fold_distribution_onto_narrowed_ladder(self):
         payload = payload_with(route="native-claude", models=["opus"])
@@ -140,7 +145,14 @@ class SelectModelTests(unittest.TestCase):
     def test_inherited_effort_merges_models(self):
         payload = payload_with(route="native-claude", inherit_effort=True)
         ladder = ROUTER.build_ladder(payload, "implementation")
-        self.assertEqual(ladder, [("sonnet", "sonnet", "inherited", (0, 1)), ("opus", "opus", "inherited", (2, 3, 4))])
+        self.assertEqual(
+            ladder,
+            [
+                ("sonnet", "sonnet", "inherited", (0, 1)),
+                ("opus", "opus", "inherited", (2, 3)),
+                ("fable", "fable", "inherited", (4,)),
+            ],
+        )
         result = self.first(answer=demand_answer([0.05, 0.25, 0.6, 0.1, 0]), payload=payload)
         self.assertEqual((result["candidate"], result["effort"]), ("opus", "inherited"))
 

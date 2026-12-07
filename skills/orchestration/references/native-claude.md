@@ -8,11 +8,15 @@ authority, prompts, reconciliation, and completion.
 Before each new brief launches, follow [Jev configuration routing](jev-routing.md) with route `native-claude`. Use these
 model tiers as the local fallback when Jev cannot provide a sound selection:
 
-| Work                                                                 | Model    | Effort             |
-| -------------------------------------------------------------------- | -------- | ------------------ |
-| Bounded research or routine implementation                           | `sonnet` | `medium` or `high` |
-| Involved research across unfamiliar subsystems                       | `opus`   | `medium` or `high` |
-| Semantic or cross-cutting implementation with interacting invariants | `opus`   | `high` or `xhigh`  |
+| Work                                                                              | Model    | Effort             |
+| --------------------------------------------------------------------------------- | -------- | ------------------ |
+| Bounded research or routine implementation                                        | `sonnet` | `medium` or `high` |
+| Involved research across unfamiliar subsystems                                    | `opus`   | `medium` or `high` |
+| Semantic or cross-cutting implementation                                          | `opus`   | `high`             |
+| Hardest implementation: interacting invariants or difficult algorithmic reasoning | `fable`  | `high`             |
+
+Under this default selection, Fable at `high` is the ceiling and Fable is implementation-only. Under that selection,
+research agents use Sonnet or Opus.
 
 Use the Agent tool's supported model aliases or the user's exact supported model. If the user names a custom agent,
 verify its availability and use that type. Its tools and instructions must support the assigned authority boundary.
@@ -60,9 +64,9 @@ one-shot. In that case, carry the missing evidence into the consolidated open qu
 Use this table in the shared `## Orchestration` plan section:
 
 ```markdown
-| Agent | Wave | Depends on | Scope              | Model                             | Effort                                                  | Implementation brief                        | Completion evidence                 |
-| ----- | ---- | ---------- | ------------------ | --------------------------------- | ------------------------------------------------------- | ------------------------------------------- | ----------------------------------- |
-| `A1`  | `1`  | `none`     | `<files/behavior>` | `<sonnet\|opus\|user preference>` | `<selected\|fallback tier\|inherited\|user preference>` | `<outcome, constraints, stopping criteria>` | `<commands and observable results>` |
+| Agent | Wave | Depends on | Scope              | Model                                    | Effort                                                  | Implementation brief                        | Completion evidence                 |
+| ----- | ---- | ---------- | ------------------ | ---------------------------------------- | ------------------------------------------------------- | ------------------------------------------- | ----------------------------------- |
+| `A1`  | `1`  | `none`     | `<files/behavior>` | `<sonnet\|opus\|fable\|user preference>` | `<selected\|fallback tier\|inherited\|user preference>` | `<outcome, constraints, stopping criteria>` | `<commands and observable results>` |
 ```
 
 Keep table cells to one line. Put longer briefs under per-agent headings. Do not invent native runtime limits.

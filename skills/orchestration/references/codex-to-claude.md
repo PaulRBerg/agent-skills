@@ -14,22 +14,23 @@ report the incompatibility without changing worker family.
 Before each new brief launches, follow [Jev configuration routing](jev-routing.md) with route `claude-cli`. Honor the
 user's exact model, custom agent, and effort choices. Jev selects only unconstrained dimensions from verified supported
 pairs. For the local fallback, use `sonnet` for bounded research and routine implementation. Use `opus` for involved
-research or implementation with interacting invariants. On fallback, let configured Claude effort apply unless the user
-specifies an effort. For a custom agent, verify `--agent <name>` support and availability. Add that option to the launch
-without overriding its model unless the user requested a model too. Preserve its configured effort unless the user
-overrides it. Record the selection source in each manifest brief.
+research or cross-cutting implementation. Use `fable` for the hardest implementation, which has interacting invariants
+or difficult algorithmic reasoning. On fallback, let configured Claude effort apply unless the user specifies an effort.
+For a custom agent, verify `--agent <name>` support and availability. Add that option to the launch without overriding
+its model unless the user requested a model too. Preserve its configured effort unless the user overrides it. Record the
+selection source in each manifest brief.
 
 Verify `--effort` support before selecting an explicit CLI effort. Supported effort flag values alone do not prove a
 model supports each value. The `claude-cli` route offers Sonnet/medium, Sonnet/high, Opus/medium, Opus/high, and
-Opus/xhigh for implementation. Remove unverified pairs with the routing filters. On a selected or explicit supported
+Fable/high for implementation. Remove unverified pairs with the routing filters. On a selected or explicit supported
 effort, add `--effort '<agent-effort>'` to the launch template. If fallback preserves configured effort, omit that flag.
 
 Use this table in the shared `## Orchestration` plan section:
 
 ```markdown
-| Agent | Wave | Depends on | Scope              | Model                             | Effort                                    | Implementation brief                        | Completion evidence                 |
-| ----- | ---- | ---------- | ------------------ | --------------------------------- | ----------------------------------------- | ------------------------------------------- | ----------------------------------- |
-| `A1`  | `1`  | `none`     | `<files/behavior>` | `<sonnet\|opus\|user preference>` | `<selected\|configured\|user preference>` | `<outcome, constraints, stopping criteria>` | `<commands and observable results>` |
+| Agent | Wave | Depends on | Scope              | Model                                    | Effort                                    | Implementation brief                        | Completion evidence                 |
+| ----- | ---- | ---------- | ------------------ | ---------------------------------------- | ----------------------------------------- | ------------------------------------------- | ----------------------------------- |
+| `A1`  | `1`  | `none`     | `<files/behavior>` | `<sonnet\|opus\|fable\|user preference>` | `<selected\|configured\|user preference>` | `<outcome, constraints, stopping criteria>` | `<commands and observable results>` |
 ```
 
 ## Permissions and Coordination
