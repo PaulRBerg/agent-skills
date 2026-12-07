@@ -17,7 +17,13 @@ const DEAD = "0x000000000000000000000000000000000000dEaD";
 const USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
 const FAST = { timeoutMs: 500, maxAttempts: 3, cooldownMs: 20 };
 
-type Wallet = { chains: string[]; balances?: Record<string, object[]>; usedChainsStatuses?: number[] };
+type Wallet = {
+  chains: string[];
+  balances?: Record<string, object[]>;
+  usedChainsStatuses?: number[];
+  projects?: object[];
+  projectListStatuses?: number[];
+};
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -31,6 +37,7 @@ function createPage(wallets: Record<string, Wallet>, initialPath = "/") {
   const location = { pathname: initialPath, href: `https://debank.com${initialPath}` };
   const routes: string[] = [];
   const usedChainsCalls = new Map<string, number>();
+  const projectListCalls = new Map<string, number>();
   let rendered = initialPath.toLowerCase();
 
   async function network(input: string) {
@@ -55,6 +62,14 @@ function createPage(wallets: Record<string, Wallet>, initialPath = "/") {
     if (url.pathname === "/token/balance_list") {
       return json({ data: wallet.balances?.[url.searchParams.get("chain")!] ?? [], error_code: 0 });
     }
+    if (url.pathname === "/portfolio/project_list") {
+      const call = projectListCalls.get(address) ?? 0;
+      projectListCalls.set(address, call + 1);
+      if (wallet.projectListStatuses?.[call] === 429) {
+        return json({ error_code: 429, error_msg: "Request too fast, please try again later." }, 429);
+      }
+      return json({ data: wallet.projects ?? [], error_code: 0 });
+    }
     return json({ data: {}, error_code: 0 });
   }
 
@@ -65,14 +80,16 @@ function createPage(wallets: Record<string, Wallet>, initialPath = "/") {
     const res = await window.fetch(`https://api.debank.com/user/used_chains?id=${address}`);
     if (res.status !== 200) return;
     const { data } = await res.json();
+    if (data.chains.length === 0) return;
     await window.fetch(`https://api.debank.com/token/cache_balance_list?user_addr=${address}`);
-    await Promise.all(
-      data.chains.map((chain: string) =>
+    await Promise.all([
+      window.fetch(`https://api.debank.com/portfolio/project_list?user_addr=${address}`),
+      ...data.chains.map((chain: string) =>
         window
           .fetch(`https://api.debank.com/token/balance_list?user_addr=${address}&chain=${chain}`)
           .then((r: Response) => r.json()),
       ),
-    );
+    ]);
   }
 
   const history = {
@@ -238,6 +255,132 @@ test("an empty used_chains list is ok with zero tokens", async () => {
   expect(records).toEqual([{ address: dead, status: "ok", attempts: 1, chains: [], tokens: [] }]);
 });
 
+test("collects DeFi positions per protocol when projects is set", async () => {
+  const doc = DOC.toLowerCase();
+  const pool = "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2";
+  const page = createPage({
+    [doc]: {
+      chains: ["eth"],
+      projects: [
+        {
+          id: "aave3",
+          chain: "eth",
+          name: "Aave V3",
+          logo_url: "https://example.com/aave.png",
+          portfolio_item_list: [
+            {
+              name: "Lending",
+              pool: { id: pool },
+              stats: { asset_usd_value: 20, debt_usd_value: 7.5, net_usd_value: 12.5 },
+              detail: {
+                health_rate: 2.1,
+                supply_token_list: [{ chain: "eth", id: USDC, symbol: "USDC", amount: 20, price: 1 }],
+                borrow_token_list: [{ chain: "eth", id: "eth", symbol: "ETH", amount: 0.003, price: 2500 }],
+              },
+            },
+          ],
+        },
+        {
+          id: "newchain_vesting",
+          chain: "newchain",
+          name: "Vesting",
+          portfolio_item_list: [
+            {
+              name: "Vesting",
+              stats: { net_usd_value: 0 },
+              detail: {
+                end_at: 1700000000,
+                token: { chain: "newchain", id: USDC, symbol: "USDC", amount: 0.5, price: 0 },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  });
+
+  await page.api.start([DOC], { ...FAST, projects: true });
+  const { records } = await finish(page.api);
+
+  expect(records).toEqual([
+    {
+      address: doc,
+      status: "ok",
+      attempts: 1,
+      chains: ["eth"],
+      tokens: [],
+      projects: [
+        {
+          id: "aave3",
+          chainId: 1,
+          chain: "eth",
+          name: "Aave V3",
+          positions: [
+            {
+              name: "Lending",
+              pool,
+              netUsd: 12.5,
+              unlockAt: null,
+              endAt: null,
+              tokens: [
+                { role: "supply", chain: "eth", contract: USDC.toLowerCase(), symbol: "USDC", amount: 20, price: 1 },
+                { role: "borrow", chain: "eth", contract: "native", symbol: "ETH", amount: 0.003, price: 2500 },
+              ],
+            },
+          ],
+        },
+        {
+          id: "newchain_vesting",
+          chainId: null,
+          chain: "newchain",
+          name: "Vesting",
+          positions: [
+            {
+              name: "Vesting",
+              pool: null,
+              netUsd: 0,
+              unlockAt: null,
+              endAt: 1700000000,
+              tokens: [
+                {
+                  role: "token",
+                  chain: "newchain",
+                  contract: USDC.toLowerCase(),
+                  symbol: "USDC",
+                  amount: 0.5,
+                  price: 0,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+});
+
+test("retries the profile when project_list is rate-limited", async () => {
+  const doc = DOC.toLowerCase();
+  const page = createPage({ [doc]: { chains: ["eth"], projectListStatuses: [429, 200] } });
+
+  await page.api.start([DOC], { ...FAST, projects: true });
+  const { status, records } = await finish(page.api);
+
+  expect(status).toMatchObject({ ok: 1, failed: 0, rateLimited: 1 });
+  expect(records).toEqual([{ address: doc, status: "ok", attempts: 2, chains: ["eth"], tokens: [], projects: [] }]);
+});
+
+test("an address that used no chain is ok with empty projects, because the app requests no project_list", async () => {
+  const dead = DEAD.toLowerCase();
+  const page = createPage({ [dead]: { chains: [] } });
+
+  await page.api.start([DEAD], { ...FAST, projects: true });
+  const { status, records } = await finish(page.api);
+
+  expect(status).toMatchObject({ ok: 1, failed: 0, rateLimited: 0 });
+  expect(records).toEqual([{ address: dead, status: "ok", attempts: 1, chains: [], tokens: [], projects: [] }]);
+});
+
 test("retries a rate-limited used_chains after the cooldown, via / when the profile is still shown", async () => {
   const doc = DOC.toLowerCase();
   const page = createPage({ [doc]: { chains: [], usedChainsStatuses: [429, 200] } });
@@ -282,7 +425,8 @@ test("halts the run after consecutive rate-limited attempts instead of retrying 
 
   expect(page.routes).toEqual([`/profile/${doc}`, `/profile/${dead}`, `/profile/${doc}`]);
   expect(status).toMatchObject({ running: false, ok: 0, failed: 2, pending: 0, rateLimited: 3, blocked: true });
-  const reason = "rate-limit block: run halted after 3 consecutive rate-limited attempts";
+  const reason =
+    "rate-limit block: run halted after 3 consecutive rate-limited attempts (last error: used_chains HTTP 429)";
   expect(records).toEqual([
     { address: doc, status: "failed", attempts: 2, error: reason, chains: [], tokens: [] },
     { address: dead, status: "failed", attempts: 1, error: reason, chains: [], tokens: [] },

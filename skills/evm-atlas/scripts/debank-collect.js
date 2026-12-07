@@ -6,6 +6,7 @@ function debankCollect() {
   const ADDRESS = /^0x[0-9a-f]{40}$/i;
   const USED_CHAINS = "/user/used_chains";
   const BALANCE_LIST = "/token/balance_list";
+  const PROJECT_LIST = "/portfolio/project_list";
   const networkFetch = window.fetch;
   const waiters = new Set();
   let events = [];
@@ -23,7 +24,8 @@ function debankCollect() {
   function trackedUrl(input) {
     try {
       const url = new URL(typeof input === "string" ? input : (input.url ?? String(input)), location.href);
-      const tracked = url.hostname === "api.debank.com" && [USED_CHAINS, BALANCE_LIST].includes(url.pathname);
+      const tracked =
+        url.hostname === "api.debank.com" && [USED_CHAINS, BALANCE_LIST, PROJECT_LIST].includes(url.pathname);
       return tracked ? url : null;
     } catch {
       return null;
@@ -101,7 +103,48 @@ function debankCollect() {
     };
   }
 
-  async function collect(address, timeoutMs) {
+  function toPositionToken(role, item) {
+    return {
+      role,
+      chain: item.chain,
+      contract: ADDRESS.test(item.id) ? item.id.toLowerCase() : "native",
+      symbol: item.symbol,
+      amount: item.amount,
+      price: item.price,
+    };
+  }
+
+  // One entry per DeFi protocol; `tokens` flattens every `<role>_token_list` and the single `token` of a position.
+  function toProject(project) {
+    return {
+      id: project.id,
+      chainId: chainIds.get(project.chain) ?? null,
+      chain: project.chain,
+      name: project.name,
+      positions: (project.portfolio_item_list ?? []).map((item) => {
+        const detail = item.detail ?? {};
+        const tokens = [];
+        for (const [key, value] of Object.entries(detail)) {
+          if (key.endsWith("_token_list") && Array.isArray(value)) {
+            const role = key.slice(0, -"_token_list".length);
+            tokens.push(...value.map((token) => toPositionToken(role, token)));
+          } else if (key === "token" && value && typeof value === "object") {
+            tokens.push(toPositionToken("token", value));
+          }
+        }
+        return {
+          name: item.name,
+          pool: item.pool?.id ?? null,
+          netUsd: item.stats?.net_usd_value ?? null,
+          unlockAt: detail.unlock_at ?? null,
+          endAt: detail.end_at ?? null,
+          tokens,
+        };
+      }),
+    };
+  }
+
+  async function collect(address, timeoutMs, withProjects) {
     events = [];
     // The app ignores a route to the profile it already shows.
     if (location.pathname.toLowerCase() === `/profile/${address}`) route("/");
@@ -128,14 +171,23 @@ function debankCollect() {
       pending.delete(event.chain);
       tokens.push(...event.json.data.map(toToken));
     }
-    return { chains, tokens };
+    if (!withProjects) return { chains, tokens };
+    // The app requests project_list only for an address that used at least one chain.
+    if (chains.length === 0) return { chains, tokens, projects: [] };
+
+    const event = await waitFor(ours(PROJECT_LIST), deadline);
+    if (!event) throw new Error("timeout waiting for project_list");
+    const listProblem = problem(event, "project_list");
+    if (listProblem) throw new Error(listProblem);
+    if (!Array.isArray(event.json.data)) throw new Error("project_list has no data array");
+    return { chains, tokens, projects: event.json.data.map(toProject) };
   }
 
   function failedRecord(address, attempts, error) {
     return { address, status: "failed", attempts, error, chains: [], observedAt: new Date().toISOString(), tokens: [] };
   }
 
-  async function drain(current, { timeoutMs, maxAttempts, cooldownMs, haltAfter }) {
+  async function drain(current, { timeoutMs, maxAttempts, cooldownMs, haltAfter, projects }) {
     const queue = [...current.addresses];
     // Consecutive failed attempts that saw a 429; a sustained streak means DeBank's WAF is blocking this client.
     let limitedStreak = 0;
@@ -145,9 +197,10 @@ function debankCollect() {
       current.attempts.set(address, attempts);
       const limitedBefore = current.rateLimited;
       try {
-        const { chains, tokens } = await collect(address, timeoutMs);
+        const { chains, tokens, projects: collected } = await collect(address, timeoutMs, projects);
         const observedAt = new Date().toISOString();
-        current.records.set(address, { address, status: "ok", attempts, chains, observedAt, tokens });
+        const record = { address, status: "ok", attempts, chains, observedAt, tokens };
+        current.records.set(address, projects ? { ...record, projects: collected } : record);
         limitedStreak = 0;
       } catch (error) {
         limitedStreak = current.rateLimited > limitedBefore ? limitedStreak + 1 : 0;
@@ -155,7 +208,8 @@ function debankCollect() {
         else current.records.set(address, failedRecord(address, attempts, error.message));
         if (limitedStreak >= haltAfter) {
           current.blocked = true;
-          const reason = `rate-limit block: run halted after ${limitedStreak} consecutive rate-limited attempts`;
+          const halt = `rate-limit block: run halted after ${limitedStreak} consecutive rate-limited attempts`;
+          const reason = `${halt} (last error: ${error.message})`;
           for (const queued of queue)
             current.records.set(queued, failedRecord(queued, current.attempts.get(queued) ?? 0, reason));
           break;
@@ -179,7 +233,10 @@ function debankCollect() {
     return ids;
   }
 
-  async function start(addresses, { timeoutMs = 30000, maxAttempts = 3, cooldownMs = 20000, haltAfter = 3 } = {}) {
+  async function start(
+    addresses,
+    { timeoutMs = 30000, maxAttempts = 3, cooldownMs = 20000, haltAfter = 3, projects = false } = {},
+  ) {
     if (run && !run.finishedAt) throw new Error("a run is already active; await wait() until running is false");
     if (!Array.isArray(addresses)) throw new Error("addresses must be an array");
     const invalid = addresses.filter((address) => typeof address !== "string" || !ADDRESS.test(address));
@@ -201,7 +258,7 @@ function debankCollect() {
       run = null;
       throw error;
     }
-    drain(current, { timeoutMs, maxAttempts, cooldownMs, haltAfter });
+    drain(current, { timeoutMs, maxAttempts, cooldownMs, haltAfter, projects });
     return { queued: unique.length };
   }
 

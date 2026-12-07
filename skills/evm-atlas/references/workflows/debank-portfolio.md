@@ -47,8 +47,8 @@ uv run --no-project scripts/debank-gate.py acquire --label '<skill>: <purpose>' 
 3. **Token discovery**, for one address or many, uses the collector. Read `scripts/debank-collect.js`. Pass its whole
    contents verbatim as the `evaluate_script` `function`. The file intentionally has no trailing `;`, so it stays a
    pasteable named function. It returns `{ installed: true, reused: false }` (`reused: true` when the page already has
-   it), installs `window.__debankCollect`, and wraps `window.fetch` to record the app's `used_chains` and `balance_list`
-   responses.
+   it), installs `window.__debankCollect`, and wraps `window.fetch` to record the app's `used_chains`, `balance_list`,
+   and `project_list` responses.
 
    Per address it routes the page to the profile and succeeds once `used_chains` and a `balance_list` for every listed
    chain return 200 with `error_code` 0. DeBank lists the chains an address used, not the chains where it holds tokens,
@@ -62,7 +62,13 @@ async () => window.__debankCollect.start(["<addr>"])
 
 `start` lowercases and de-duplicates the addresses. It throws for an invalid address, an active run, or a failed
 `chain/list` call. Otherwise, it returns `{ queued }` without waiting for the run. Awaiting it surfaces those errors. An
-optional second argument sets `{ timeoutMs: 30000, maxAttempts: 3, cooldownMs: 20000, haltAfter: 3 }` (the defaults).
+optional second argument sets `{ timeoutMs: 30000, maxAttempts: 3, cooldownMs: 20000, haltAfter: 3, projects: false }`
+(the defaults).
+
+To collect DeFi protocol positions, set `projects: true`. The collector then also records the app's
+`portfolio/project_list` response. A profile succeeds only after that response also returns 200 with `error_code` 0. The
+app requests `project_list` for every profile that used at least one chain, so this option adds no request. For an
+address that used no chain, the app sends no `project_list` request, and the record has `projects: []`.
 
 4. Wait for the run with `evaluate_script` calls of `async () => window.__debankCollect.wait()`. Repeat the call until
    `running` is `false`. Each call returns `status()` when the run finishes, or after at most `maxMs` (default 25000)
@@ -84,10 +90,17 @@ optional second argument sets `{ timeoutMs: 30000, maxAttempts: 3, cooldownMs: 2
    slug), and `rawAmount` is an exact decimal string in raw units. A `failed` record carries `chains: []` and
    `tokens: []`. Those arrays mean nothing. Only `status` counts.
 
-6. Read the `All Chain` summary and the DeFi protocol sections from the DOM only, on that address's own profile (after a
-   run, the page shows the last address collected). Wait for `Data updated`. When present, click `Unfold <n> chains`.
-   Then read per-chain USD values from the summary. DeFi sections follow the wallet table, each with a protocol name,
-   USD value, and position type. When the user requests positions, read them from a fresh snapshot.
+   With `projects: true`, each `ok` record also has `projects`, each `{ id, chainId, chain, name, positions }`. Each
+   position is `{ name, pool, netUsd, unlockAt, endAt, tokens }`, and each of its tokens is
+   `{ role, chain, contract, symbol, amount, price }`. `role` is the DeBank list that holds the token, such as `supply`,
+   `reward`, or `borrow`. A single vesting or locked token has the role `token`. Position amounts are DeBank
+   floating-point estimates, not raw units. Confirm a position by RPC before you rely on its amount.
+
+6. Read the `All Chain` summary from the DOM only, on that address's own profile (after a run, the page shows the last
+   address collected). Wait for `Data updated`. When present, click `Unfold <n> chains`. Then read per-chain USD values
+   from the summary. DeFi sections follow the wallet table, each with a protocol name, USD value, and position type.
+   When the user requests the positions of one address, read them from a fresh snapshot or from a `projects: true`
+   record. For the positions of many addresses, use `projects: true`.
 
 - `Data updated <age>` is the DeFi project-snapshot time, not wallet-token freshness. `20727 days ago` (the Unix epoch)
   means `portfolio/project_list` failed to load and says nothing about tokens. Token observation time is each record's
@@ -135,6 +148,12 @@ how it arrived:
   Close the page. Then run `debank-gate.py block --ticket <ticket>` so every queued agent waits out the cooldown instead
   of extending it. Then acquire again for the `failed` addresses only. The queue grants the lease after the cooldown. If
   that retry is also blocked, take the remaining addresses through Fallbacks.
+
+- **Positions quota.** `portfolio/project_list` has a lower limit than the balance endpoints. In one session it allowed
+  about 100 profiles in one hour. It then returned `429` while `used_chains` and `balance_list` still returned 200. A
+  halted record names the endpoint that failed last, for example `last error: project_list HTTP 429`. When
+  `project_list` causes the halt, one 15-minute cooldown may not restore the quota. Retry the positions about one hour
+  after the first profile of the run. Until then, report the unread addresses as a positions gap.
 
 Before reporting a block, confirm it in Chromium through the `status()` output, record `error` strings, or `429`
 responses in `list_network_requests`. Report it as `DeBank WAF rate-limit block ("Request too fast")` with the
