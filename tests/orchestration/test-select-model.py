@@ -141,6 +141,14 @@ class SelectModelTests(unittest.TestCase):
         self.assertEqual(ROUTER.nearest_candidate(2, ROUTER.build_ladder(payload, "implementation")), 1)
         result = self.first(answer=demand_answer([0.1, 0.35, 0.4, 0.1, 0.05]), payload=payload)
         self.assertEqual((result["candidate"], result["effort"]), ("opus_high", "high"))
+        # Opus/xhigh shares the hardest level with Fable. It serves that level only when a filter removes Fable.
+        payload = payload_with(route="native-claude", models=["sonnet", "opus"])
+        ladder = ROUTER.build_ladder(payload, "implementation")
+        self.assertEqual([candidate[0] for candidate in ladder][-2:], ["opus_high", "opus_xhigh"])
+        result = self.first(answer=demand_answer([0, 0, 0, 0.1, 0.9]), payload=payload)
+        self.assertEqual((result["candidate"], result["effort"]), ("opus_xhigh", "xhigh"))
+        fixed = self.first(payload=payload_with(route="native-claude", efforts=["xhigh"]))
+        self.assertEqual((fixed["status"], fixed["candidate"]), ("fixed", "opus_xhigh"))
 
     def test_inherited_effort_merges_models(self):
         payload = payload_with(route="native-claude", inherit_effort=True)

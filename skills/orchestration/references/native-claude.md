@@ -16,7 +16,7 @@ model tiers as the local fallback when Jev cannot provide a sound selection:
 | Hardest implementation: interacting invariants or difficult algorithmic reasoning | `fable`  | `high`             |
 
 Under this default selection, Fable at `high` is the ceiling and Fable is implementation-only. Under that selection,
-research agents use Sonnet or Opus.
+research agents use Sonnet or Opus. When the user excludes Fable, use `opus` at `xhigh` for the hardest implementation.
 
 Use the Agent tool's supported model aliases or the user's exact supported model. If the user names a custom agent,
 verify its availability and use that type. Its tools and instructions must support the assigned authority boundary.

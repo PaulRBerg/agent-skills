@@ -78,10 +78,11 @@ PAIRS = {
     "sonnet_high": ("sonnet", "high", 1),
     "opus_medium": ("opus", "medium", 2),
     "opus_high": ("opus", "high", 3),
+    "opus_xhigh": ("opus", "xhigh", 4),
     "fable_high": ("fable", "high", 4),
 }
 CODEX_IMPLEMENTATION = ("luna_high", "sol_medium", "sol_high", "sol_xhigh", "astra_xhigh")
-CLAUDE_IMPLEMENTATION = ("sonnet_medium", "sonnet_high", "opus_medium", "opus_high", "fable_high")
+CLAUDE_IMPLEMENTATION = ("sonnet_medium", "sonnet_high", "opus_medium", "opus_high", "opus_xhigh", "fable_high")
 ROUTES = {
     "native-codex": {"research": ("luna_high", "sol_medium", "sol_high"), "implementation": CODEX_IMPLEMENTATION},
     "codex-cli": {"research": ("luna_high", "sol_medium"), "implementation": CODEX_IMPLEMENTATION},
@@ -168,6 +169,8 @@ def build_ladder(payload, kind):
         for candidate in candidates
         if (models is None or candidate[1] in models) and (efforts is None or candidate[2] in efforts)
     ]
+    # Candidates that share a demand level are alternatives. The last listed one that passes the filters serves it.
+    candidates = list({candidate[3]: candidate for candidate in candidates}.values())
     if payload.get("inherit_effort"):
         merged = {}
         for _, model, _, levels in candidates:
