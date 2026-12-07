@@ -28,6 +28,11 @@ Spawn every research or implementation worker with a self-contained prompt and `
 the parent conversation and permits explicit `model` and `reasoning_effort` selection. Use a stable lowercase task name
 derived from its manifest ID and scope. Preserve the visible `R1` or `A1` ID in the prompt and report.
 
+A worker message to the parent ends the parent's `wait_agent` call. Each such wakeup costs a full parent model turn. In
+every research and implementation prompt, tell the worker to put progress, evidence, and results in its final answer.
+Permit a message to the parent only for a scope warning, or for a question whose answer the worker needs while it
+continues other assigned work.
+
 Never exceed the active-agent concurrency limit reported by the harness. Reserve one slot for the parent. When other
 active workers are reported, account for them. Split a wider manifest into dependency-preserving waves. The shared
 eight-agent limit counts total implementation agents, not concurrent width. With no reported concurrency cap, launch one
@@ -98,9 +103,9 @@ Start all independent workers that fit the concurrency allowance without waiting
 wave before launching dependents. Never spawn more workers merely because a thread is quiet.
 
 While any agent is running, use `wait_agent` with `timeout_ms: 900000`. It returns early for mailbox updates, completed
-results, or user steering. Codex's native thread UI is the progress surface. Do not reproduce it with custom dashboards,
-polling loops, wrapper artifacts, or synthetic percentages. Ground any concise user update in an actual agent result or
-harness state.
+results, or user steering. A shorter timeout or a `sleep` call does not deliver a result sooner. It only adds idle
+wakeups. Codex's native thread UI is the progress surface. Do not reproduce it with custom dashboards, polling loops,
+wrapper artifacts, or synthetic percentages. Ground any concise user update in an actual agent result or harness state.
 
 Practice wait economy. When `wait_agent` returns without a settled result, an actionable mailbox message, or user
 steering, immediately call it again. Before that call, give the permitted fifteen-minute status update only when one is
@@ -109,7 +114,8 @@ user-visible status for settlements, steering-worthy evidence, or that one compa
 elapsed wave time. Every idle wakeup otherwise costs a full model turn.
 
 Use `send_message` only to steer a currently running agent when new evidence shows it is off track or missing material
-context. Do not use it for routine check-ins, completed agents, or retries.
+context. Do not use it for routine check-ins, completed agents, or retries. Do not reply to a worker message that needs
+no decision.
 
 ## Collection and Failure Handling
 
