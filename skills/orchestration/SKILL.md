@@ -35,8 +35,9 @@ or a requested worker name. If neither surface identifies the host, classify it 
 
 Default to Claude workers in Claude Code. Default to Codex workers in Codex and every other harness. An explicit user
 choice overrides this default. Apply that choice to research and implementation unless the user limits its scope. A
-named model also selects its family: Sonnet or Opus selects Claude, and a GPT model selects Codex. Preserve an exact
-requested model, custom agent name, or effort instead of replacing it with a default tier.
+named model also selects its family: a Claude model such as Sonnet, Opus, or Fable selects Claude, and a GPT model
+selects Codex. Preserve an exact requested model, custom agent name, or effort instead of replacing it with a default
+tier.
 
 Select the route from the actual host and requested worker family. Read the selected reference completely before launch:
 
@@ -128,8 +129,9 @@ handoff owns delegation mechanics.
   user-decision gates still bind when existing instructions do not settle them. Do not repeat a companion's routine plan
   approval step. A plan-only companion implements only when the combined invocation requested implementation and the
   host permits writes.
-- Agents cannot load skills. Never brief one to "use skill X" by name. Inline the specific companion instructions,
-  conventions, or excerpts it needs.
+- Never brief an agent to run a companion skill by name. A companion's own planning, approval, delegation, and commit
+  steps conflict with the agent authority boundary, and some routes give agents no skill tool. Inline the specific
+  companion instructions, conventions, or excerpts it needs.
 - A companion requirement to run `$code-polish` or `$agents-brain maintain` marks that pass required in the Plan Phase.
   The pass still runs once, per Completion. Companion commit instructions never add commits.
 - Satisfy both contracts at Completion: produce the companion's required report artifacts (ledgers, tables, verdicts)
@@ -148,6 +150,7 @@ Either launch the research wave immediately or proceed straight to planning.
 When research is triggered, assign up to three agents stable IDs `R1`-`R3`. Launch them immediately through the selected
 adapter's read-only mechanism. Give each agent a self-contained prompt containing:
 
+- the requested outcome and how the parent will use the findings.
 - the open questions and exact investigation scope.
 - relevant repository constraints and known concurrent-work boundaries.
 - a strict read-only authority boundary.
