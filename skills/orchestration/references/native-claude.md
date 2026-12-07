@@ -8,11 +8,11 @@ authority, prompts, reconciliation, and completion.
 Before each new brief launches, follow [Jev configuration routing](jev-routing.md) with route `native-claude`. Use these
 model tiers as the local fallback when Jev cannot provide a sound selection:
 
-| Work                                                                 | Model    |
-| -------------------------------------------------------------------- | -------- |
-| Bounded research or routine implementation                           | `sonnet` |
-| Involved research across unfamiliar subsystems                       | `opus`   |
-| Semantic or cross-cutting implementation with interacting invariants | `opus`   |
+| Work                                                                 | Model    | Effort             |
+| -------------------------------------------------------------------- | -------- | ------------------ |
+| Bounded research or routine implementation                           | `sonnet` | `medium` or `high` |
+| Involved research across unfamiliar subsystems                       | `opus`   | `medium` or `high` |
+| Semantic or cross-cutting implementation with interacting invariants | `opus`   | `high` or `xhigh`  |
 
 Use the Agent tool's supported model aliases or the user's exact supported model. If the user names a custom agent,
 verify its availability and use that type. Its tools and instructions must support the assigned authority boundary.
@@ -20,11 +20,16 @@ Report an incompatibility before substituting.
 
 [Claude Code v2.1.292](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md#21292) added per-call `effort`.
 Inspect the callable Agent schema before selecting effort. For supported non-fork calls, this skill explicitly requests
-passing the accepted Jev effort through that parameter. Use only levels supported by the tool and selected model. On
-local fallback, omit `effort` unless the user specified one. If the tool lacks that parameter, route with
-`inherit_effort: true`. The parameter is ignored for `subagent_type: "fork"`, which inherits the parent's effort.
-Preserve a custom agent's configured effort unless the user overrides it. Do not create agent files to expose effort.
-Record the selected effort and selection source in each brief.
+passing the accepted Jev effort through that parameter. On local fallback, this skill explicitly requests passing the
+tier's effort from the table above. An explicit user effort replaces both. Use only levels supported by the tool and
+selected model.
+
+[Claude Code v2.1.317](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md#21317) changed the default.
+Without the parameter, a subagent on a model other than the parent's does not inherit the session effort. It runs at
+that model's saved or default level. If the tool lacks that parameter, route with `inherit_effort: true`. The parameter
+is ignored for `subagent_type: "fork"`, which inherits the parent's effort. Preserve a custom agent's configured effort
+unless the user overrides it. Do not create agent files to expose effort. Record the selected effort and selection
+source in each brief.
 
 Let Claude Code select foreground or background delivery. Only a terminal result, error, or completion notification
 settles an agent. A launch acknowledgement, task row, quiet period, or permission prompt does not settle it. Reconcile a
@@ -41,22 +46,23 @@ Include all task-relevant repository constraints in each prompt. Explore does no
 thoroughness hint: `medium` for bounded surveys or `very thorough` for multi-subsystem investigations. Require the
 shared research result fields. Prohibit edits, design decisions, and plans.
 
-Explore agents refuse to create files and to run state-changing commands, including scratch files and throwaway
-processes, and return `blocked` instead. Keep research briefs to read-only probes. When evidence needs disposable
+Explore agents can refuse to create files and to run state-changing commands, including scratch files and throwaway
+processes. Then they return `blocked`. Keep research briefs to read-only probes. When evidence needs disposable
 fixtures, a throwaway process, or a scratch script, assign that probe to the parent or to an implementation agent's
 validation.
 
-Explore agents are one-shot and return no reusable agent ID. Do not apply implementation continuation to them. Missing
-evidence remains an open question or blocker in the consolidated result.
+An Explore agent can finish without a reusable agent ID. When its launch or result gives an ID, use `SendMessage`
+addressed to that ID for the one continuation that the shared Research Phase permits. Without an ID, the agent is
+one-shot. In that case, carry the missing evidence into the consolidated open questions or blockers.
 
 ## Plan Manifest
 
 Use this table in the shared `## Orchestration` plan section:
 
 ```markdown
-| Agent | Wave | Depends on | Scope              | Model                             | Effort                                   | Implementation brief                        | Completion evidence                 |
-| ----- | ---- | ---------- | ------------------ | --------------------------------- | ---------------------------------------- | ------------------------------------------- | ----------------------------------- |
-| `A1`  | `1`  | `none`     | `<files/behavior>` | `<sonnet\|opus\|user preference>` | `<selected\|inherited\|user preference>` | `<outcome, constraints, stopping criteria>` | `<commands and observable results>` |
+| Agent | Wave | Depends on | Scope              | Model                             | Effort                                                  | Implementation brief                        | Completion evidence                 |
+| ----- | ---- | ---------- | ------------------ | --------------------------------- | ------------------------------------------------------- | ------------------------------------------- | ----------------------------------- |
+| `A1`  | `1`  | `none`     | `<files/behavior>` | `<sonnet\|opus\|user preference>` | `<selected\|fallback tier\|inherited\|user preference>` | `<outcome, constraints, stopping criteria>` | `<commands and observable results>` |
 ```
 
 Keep table cells to one line. Put longer briefs under per-agent headings. Do not invent native runtime limits.

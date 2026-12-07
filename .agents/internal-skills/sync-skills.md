@@ -84,8 +84,9 @@ Keep these decisions aligned:
    native Claude effort limits, and local selection on routing failure, uncertainty, or parent rejection.
 
 Model tiers, permissions, research toolsets, progress transport, session identity, and continuation mechanics differ by
-route. Preserve those differences. Native Claude Explore is one-shot. Native Codex uses native thread tools. The two CLI
-routes also serve other harnesses. Never copy CLI fallback or permission settings into a native route.
+route. Preserve those differences. Native Claude Explore continues only when its launch returns an agent ID. Native
+Codex uses native thread tools. The two CLI routes also serve other harnesses. Never copy CLI fallback or permission
+settings into a native route.
 
 Verify all six host/worker combinations against the routing table. Also review an explicit model, a scoped preference,
 an unavailable requested agent, a harness without shell execution, research-only work, Plan Mode, and infrastructure

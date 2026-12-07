@@ -42,9 +42,9 @@ cannot honor a requested value, report the adapter incompatibility. Do not use J
 request.
 
 If only one configuration remains, the helper returns `status: fixed` without a network request. You may also skip the
-helper in that case. Use the configuration directly and record `selection: fixed` in the brief. For either Claude
-route's fallback, preserve configured effort unless the user specified one. Keep CLI timeouts under the adapter's local
-rules.
+helper in that case. Use the configuration directly and record `selection: fixed` in the brief. For the Native Claude
+fallback, pass the tier's effort as the native adapter describes. For the Claude CLI fallback, preserve configured
+effort unless the user specified one. Keep CLI timeouts under the adapter's local rules.
 
 ## Write the Brief
 
