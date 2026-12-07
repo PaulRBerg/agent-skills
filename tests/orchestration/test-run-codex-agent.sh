@@ -81,7 +81,7 @@ if [[ "${1:-}" == "--help" ]]; then
 fi
 
 if [[ "${1:-}" == "exec" && "${2:-}" == "--help" ]]; then
-  for flag in --color --cd --model --output-schema --output-last-message --json; do
+  for flag in --color --cd --model --output-schema --output-last-message --json --skip-git-repo-check; do
     print_flag "$flag"
   done
   exit 0
@@ -329,17 +329,37 @@ set -e
 [[ $empty_rc -eq 64 ]] || fail "empty prompt should exit 64"
 assert_file_contains 'empty prompt' "$stderr_file"
 
+# Outside a Git worktree, Codex runs in the current directory and skips its Git repository check.
 mkdir -p "$tmp_dir/non-git"
-set +e
-(
-  cd "$tmp_dir/non-git"
+non_git_dir="$(cd "$tmp_dir/non-git" && pwd -P)"
+non_git_result="$(
+  cd "$non_git_dir"
   printf '%s\n' 'approved implementation' | PATH="$fake_path" "$runner" \
     --model gpt-6.2-sol --effort high --timeout-seconds 5
-) >"$stdout_file" 2>"$stderr_file"
-non_git_rc=$?
-set -e
-[[ $non_git_rc -eq 66 ]] || fail "non-Git directory should exit 66"
-assert_file_contains 'inside a Git worktree' "$stderr_file"
+)"
+[[ "$non_git_result" == "$expected_result" ]] || fail "non-Git directory returned an unexpected result"
+assert_arg -C
+assert_arg "$non_git_dir"
+assert_arg --skip-git-repo-check
+(
+  cd "$non_git_dir"
+  printf '%s\n' 'approved continuation' | PATH="$fake_path" "$runner" \
+    --model gpt-6.2-sol --effort high --timeout-seconds 5 --resume "$resume_session" >/dev/null
+  expect_failure 69 'lacks required flag: --skip-git-repo-check' env PATH="$fake_path" \
+    FAKE_HELP_MISSING=--skip-git-repo-check \
+    "$runner" --model gpt-6.2-sol --effort high --timeout-seconds 5
+)
+session_line="$(grep -nFx -- "$resume_session" "$args_file" | cut -d: -f1)"
+skip_line="$(grep -nFx -- '--skip-git-repo-check' "$args_file" | cut -d: -f1)"
+[[ $session_line -lt $skip_line ]] || fail "--skip-git-repo-check must follow the resume session ID"
+
+# Inside a worktree, the runner neither requires nor passes --skip-git-repo-check.
+(
+  cd "$repo"
+  printf '%s\n' 'approved implementation' | PATH="$fake_path" FAKE_HELP_MISSING=--skip-git-repo-check \
+    "$runner" --model gpt-6.2-sol --effort high --timeout-seconds 5 >/dev/null
+)
+grep -Fxq -- '--skip-git-repo-check' "$args_file" && fail "runner skipped the Git repository check inside a worktree"
 
 set +e
 (

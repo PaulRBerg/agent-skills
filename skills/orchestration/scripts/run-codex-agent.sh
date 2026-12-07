@@ -7,8 +7,9 @@ usage() {
 Usage: run-codex-agent.sh --model MODEL --effort EFFORT --timeout-seconds SECONDS [--resume SESSION_ID] [--coord-identity CLIENT/SESSION_ID] [--read-only] [--progress-file PATH] [--result-file PATH]
 
 Read a finalized implementation prompt from stdin and run one Codex
-implementation turn in the current Git worktree. Sessions persist; use
---resume SESSION_ID to continue an existing session.
+implementation turn at the root of the current Git worktree. Outside a Git
+worktree, Codex runs in the current directory with --skip-git-repo-check.
+Sessions persist; use --resume SESSION_ID to continue an existing session.
 
 With --coord-identity, the spawned Codex process runs under the specified
 claude or codex ai-coord session identity.
@@ -171,8 +172,9 @@ if [[ $read_only -eq 1 ]]; then
 fi
 [[ -f "$schema_file" ]] || { echo "ERROR: missing result schema: $schema_file" >&2; exit 66; }
 
+# Outside a Git worktree, Codex runs in the current directory and must skip its Git repository check.
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
-[[ -n "$repo_root" ]] || { echo "ERROR: run from inside a Git worktree" >&2; exit 66; }
+work_dir="${repo_root:-$(pwd -P)}"
 
 codex_bin="$(command -v codex || true)"
 [[ -n "$codex_bin" ]] || { echo "ERROR: codex not found in PATH" >&2; exit 69; }
@@ -195,6 +197,9 @@ fi
 }
 
 required_flags="--color --cd --model --output-schema --output-last-message"
+if [[ -z "$repo_root" ]]; then
+  required_flags="$required_flags --skip-git-repo-check"
+fi
 if [[ -n "$progress_file" ]]; then
   required_flags="$required_flags --json"
 fi
@@ -308,7 +313,7 @@ else
 fi
 codex_args+=(
   --color never
-  -C "$repo_root")
+  -C "$work_dir")
 if [[ -n "$resume_session" ]]; then
   codex_args+=(resume "$resume_session")
 fi
@@ -319,6 +324,9 @@ codex_args+=(
   -c 'notify=[]'
   --output-schema "$schema_file"
   --output-last-message "$result_file")
+if [[ -z "$repo_root" ]]; then
+  codex_args+=(--skip-git-repo-check)
+fi
 codex_stdout="$stdout_file"
 if [[ -n "$progress_file" ]]; then
   codex_args+=(--json)
