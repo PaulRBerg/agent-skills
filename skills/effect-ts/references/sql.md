@@ -40,6 +40,10 @@ causes for diagnostics. Map expected SQL or decode failures with `Effect.mapErro
 Use `sql.withTransaction` for writes that must commit atomically. Include audit, outbox, or ledger writes in the same
 transaction only when the product invariant requires one commit boundary.
 
+From 4.2.0, `SqlClient.batch` returns result sets as a typed tuple. PostgreSQL and libSQL run a batch atomically in one
+round trip. On drivers without `Connection.executeBatch`, `batch` runs each statement separately. Use `withTransaction`
+when those statements must commit together.
+
 To retry deadlocks or serialization failures, wrap the outermost `withTransaction` in `Effect.retry`. Match
 `DeadlockError` and `SerializationError` explicitly. Do not retry on `isRetryable` alone, because it includes
 `ConnectionError`. A `COMMIT` that lost its connection may have committed. A retry would then apply its writes twice.
@@ -50,3 +54,7 @@ the process exits before it runs, the effect is lost. Write required follow-up w
 
 From 4.1.3, statements from a fiber that outlives the transaction it was forked in fail with `SqlError`. For work after
 the commit, use `afterCommit`. For work outside the transaction, fork with `Context.omit(sql.transactionService)`.
+
+If SQLite rolls back the transaction, let the error escape `withTransaction`. Later statements can otherwise autocommit
+on drivers that do not detect the rollback. From 4.2.1, drivers with the `isTransaction` hook reject later statements
+and nested transactions in that scope when the database reports that the transaction has ended.

@@ -36,3 +36,6 @@ failure. Use `useAtomSuspense` only when the surrounding React boundary is desig
 
 Inspect `AtomRpc`, `AtomHttpApi`, and hydration modules only when the task uses them. For ordinary state work, do not
 load their APIs.
+
+From 4.2.1, `AtomRegistry.has` checks for a staged or initialized value by atom or serialization key without evaluation.
+In an `Atom.withServerValue` callback, use `get.registry.has(self)` to check availability before reading.

@@ -45,6 +45,8 @@ const decodeUser = Schema.decodeUnknownEffect(User);
   decodes it to `Option`.
 - `Schema.optionalKey` is an exact optional key. `Schema.optional` also accepts `undefined`. From 4.0.7, dynamic
   `Schema.Record` values reject both wrappers. Use `Schema.UndefinedOr(value)` when entries may hold `undefined`.
+- From 4.2.1, `Schema.withDecodingDefaultKey` defaults a missing encoded key. `Schema.withDecodingDefaultTypeKey`
+  defaults a key still missing after field decoding. A present `undefined` does not trigger either default.
 
 See [option-null.md](option-null.md) for the project boundary rule.
 

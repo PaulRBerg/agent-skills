@@ -12,7 +12,7 @@ facts, blocks, logs, and contract ABI/source. Preserve the read-only boundary. N
 Keep Blockscout first on covered overlaps. CLI availability does not change provider priority, the target allowlist,
 checkpoint proof, quorum, or plan gates. User instructions take precedence over this skill.
 
-The dated access rules reflect the [changelog](https://docs.etherscan.io/changelog) check on 2026-11-16. Apply scheduled
+The dated access rules reflect the [changelog](https://docs.etherscan.io/changelog) check on 2026-12-07. Apply scheduled
 changes using the current UTC execution date, not the historical checkpoint or saved observation time. Provider
 membership alone does not prove plan access.
 
@@ -21,8 +21,8 @@ The [supported-chains page](https://docs.etherscan.io/supported-chains) confirms
 
 Before any Etherscan request, check the target row's optional `etherscanApiUnsupportedFrom` and the generated dated
 notes. From that UTC date, Etherscan API support ends for every plan and action, including ABI/source reads. Abstract
-(`2741`) has this scheduled retirement. Preserve its listed Abscan browser links. For the separate keyless native API
-and its limited action coverage, use `references/workflows/provider-routing.md`.
+(`2741`) support ended on 2026-11-30. Preserve its listed Abscan browser links. For the separate keyless native API and
+its limited action coverage, use `references/workflows/provider-routing.md`.
 
 Sources: [official CLI guide](https://docs.etherscan.io/build-with-ai/cli) and
 [CLI 1.1.1 source](https://github.com/etherscan/etherscan-cli/tree/v1.1.1).
@@ -182,6 +182,10 @@ PY
 
 Direct API responses retain `status`, `message`, and `result`, or the JSON-RPC envelope. Validate the HTTP status and
 full response before accepting evidence. API errors can arrive with HTTP 200.
+
+Read `agent_help.code` alongside the existing response fields when it is present. The API adds it for `API_KEY_MISSING`,
+`API_KEY_INVALID`, and `INVALID_KEY_IP_THROTTLED`. Follow the existing authentication fallback and provider routing
+rules for these errors.
 
 ## ENS Forward Resolution
 

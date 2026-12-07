@@ -10,7 +10,7 @@
       "primaryPublicRpc": "https://api.mainnet.abs.xyz",
       "fallbackPublicRpcs": ["https://abstract.drpc.org", "https://2741.rpc.thirdweb.com"],
       "routeMesh": true,
-      "etherscan": { "support": "free" },
+      "etherscan": { "support": "unsupported", "notes": "Preserve the Abscan browser links." },
       "blockscout": { "status": "absent", "notes": "Not returned by Chainscout" }
     },
     "arbitrum": {
@@ -217,8 +217,8 @@
       ],
       "routeMesh": true,
       "etherscan": {
-        "support": "free",
-        "notes": "Community endpoints free through 2026-11-30, then require Lite+ from 2026-12-01. Source code and ABI remain free on all plans."
+        "support": "paid",
+        "notes": "Community endpoints require Lite+ from 2026-12-01. Source code and ABI remain free on all plans."
       },
       "blockscout": {
         "status": "observed",
