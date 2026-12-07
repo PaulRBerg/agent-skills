@@ -19,8 +19,8 @@ precedence over this workflow.
 
 | Route                          | Research candidates                                        | Implementation candidates                                                              |
 | ------------------------------ | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `native-codex`                 | `luna_high`, `sol_medium`, `sol_high`                      | `luna_high`, `sol_medium`, `sol_high`, `sol_xhigh`, `astra_xhigh`                      |
-| `codex-cli`                    | `luna_high`, `sol_medium`                                  | `luna_high`, `sol_medium`, `sol_high`, `sol_xhigh`, `astra_xhigh`                      |
+| `native-codex`                 | `luna_xhigh`, `sol_medium`, `sol_high`                     | `luna_xhigh`, `sol_medium`, `sol_high`, `sol_xhigh`, `astra_xhigh`                     |
+| `codex-cli`                    | `luna_xhigh`, `sol_medium`                                 | `luna_xhigh`, `sol_medium`, `sol_high`, `sol_xhigh`, `astra_xhigh`                     |
 | `native-claude` / `claude-cli` | `sonnet_medium`, `sonnet_high`, `opus_medium`, `opus_high` | `sonnet_medium`, `sonnet_high`, `opus_medium`, `opus_high`, `opus_xhigh`, `fable_high` |
 
 The helper returns exact model strings: `gpt-6-luna`, `gpt-6.2-sol`, and `gpt-6.2-astra` for Codex, and the aliases

@@ -69,7 +69,7 @@ DEMAND_LEVELS = (
 )
 # Candidate ID -> (model, effort, demand level), cheapest first.
 PAIRS = {
-    "luna_high": ("gpt-6-luna", "high", 0),
+    "luna_xhigh": ("gpt-6-luna", "xhigh", 0),
     "sol_medium": ("gpt-6.2-sol", "medium", 1),
     "sol_high": ("gpt-6.2-sol", "high", 2),
     "sol_xhigh": ("gpt-6.2-sol", "xhigh", 3),
@@ -81,11 +81,11 @@ PAIRS = {
     "opus_xhigh": ("opus", "xhigh", 4),
     "fable_high": ("fable", "high", 4),
 }
-CODEX_IMPLEMENTATION = ("luna_high", "sol_medium", "sol_high", "sol_xhigh", "astra_xhigh")
+CODEX_IMPLEMENTATION = ("luna_xhigh", "sol_medium", "sol_high", "sol_xhigh", "astra_xhigh")
 CLAUDE_IMPLEMENTATION = ("sonnet_medium", "sonnet_high", "opus_medium", "opus_high", "opus_xhigh", "fable_high")
 ROUTES = {
-    "native-codex": {"research": ("luna_high", "sol_medium", "sol_high"), "implementation": CODEX_IMPLEMENTATION},
-    "codex-cli": {"research": ("luna_high", "sol_medium"), "implementation": CODEX_IMPLEMENTATION},
+    "native-codex": {"research": ("luna_xhigh", "sol_medium", "sol_high"), "implementation": CODEX_IMPLEMENTATION},
+    "codex-cli": {"research": ("luna_xhigh", "sol_medium"), "implementation": CODEX_IMPLEMENTATION},
     "native-claude": {"research": CLAUDE_IMPLEMENTATION[:4], "implementation": CLAUDE_IMPLEMENTATION},
     "claude-cli": {"research": CLAUDE_IMPLEMENTATION[:4], "implementation": CLAUDE_IMPLEMENTATION},
 }

@@ -14,7 +14,7 @@ tiers as the local fallback when Jev cannot provide a sound selection:
 
 | Work                                                                              | Model           | Effort             |
 | --------------------------------------------------------------------------------- | --------------- | ------------------ |
-| Bounded research or routine implementation                                        | `gpt-6-luna`    | `high`             |
+| Bounded research or routine implementation                                        | `gpt-6-luna`    | `xhigh`            |
 | Involved research or implementation                                               | `gpt-6.2-sol`   | `medium` or `high` |
 | Semantic or cross-cutting implementation                                          | `gpt-6.2-sol`   | `xhigh`            |
 | Hardest implementation: interacting invariants or difficult algorithmic reasoning | `gpt-6.2-astra` | `xhigh`            |

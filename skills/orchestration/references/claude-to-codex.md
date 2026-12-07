@@ -28,7 +28,7 @@ these research tiers as the local fallback when Jev cannot provide a sound selec
 
 | Investigation                          | Model         | Effort   | Baseline timeout |
 | -------------------------------------- | ------------- | -------- | ---------------- |
-| Bounded, routine survey                | `gpt-6-luna`  | `high`   | 10 minutes       |
+| Bounded, routine survey                | `gpt-6-luna`  | `xhigh`  | 10 minutes       |
 | Involved survey across unfamiliar code | `gpt-6.2-sol` | `medium` | 15 minutes       |
 
 For local fallback, use Luna for bounded surveys and Sol for involved ones. Under unconstrained routing, Astra is
@@ -57,7 +57,7 @@ Before each new implementation brief launches, follow [Jev configuration routing
 
 | Work                                                                              | Model           | Effort             | Baseline timeout |
 | --------------------------------------------------------------------------------- | --------------- | ------------------ | ---------------- |
-| Bounded, routine implementation                                                   | `gpt-6-luna`    | `high`             | 10 minutes       |
+| Bounded, routine implementation                                                   | `gpt-6-luna`    | `xhigh`            | 10 minutes       |
 | Everyday or involved implementation                                               | `gpt-6.2-sol`   | `medium` or `high` | 20 minutes       |
 | Semantic or cross-cutting implementation                                          | `gpt-6.2-sol`   | `xhigh`            | 40 minutes       |
 | Hardest implementation: interacting invariants or difficult algorithmic reasoning | `gpt-6.2-astra` | `xhigh`            | 40 minutes       |

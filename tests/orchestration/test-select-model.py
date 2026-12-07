@@ -95,9 +95,9 @@ class SelectModelTests(unittest.TestCase):
 
     def test_route_presets_cover_each_adapter_and_kind(self):
         expected = {
-            ("native-codex", "research"): ["luna_high", "sol_medium", "sol_high"],
-            ("native-codex", "implementation"): ["luna_high", "sol_medium", "sol_high", "sol_xhigh", "astra_xhigh"],
-            ("codex-cli", "research"): ["luna_high", "sol_medium"],
+            ("native-codex", "research"): ["luna_xhigh", "sol_medium", "sol_high"],
+            ("native-codex", "implementation"): ["luna_xhigh", "sol_medium", "sol_high", "sol_xhigh", "astra_xhigh"],
+            ("codex-cli", "research"): ["luna_xhigh", "sol_medium"],
             ("native-claude", "research"): ["sonnet_medium", "sonnet_high", "opus_medium", "opus_high"],
             ("claude-cli", "implementation"): [
                 "sonnet_medium",
@@ -176,16 +176,16 @@ class SelectModelTests(unittest.TestCase):
 
     def test_fixed_missing_auth_and_invalid_input_skip_network(self):
         with patch.object(ROUTER, "request_demand") as request:
-            fixed = ROUTER.route_briefs(payload_with(route="codex-cli", kind="research", efforts=["high"]), "key")
+            fixed = ROUTER.route_briefs(payload_with(route="codex-cli", kind="research", efforts=["xhigh"]), "key")
             self.assertEqual(
                 fixed,
                 [
                     {
                         "id": "A1",
                         "status": "fixed",
-                        "candidate": "luna_high",
+                        "candidate": "luna_xhigh",
                         "model": "gpt-6-luna",
-                        "effort": "high",
+                        "effort": "xhigh",
                         "record": "selection: fixed",
                     }
                 ],
@@ -267,7 +267,7 @@ class SelectModelTests(unittest.TestCase):
         # Distributions and confidences observed from Jev's demand rubric, rounded independently to hundredths.
         cases = [
             ([0, 0.02, 0.13, 0.84, 0.01], 0.84, "sol_xhigh", "confidence"),
-            ([0.96, 0.04, 0, 0, 0], 0.97, "luna_high", "confidence"),
+            ([0.96, 0.04, 0, 0, 0], 0.97, "luna_xhigh", "confidence"),
             ([0, 0.42, 0.5, 0.08, 0], 0.58, "sol_high", "adjacent_tiers"),
         ]
         for levels, confidence, expected, rule in cases:
