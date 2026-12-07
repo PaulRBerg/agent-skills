@@ -12,6 +12,7 @@ model tiers as the local fallback when Jev cannot provide a sound selection:
 | --------------------------------------------------------------------------------- | -------- | ------------------ |
 | Bounded research or routine implementation                                        | `sonnet` | `medium` or `high` |
 | Involved research across unfamiliar subsystems                                    | `opus`   | `medium` or `high` |
+| Hardest research: many components with interacting invariants                     | `opus`   | `xhigh`            |
 | Semantic or cross-cutting implementation                                          | `opus`   | `high`             |
 | Hardest implementation: interacting invariants or difficult algorithmic reasoning | `fable`  | `high`             |
 
