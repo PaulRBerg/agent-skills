@@ -14,6 +14,9 @@ Create readable task automation that matches the repository's installed Just ver
 
 - Inspect `just --version`, the existing justfile/module tree, and `just --list` before editing. Installed capabilities
   and existing syntax are authoritative over this skill's examples.
+- Prefix linewise recipe headers with `@` by default to hide command echo. Leave script and shebang headers unprefixed
+  to keep them quiet. See
+  [quiet recipes and command prefixes](references/recipes.md#quiet-recipes-and-command-prefixes).
 - Preserve bespoke formatting. Do not rewrite a justfile with `just --fmt`. Use `just --fmt --check` only when the
   repository explicitly treats the built-in formatter as authoritative. `just --dump` is inspection output, not a
   formatting source.

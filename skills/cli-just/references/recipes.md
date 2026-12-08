@@ -24,10 +24,9 @@ literals need `set lists`. Keep `.justcache` out of version control. Use `--no-c
 
 ## Quiet recipes and command prefixes
 
-Make ordinary recipes quiet with `@recipe:` when echoed commands add no value. In a quiet recipe, a line-level `@`
-inverts that choice and deliberately echoes that line, so leave lines unprefixed by default. In a non-quiet recipe,
-line-level `@` suppresses one command. `-` ignores one command error. See [inline-scripts.md](inline-scripts.md) for
-script echoing.
+In a quiet linewise recipe (`@recipe:`), use a line-level `@` only to echo that command. In a linewise recipe with an
+unprefixed header, a line-level `@` suppresses echo for one command. `-` ignores one command error. A header-level `@`
+prints the body of a shebang or `[script]` recipe. See [inline-scripts.md](inline-scripts.md).
 
 ```just
 @check:
