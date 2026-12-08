@@ -80,7 +80,7 @@ reset-coord-ledger:
 
 # Install the local CLI packages supported on macOS or Linux under ~/.local.
 [script("bash")]
-@install-cli:
+install-cli:
     set -euo pipefail
     os="$(uname -s)"
     case "$os" in

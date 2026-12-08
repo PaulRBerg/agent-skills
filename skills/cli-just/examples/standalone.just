@@ -31,7 +31,7 @@ GLOBS_PRETTIER := "\"**/*.{json,jsonc,yaml,yml}\""
 
 # Install dependencies
 [no-cd]
-install *args:
+@install *args:
     ni {{ args }}
 alias i := install
 
@@ -125,13 +125,13 @@ alias tc := tsc-check
 
 # Run all tests
 [group("test")]
-test *args:
+@test *args:
     bun vitest run --hideSkippedTests {{ args }}
 alias t := test
 
 # Run tests with UI
 [group("test")]
-test-ui *args:
+@test-ui *args:
     bun vitest --hideSkippedTests --ui {{ args }}
 alias tui := test-ui
 

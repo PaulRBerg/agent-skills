@@ -29,11 +29,11 @@ alias b := build
     echo "✅ Cleaned build files"
 
 # Run tests
-test *args:
+@test *args:
     bun vitest run --hideSkippedTests {{args}}
 alias t := test
 
 # Run tests with UI
-test-ui *args:
+@test-ui *args:
     bun vitest --hideSkippedTests --ui {{args}}
 alias tui := test-ui
