@@ -15,9 +15,9 @@ For standalone publication, default to every candidate reported by `scripts/publ
 last-published Git boundary or use the current transcript as one. Instead, use the first applicable scoped mode:
 
 - When the user explicitly names a commit range, select that range.
-- For publication triggered by continuous skill maintenance, retain the exact source commit receipts for the completed
-  repairs. Select only skill paths attributable to that maintenance. If only the installation is stale, use the commit
-  containing the verified source correction. In that case, restrict selection to the affected skill.
+- For publication triggered by global skill repairs, retain the exact source commit receipts for the completed repairs.
+  Select only skill paths attributable to those repairs. If only the installation is stale, use the commit containing
+  the verified source correction. In that case, restrict selection to the affected skill.
 
 For either scoped mode, resolve the selected commits as reachable from the current branch. Collect paths matching
 `skills/<name>/...`. Validate the kebab-case names. Remove duplicate names. Pass each name as a repeated

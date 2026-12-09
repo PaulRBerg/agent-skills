@@ -163,7 +163,7 @@ the instructions change how a helper is used. Markdown changes always follow the
 - Edit or remove installable catalog skills under `skills/` here, regardless of the session's starting repository.
   Installed copies belong to the publish workflow.
 - Changes here are not live until installed into every target declared by the skill. By default, `publish-skills`
-  reconciles all current source-owned drift. An explicit commit range or automatic continuous skill maintenance narrows
+  reconciles all current source-owned drift. An explicit commit range or an automatic global skill repair narrows
   reconciliation to the affected skill names. See `@publish-skills` for scope rules.
 - After validating edits to installable catalog skills, run the `publish-skills` internal skill on the user's behalf,
   including for independent repairs made during a blocked main task. Complete publication unless a concrete blocker
