@@ -33,8 +33,8 @@ behaviors and the single-file, dependency-free output contract.
 
 Preserve these local changes as part of the local delta:
 
-- `SKILL.md`: local frontmatter, the workflow, opinionated defaults, invariants, and completion sections. These sections
-  replace the upstream usage steps, state and prompt code patterns, and common-mistakes list.
+- `SKILL.md`: local frontmatter, the workflow, visual-first content, opinionated defaults, invariants, and completion
+  sections. These sections replace the upstream usage steps, state and prompt code patterns, and common-mistakes list.
 - `templates/*.md`: STE prose rewrites and Prettier formatting.
 
 ## Intentional Exclusions

@@ -24,9 +24,13 @@ Use **debrief mode** when the user asks for a debrief or a saved HTML findings/r
    - `templates/document-critique.md`
    - `templates/diff-review.md`
    - `templates/code-map.md`
-3. Write one HTML file with inline CSS and JavaScript and no external runtime dependencies.
+3. Write one HTML file with inline CSS and JavaScript and no external runtime dependencies. Apply
+   [Visual-First Content](#visual-first-content) to everything that the page shows.
 4. Open it in a desktop browser, interact with every control and preset, and verify live preview, prompt output, copy
    feedback, empty/error states, and keyboard usability. Fix rendered defects before completion.
+5. Audit the visible text in the render. List each sentence, caption, helper line, and legend. Keep a line only when
+   [Visual-First Content](#visual-first-content) lets it stay. Replace or remove the other lines, then render again.
+   Confirm that each cue remains understandable without the text that it replaced.
 
 ## Debrief Mode
 
@@ -53,6 +57,42 @@ Then follow the workflow. Write to `DEBRIEF_PATH`. Use a template matched to the
 the controls and presets. Before completion, also verify that every claim traces to the task transcript or tool evidence
 and that the output contains no placeholders. Then run `open "$DEBRIEF_PATH"`.
 
+## Visual-First Content
+
+Communicate with visual form before words. Visible text needs a reason that a visual cue cannot serve. Apply this rule
+to general playgrounds and to debriefs.
+
+Before you write a sentence, decide what the content tells the reader. Then give the content this form:
+
+| Content                | Visual form                                  |
+| ---------------------- | -------------------------------------------- |
+| State or severity      | Icon with color and shape                    |
+| Quantity or comparison | Meter, bar, sparkline, or chart on one scale |
+| Category               | Icon chip or color tag                       |
+| Sequence or time       | Numbered flow or proportional timeline       |
+| Relation or structure  | Diagram with labeled nodes                   |
+| Concept                | Illustration or annotated example            |
+| Interactivity          | Control shape, hover state, and cursor       |
+| Secondary detail       | Tooltip or collapsed disclosure              |
+
+Keep these kinds of text: names, values with units, action labels, recovery steps in errors, code, verbatim evidence,
+and the generated prompt. Also keep text that a requirement demands and content that the user supplied or requested.
+Replace every other string with a visual cue, move it behind a tooltip or a disclosure, or remove it. Question these
+defaults first: intro paragraphs, section descriptions, helper lines under controls, status sentences, chart captions,
+legends, and prose that repeats a graphic.
+
+- Draw icons and graphics as inline SVG. The file must not load an external icon library. Do not use emoji as icons
+  unless the design system does.
+- Give repeated items, navigation, and control groups icons. Give each explanatory section a graphic that shows its
+  content. Prefer that graphic to a motif that only decorates the space around text.
+- Use one cue for one meaning. Pair color with a shape or an icon. When space permits, label chart marks directly.
+- When a cue replaces visible text, keep that text as the accessible name or in a tooltip.
+- Decoration must not look like data.
+- In debrief mode, apply the table to each finding before you write prose about it. Draw each graphic only from task
+  evidence. Keep paths, metrics, and quotations exact.
+- When the user asks for less text, convert or remove text. Do not only restyle it. When the user asks for more
+  explanation, add a diagram or an annotated example first, and keep the existing graphics.
+
 ## Opinionated Defaults
 
 Use these layout and theme defaults unless the user specifies otherwise. Product context does not override them:
@@ -65,7 +105,7 @@ Use these layout and theme defaults unless the user specifies otherwise. Product
 Use these other defaults when product context does not indicate otherwise:
 
 - controls beside a live preview, with prompt output below.
-- system UI font, monospace code/values, minimal chrome.
+- system UI font, monospace code/values, minimal chrome. Icons and graphics that carry content are not chrome.
 - sensible non-empty initial state and 3–5 cohesive named presets.
 - one state object, one update path, and immediate preview/prompt refresh.
 - controls grouped by concern, with advanced controls collapsed.
