@@ -169,11 +169,18 @@ insufficient. Each entry's line number lets you retrieve the exact underlying re
 sed -n '<line+1>p' <transcript-path> | jq
 ```
 
+For a compressed transcript (`*.jsonl.zst`), decompress it to a pipe first:
+`zstd -dc <transcript-path> | sed -n '<line+1>p' | jq`. Do not write a decompressed copy into the transcript store.
+
 ## Exact-Incident Fallback
 
 When a specific reported incident is absent from ranked candidates or a sampled digest, make one search without body
 sampling. Keep the same project, time, and archive bounds. Search a short, distinctive incident phrase or a small set of
 close variants. Return matching filenames first, for example with `rg -l`, rather than raw JSONL records.
+
+Add `--search-zip` so that `rg` also reads compressed Codex rollouts. With `-l`, `rg` stops each file at the first
+match. The decompressor can then print a broken-pipe message, and `rg` can exit with status 2. The printed filenames
+remain valid. Use `-c` when you need a reliable exit status.
 
 For Claude, search the exact encoded project directory. For Codex, first select files whose source-native metadata
 establishes project ownership. Verify ownership before inspecting each match. Do not search unrelated projects or treat
@@ -191,11 +198,12 @@ history. Project-scoped mining cannot establish a cross-project rate, and keywor
 for diagnostics. Keep the same secret handling and external-disclosure boundary.
 
 1. List transcript files for a bounded window across both stores, for example
-   `fd -HI -e jsonl --changed-within 60d . "$claude_config_dir/projects" "$codex_home/sessions"`. Exclude the live
-   session file by its `CLAUDE_CODE_SESSION_ID` or `CODEX_THREAD_ID`. The stores hold tens of gigabytes, so keep the
-   window explicit and report it under `🗂 Historical coverage`.
+   `fd -HI -e jsonl -e zst --changed-within 60d . "$claude_config_dir/projects" "$codex_home/sessions"`. Exclude the
+   live session file by its `CLAUDE_CODE_SESSION_ID` or `CODEX_THREAD_ID`. The stores hold tens of gigabytes, so keep
+   the window explicit and report it under `🗂 Historical coverage`.
 2. Match the exact diagnostic strings in one pass, for example
-   `< list.txt xargs rg --no-config -oH --no-line-number -e '<diagnostic>' ...`. macOS `xargs` has no `-a` flag.
+   `< list.txt xargs rg --no-config --search-zip -oH --no-line-number -e '<diagnostic>' ...`. macOS `xargs` has no `-a`
+   flag. `--search-zip` reads the compressed Codex rollouts in the list.
 3. Count only matches inside tool-output records by prefixing each pattern with
    `"type":"(tool_result|function_call_output|custom_tool_call_output)".*`. Injected AGENTS.md, CLAUDE.md, and skill
    text repeats rule wording and example diagnostics in every session, so a bare content match overcounts by orders of
@@ -226,6 +234,10 @@ Codex uses `CODEX_HOME`, defaulting to `~/.codex`:
 - Archived transcripts: `archived_sessions/`
 - Recent-session index: `session_index.jsonl`
 
+Codex compresses older rollouts in place as `rollout-*.jsonl.zst` and keeps the last-write mtime. Most Codex history can
+be in this form. Both helpers read plain and compressed rollouts. When a plain rollout and its compressed copy both
+exist, the miner reads only the plain file.
+
 Session JSONL commonly contains `session_meta`, `turn_context`, `event_msg`, and `response_item` records. Prefer
 JSON-aware inspection of the smallest relevant record range to keep retrieval bounded and focused on useful evidence.
 
@@ -236,8 +248,8 @@ handling, and external-disclosure boundary.
 
 1. For Claude Code, compute the encoded directory from the exact absolute project path and inspect newest JSONL files
    there.
-2. For Codex, search unarchived transcript metadata for the exact absolute project path. Search archives only after the
-   unarchived pass is insufficient.
+2. For Codex, search unarchived transcript metadata for the exact absolute project path. Include compressed rollouts
+   with `rg --search-zip`. Search archives only after the unarchived pass is insufficient.
 3. If exact matching is suspiciously empty, use the repository basename only to identify candidates. Then reject every
    candidate whose source-native metadata or cwd does not resolve to the current or a task-relevant project. Never use a
    content occurrence as ownership evidence.

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.14"
+# ///
 """End-to-end acceptance tests for the agents-introspection transcript miner."""
 
 from __future__ import annotations
@@ -13,6 +16,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+
+from compression import zstd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MINER = REPO_ROOT / "skills/agents-introspection/scripts/transcript-miner.py"
@@ -562,6 +567,34 @@ class TranscriptMinerTests(unittest.TestCase):
         self.assertIsNone(sessions["rollout-no-timestamp"]["started"])
         self.assertIsNone(sessions["rollout-bad-timestamp"]["started"])
 
+    def test_compressed_codex_sessions_are_mined_once_and_pruned_by_last_timestamp(self) -> None:
+        project = self.fixture.project("compressed")
+        stale = (dt.datetime.now(dt.UTC) - dt.timedelta(days=400)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        compress(self.fixture.codex_session("packed", project, user="needle packed"))
+        compress(self.fixture.codex_session("both", project, user="needle both"), keep_plain=True)
+        compress(self.fixture.codex_session("stale-packed", project, user="needle stale", timestamp=stale))
+
+        report = self.fixture.run([project], ["needle"], since="60d")
+
+        names = sorted(Path(session["path"]).name for session in report["candidate_sessions"])
+        self.assertEqual(names, ["rollout-both.jsonl", "rollout-packed.jsonl.zst"])
+        self.assertEqual(report["since"]["codex_files_pruned_by_timestamp"], 1)
+        self.assertEqual(coverage_by_project(report)[project]["codex_candidates"], 2)
+
+    def test_large_compressed_codex_session_is_sampled_by_decompressed_size(self) -> None:
+        project = self.fixture.project("compressed-large")
+        filler = [message_record("assistant", f"filler {index} {'x' * 2000}") for index in range(2200)]
+        middle = message_record("user", "needle middle")
+        path = self.fixture.codex_session("large", project, extra=[*filler[:1100], middle, *filler[1100:]])
+        self.assertGreater(path.stat().st_size, 2_000_000)
+        compressed = compress(path)
+        self.assertLess(compressed.stat().st_size, 2_000_000)
+
+        report = self.fixture.run([project], ["needle"])
+
+        self.assertEqual(report["candidate_sessions"], [])
+        self.assertEqual(coverage_by_project(report)[project]["codex_candidates"], 1)
+
     def test_excerpt_budget_truncates_and_sets_flag(self) -> None:
         project = self.fixture.project("excerpt-budget")
         for index in range(5):
@@ -842,6 +875,14 @@ def write_jsonl(path: Path, records: list[dict[str, Any]]) -> None:
     with path.open("w", encoding="utf-8") as handle:
         for record in records:
             handle.write(json.dumps(record) + "\n")
+
+
+def compress(path: Path, *, keep_plain: bool = False) -> Path:
+    compressed = path.with_name(f"{path.name}.zst")
+    compressed.write_bytes(zstd.compress(path.read_bytes()))
+    if not keep_plain:
+        path.unlink()
+    return compressed
 
 
 def coverage_by_project(report: dict[str, Any]) -> dict[Path, dict[str, Any]]:

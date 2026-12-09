@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # ///
 """Bounded, always-redacted digest of Codex/Claude Code transcript JSONL files."""
 
@@ -16,16 +16,18 @@ from typing import Any
 
 from transcript_common import (
     CORRECTION_PATTERNS,
-    MAX_FULL_SESSION_BYTES,
+    READ_ERRORS,
     VERIFICATION_PATTERNS,
     SessionKind,
     extract_record_channels,
     extract_session_lineage,
     extract_tool_failures,
     first_string_shallow,
+    fits_full_read,
     keyword_matcher,
     read_jsonl_sampled_with_lines,
     redact_text,
+    transcript_stem,
     truncate,
 )
 
@@ -115,8 +117,8 @@ def inspect_file(raw_path: str, keywords: list[str], max_entries: int) -> FileDi
     if not path.is_file():
         return FileDigest(raw_path, f"not a file: {path}", None)
     try:
-        sampled = path.stat().st_size > MAX_FULL_SESSION_BYTES
-    except OSError as error:
+        sampled = not fits_full_read(path)
+    except READ_ERRORS as error:
         return FileDigest(raw_path, f"cannot stat file: {error}", None)
 
     records = list(read_jsonl_sampled_with_lines(path))
@@ -228,7 +230,7 @@ def extract_session_id(items: list[Any], path: Path) -> str:
         value = first_string_shallow(item, ("sessionId", "session_id", "conversation_id"))
         if value:
             return value
-    return path.stem
+    return transcript_stem(path)
 
 
 def extract_cwd(items: list[Any]) -> str | None:

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.14"
+# ///
 """End-to-end acceptance tests for the agents-introspection transcript inspector."""
 
 from __future__ import annotations
@@ -10,6 +13,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+
+from compression import zstd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INSPECTOR = REPO_ROOT / "skills/agents-introspection/scripts/transcript-inspect.py"
@@ -257,6 +262,25 @@ class TranscriptInspectTests(unittest.TestCase):
         marker_entries = [entry for entry in file_digest["entries"] if entry["text"] == "final marker message"]
         self.assertEqual(len(marker_entries), 1)
         self.assertEqual(marker_entries[0]["line"], marker_line_index)
+
+    def test_compressed_file_is_inspected_and_sampled_by_decompressed_size(self) -> None:
+        plain = self.root / "rollout-packed.jsonl"
+        records = [session_meta("s1", "/repo")]
+        records.extend(message_record("assistant", f"filler {index} {'x' * 2000}") for index in range(2200))
+        marker_line_index = len(records)
+        records.append(message_record("user", "final marker message"))
+        write_jsonl(plain, records)
+        path = self.root / "rollout-packed.jsonl.zst"
+        path.write_bytes(zstd.compress(plain.read_bytes()))
+        plain.unlink()
+        self.assertLess(path.stat().st_size, 2_000_000)
+
+        file_digest = run_inspector([path], max_entries=500)["files"][0]
+
+        self.assertEqual(file_digest["header"]["session_id"], "s1")
+        self.assertTrue(file_digest["header"]["sampled"])
+        marker_entries = [entry for entry in file_digest["entries"] if entry["text"] == "final marker message"]
+        self.assertEqual([entry["line"] for entry in marker_entries], [marker_line_index])
 
     def test_nonexistent_path_among_good_paths_reports_error_but_exits_zero(self) -> None:
         good_path = self.root / "good.jsonl"

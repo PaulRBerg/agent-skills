@@ -12,7 +12,9 @@ from collections import Counter, deque
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import IO, Any, Literal
+
+from compression import zstd
 
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 API_KEY_RE = re.compile(r"\b(?:sk|pk|rk|ghp|github_pat|xox[baprs])-[A-Za-z0-9_\-]{16,}\b")
@@ -68,7 +70,13 @@ SESSION_TAIL_RECORDS = 750
 METADATA_HEAD_RECORDS = 100
 CODEX_HEAD_MARKERS = (b'"session_meta"', b'"turn_context"')
 TAIL_TIMESTAMP_BYTES = 262_144
+TAIL_TIMESTAMP_LINES = 20
 TIMESTAMP_KEYS = ("timestamp", "created_at", "updated_at")
+# Codex compresses older rollouts in place and keeps the last-write mtime.
+COMPRESSED_SUFFIX = ".jsonl.zst"
+TRANSCRIPT_SUFFIXES = (".jsonl", COMPRESSED_SUFFIX)
+ZSTD_FRAME_HEADER_BYTES = 18
+READ_ERRORS = (OSError, EOFError, zstd.ZstdError)
 
 
 SessionKind = Literal["primary", "subagent", "guardian", "unknown"]
@@ -254,25 +262,65 @@ def keywords_present_in_lines(lines: list[str], keywords: list[str]) -> bool:
     return any(matcher.matches(line.lower()) for line in lines)
 
 
+def is_compressed(path: Path) -> bool:
+    return path.name.endswith(COMPRESSED_SUFFIX)
+
+
+def transcript_stem(path: Path) -> str:
+    """Return the file name without its transcript suffix."""
+    for suffix in reversed(TRANSCRIPT_SUFFIXES):
+        if path.name.endswith(suffix):
+            return path.name[: -len(suffix)]
+    return path.stem
+
+
+def iter_transcripts(directory: Path, *, recursive: bool = False) -> Iterable[Path]:
+    """Yield plain and compressed transcripts. Skip a compressed copy whose plain file still exists."""
+    for suffix in TRANSCRIPT_SUFFIXES:
+        pattern = f"*{suffix}"
+        for path in directory.rglob(pattern) if recursive else directory.glob(pattern):
+            if not (is_compressed(path) and path.with_suffix("").exists()):
+                yield path
+
+
+def open_text(path: Path) -> IO[str]:
+    if is_compressed(path):
+        return zstd.open(path, "rt", encoding="utf-8", errors="replace")
+    return path.open("r", encoding="utf-8", errors="replace")
+
+
+def open_bytes(path: Path) -> IO[bytes]:
+    return zstd.open(path, "rb") if is_compressed(path) else path.open("rb")
+
+
+def fits_full_read(path: Path) -> bool:
+    """Compare the decompressed size with the full-read limit. An unknown compressed size does not fit."""
+    if not is_compressed(path):
+        return path.stat().st_size <= MAX_FULL_SESSION_BYTES
+    with path.open("rb") as handle:
+        size = zstd.get_frame_info(handle.read(ZSTD_FRAME_HEADER_BYTES)).decompressed_size
+    return size is not None and size <= MAX_FULL_SESSION_BYTES
+
+
 def read_jsonl(path: Path) -> Iterable[Any]:
     try:
-        with path.open("r", encoding="utf-8", errors="replace") as handle:
+        with open_text(path) as handle:
             for line in handle:
                 item = parse_jsonl_line(line)
                 if item is not None:
                     yield item
-    except OSError:
+    except READ_ERRORS:
         return
 
 
 def read_jsonl_head(path: Path) -> Iterable[Any]:
     try:
-        with path.open("r", encoding="utf-8", errors="replace") as handle:
+        with open_text(path) as handle:
             for _, line in zip(range(METADATA_HEAD_RECORDS), handle):
                 item = parse_jsonl_line(line)
                 if item is not None:
                     yield item
-    except OSError:
+    except READ_ERRORS:
         return
 
 
@@ -282,27 +330,27 @@ def read_codex_metadata_head(path: Path) -> Iterable[Any]:
     Same window and order as read_jsonl_head; skips json.loads for lines that cannot be those records.
     """
     try:
-        with path.open("rb") as handle:
+        with open_bytes(path) as handle:
             for line in itertools.islice(handle, METADATA_HEAD_RECORDS):
                 if not any(marker in line for marker in CODEX_HEAD_MARKERS):
                     continue
                 item = parse_jsonl_line(line.decode("utf-8", errors="replace"))
                 if item is not None:
                     yield item
-    except OSError:
+    except READ_ERRORS:
         return
 
 
 def read_jsonl_sampled(path: Path) -> Iterable[Any]:
     try:
-        if path.stat().st_size <= MAX_FULL_SESSION_BYTES:
+        if fits_full_read(path):
             yield from read_jsonl(path)
             return
-    except OSError:
+    except READ_ERRORS:
         return
     tail: deque[str] = deque(maxlen=SESSION_TAIL_RECORDS)
     try:
-        with path.open("r", encoding="utf-8", errors="replace") as handle:
+        with open_text(path) as handle:
             for line_number, line in enumerate(handle):
                 if line_number < SESSION_HEAD_RECORDS:
                     item = parse_jsonl_line(line)
@@ -310,7 +358,7 @@ def read_jsonl_sampled(path: Path) -> Iterable[Any]:
                         yield item
                 else:
                     tail.append(line)
-    except OSError:
+    except READ_ERRORS:
         return
     for line in tail:
         item = parse_jsonl_line(line)
@@ -320,18 +368,18 @@ def read_jsonl_sampled(path: Path) -> Iterable[Any]:
 
 def read_jsonl_sampled_with_lines(path: Path) -> Iterable[tuple[int, Any]]:
     try:
-        if path.stat().st_size <= MAX_FULL_SESSION_BYTES:
-            with path.open("r", encoding="utf-8", errors="replace") as handle:
+        if fits_full_read(path):
+            with open_text(path) as handle:
                 for line_number, line in enumerate(handle):
                     item = parse_jsonl_line(line)
                     if item is not None:
                         yield line_number, item
             return
-    except OSError:
+    except READ_ERRORS:
         return
     tail: deque[tuple[int, str]] = deque(maxlen=SESSION_TAIL_RECORDS)
     try:
-        with path.open("r", encoding="utf-8", errors="replace") as handle:
+        with open_text(path) as handle:
             for line_number, line in enumerate(handle):
                 if line_number < SESSION_HEAD_RECORDS:
                     item = parse_jsonl_line(line)
@@ -339,7 +387,7 @@ def read_jsonl_sampled_with_lines(path: Path) -> Iterable[tuple[int, Any]]:
                         yield line_number, item
                 else:
                     tail.append((line_number, line))
-    except OSError:
+    except READ_ERRORS:
         return
     for line_number, line in tail:
         item = parse_jsonl_line(line)
@@ -349,21 +397,21 @@ def read_jsonl_sampled_with_lines(path: Path) -> Iterable[tuple[int, Any]]:
 
 def read_raw_lines_sampled(path: Path) -> Iterable[str]:
     try:
-        if path.stat().st_size <= MAX_FULL_SESSION_BYTES:
-            with path.open("r", encoding="utf-8", errors="replace") as handle:
+        if fits_full_read(path):
+            with open_text(path) as handle:
                 yield from handle
             return
-    except OSError:
+    except READ_ERRORS:
         return
     tail: deque[str] = deque(maxlen=SESSION_TAIL_RECORDS)
     try:
-        with path.open("r", encoding="utf-8", errors="replace") as handle:
+        with open_text(path) as handle:
             for line_number, line in enumerate(handle):
                 if line_number < SESSION_HEAD_RECORDS:
                     yield line
                 else:
                     tail.append(line)
-    except OSError:
+    except READ_ERRORS:
         return
     yield from tail
 
@@ -371,11 +419,17 @@ def read_raw_lines_sampled(path: Path) -> Iterable[str]:
 def read_last_timestamp(path: Path) -> str | None:
     """Return the last record timestamp string in a bounded tail window of the file."""
     try:
-        with path.open("rb") as handle:
-            size = handle.seek(0, os.SEEK_END)
-            handle.seek(max(0, size - TAIL_TIMESTAMP_BYTES))
-            lines = handle.read().decode("utf-8", errors="replace").splitlines()
-    except OSError:
+        if is_compressed(path):
+            # A compressed stream cannot seek to its end. Read it once and keep only the last lines.
+            with open_text(path) as handle:
+                lines = list(deque(handle, maxlen=TAIL_TIMESTAMP_LINES))
+            size = 0
+        else:
+            with path.open("rb") as handle:
+                size = handle.seek(0, os.SEEK_END)
+                handle.seek(max(0, size - TAIL_TIMESTAMP_BYTES))
+                lines = handle.read().decode("utf-8", errors="replace").splitlines()
+    except READ_ERRORS:
         return None
     if size > TAIL_TIMESTAMP_BYTES:
         lines = lines[1:]

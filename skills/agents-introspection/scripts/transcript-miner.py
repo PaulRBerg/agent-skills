@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # ///
 """Mine project-owned Codex and Claude Code transcripts, optionally with redacted excerpts."""
 
@@ -34,6 +34,7 @@ from transcript_common import (
     first_string_shallow,
     format_utc_iso,
     is_within,
+    iter_transcripts,
     keyword_matcher,
     keywords_present_in_lines,
     normalize_path,
@@ -48,6 +49,7 @@ from transcript_common import (
     redact_text,
     source_title,
     title_already_matches,
+    transcript_stem,
     truncate,
 )
 
@@ -368,7 +370,7 @@ def mine_codex_sessions(
 
 def collect_codex_paths(roots: list[Path], since: SinceFilter | None) -> list[Path]:
     if since is None:
-        paths = [path for root in roots if root.is_dir() for path in root.rglob("*.jsonl")]
+        paths = [path for root in roots if root.is_dir() for path in iter_transcripts(root, recursive=True)]
         return sorted(paths, key=str)
     slack_date = since.cutoff.date() - dt.timedelta(days=1)
     paths: list[Path] = []
@@ -384,35 +386,35 @@ def collect_codex_paths(roots: list[Path], since: SinceFilter | None) -> list[Pa
 
 
 def walk_codex_root(root: Path, slack_date: dt.date, since: SinceFilter) -> Iterable[Path]:
-    yield from root.glob("*.jsonl")
+    yield from iter_transcripts(root)
     for year_dir in root.iterdir():
         if not (year_dir.is_dir() and DATE_YEAR_RE.fullmatch(year_dir.name)):
             if year_dir.is_dir():
-                yield from year_dir.rglob("*.jsonl")
+                yield from iter_transcripts(year_dir, recursive=True)
             continue
-        yield from year_dir.glob("*.jsonl")
+        yield from iter_transcripts(year_dir)
         for month_dir in year_dir.iterdir():
             if not (month_dir.is_dir() and DATE_COMPONENT_RE.fullmatch(month_dir.name)):
                 if month_dir.is_dir():
-                    yield from month_dir.rglob("*.jsonl")
+                    yield from iter_transcripts(month_dir, recursive=True)
                 continue
-            yield from month_dir.glob("*.jsonl")
+            yield from iter_transcripts(month_dir)
             for day_dir in month_dir.iterdir():
                 if not (day_dir.is_dir() and DATE_COMPONENT_RE.fullmatch(day_dir.name)):
                     if day_dir.is_dir():
-                        yield from day_dir.rglob("*.jsonl")
+                        yield from iter_transcripts(day_dir, recursive=True)
                     continue
                 try:
                     dir_date = dt.date(int(year_dir.name), int(month_dir.name), int(day_dir.name))
                 except ValueError:
-                    yield from day_dir.rglob("*.jsonl")
+                    yield from iter_transcripts(day_dir, recursive=True)
                     continue
                 if dir_date < slack_date:
                     # An old date directory can still hold sessions resumed recently. Use mtime here;
                     # collect_codex_paths confirms survivors with the last record timestamp.
                     survivors = [
                         path
-                        for path in day_dir.rglob("*.jsonl")
+                        for path in iter_transcripts(day_dir, recursive=True)
                         if not prune_if_stale(path, since, "codex_files_pruned")
                     ]
                     if survivors:
@@ -420,7 +422,7 @@ def walk_codex_root(root: Path, slack_date: dt.date, since: SinceFilter) -> Iter
                     else:
                         since.codex_dirs_pruned += 1
                     continue
-                yield from day_dir.rglob("*.jsonl")
+                yield from iter_transcripts(day_dir, recursive=True)
 
 
 def prune_if_stale(path: Path, since: SinceFilter, counter: str, timestamp_counter: str | None = None) -> bool:
@@ -490,7 +492,7 @@ def codex_ownership(metadata: list[Any], path: Path, projects: list[Path]) -> tu
 
 
 def codex_session_ids(metadata: list[Any], path: Path) -> set[str]:
-    ids = {path.stem}
+    ids = {transcript_stem(path)}
     for item in metadata:
         if isinstance(item, dict) and item.get("type") == "session_meta":
             payload = item.get("payload")
