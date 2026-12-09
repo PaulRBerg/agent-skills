@@ -19,9 +19,11 @@
 ## Mapping and Local Behavior
 
 The source entrypoint is conceptual inspiration for `skills/frontend-design/SKILL.md`, not a merge mapping.
-`references/svg-design.md` and `agents/openai.yaml` are local files with no established upstream mapping.
+`references/svg-design.md`, `references/visual-cues.md`, and `agents/openai.yaml` are local files with no established
+upstream mapping.
 
-Preserve subject-specific art direction, shared Chromium verification, local styling guidance, and SVG guidance.
+Preserve subject-specific art direction, shared Chromium verification, local styling guidance, SVG guidance, and the
+visual-first text test.
 
 ## Guidance Review: 2026-10-24
 

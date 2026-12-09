@@ -25,6 +25,10 @@ Create a working frontend with a clear, subject-specific point of view. Then pro
   features unless the request requires it.
 - Preserve distinctive existing artwork and useful visual cues during redesigns. Before replacing them, verify that the
   replacement retains their contribution to identity, comprehension, or interaction.
+- Communicate with visual form before words. Use icons, color with shape, meters, charts, diagrams, and illustrations.
+  Visible text needs a reason that a visual cue cannot serve.
+- In a redesign, treat existing explanatory text as material, not as fixed content. When the meaning survives, convert
+  that text into visual form or shorten it. Keep data values, required text, and text that the user marked as final.
 - Choose original SVG authored in code or stock imagery when it supports the art direction. Generate other media only
   when the request requires it.
 - Make the smallest defensible assumption when the subject, audience, or page job is missing. State it before building.
@@ -53,11 +57,13 @@ validation commands. Identify:
 
 - the concrete subject and audience.
 - the screen's single primary job and content hierarchy.
+- what each part of the content tells the user: a name, a value, an action, a state, a quantity, a sequence, or a
+  relation.
 - the existing visual language and interaction conventions.
 - the required viewports, themes, states, and accessibility constraints.
 
-Use real product content and supplied assets wherever possible. If copy is missing, write only what the user needs to
-understand the interface and act.
+Use real product content and supplied assets wherever possible. If copy is missing, write only the names, values, and
+action labels that the user needs to act. Do not write text to fill space or to explain what a visual cue can show.
 
 ### 2. Set one art direction
 
@@ -69,15 +75,20 @@ Before coding, define a compact direction:
 - **Signature:** one memorable element drawn from the domain's objects, workflows, data shapes, environments, or
   language.
 - **Risk:** one deliberate departure from the obvious solution, with a reason it serves this brief.
-- **Motion and copy:** when motion helps, how the interface speaks, and where restraint matters.
+- **Visual vocabulary:** the cues that carry state, progress, quantity, category, and sequence on this surface. Use one
+  cue for one meaning.
+- **Motion and copy:** when motion helps, how the remaining copy speaks, and where restraint matters.
 
 Adapt this direction to existing brand constraints instead of creating a parallel design language. Keep options and
-process narration internal unless the user asked to choose among directions.
+process narration internal unless the user asked to choose among directions. When another agent builds the surface, put
+the full direction in its brief. Tell that agent to read this skill and its references.
 
-For builds and substantial redesigns, evaluate imagery case by case. Consider stock photos, artwork, or original SVG for
-backgrounds, section transitions, or focal details. Use images only when they strengthen the site's subject, atmosphere,
-or content hierarchy. An image-free design is valid. Read [SVG design](references/svg-design.md) when choosing or
-building an original SVG motif.
+For builds and substantial redesigns, include subject-specific artwork by default. Use original SVG, an illustration, or
+stock imagery for a background, a section transition, or a focal detail. Give repeated items, navigation, and primary
+actions icons from the project's icon library. Prefer a graphic that shows the content to a motif that only decorates
+the space around text. A diagram, a pictogram, and a timeline show content. Omit artwork only when the brief, a fidelity
+request, or the local design system excludes it. A request for a simple page limits the number of elements. It does not
+ask for a text-only page. Read [SVG design](references/svg-design.md) when choosing or building an original SVG motif.
 
 When stock imagery suits the direction, use `$chromium-browser` to search Google or [Unsplash](https://unsplash.com/).
 Open the original source to verify usage rights and any attribution requirements before using an image. Search results
@@ -92,8 +103,16 @@ Apply the **subject-swap test**: mentally replace the subject with an unrelated 
 unchanged is probably a template default. Revise that choice or justify why it is structurally correct.
 
 Make every visual device earn its place. Cards, pills, gradients, numbering, dividers, oversized type, split heroes,
-illustrations, and animation must communicate hierarchy, function, sequence, or subject—not merely decorate. Concentrate
-expressive force in the signature and make the surrounding system support it.
+illustrations, and animation must communicate hierarchy, function, sequence, or subject—not merely decorate. A cue that
+carries state, progress, quantity, category, or sequence meets this test. Concentrate expressive force in the signature
+and make the surrounding system support it.
+
+Hold text to a stricter test than visual devices. Visible text earns its place as a name, a value, an action label, or a
+recovery step in an error. Text that a requirement demands and content that the user supplied or requested also stay.
+Replace every other string with a visual cue, move it behind a tooltip or a disclosure, or remove it. Question these
+defaults first: status sentences, all-clear messages, row subtitles, helper paragraphs, chart captions, provenance
+notes, unrequired disclaimers, and slogans. Read [Visual cues](references/visual-cues.md) for the form that replaces
+each kind of text.
 
 Clear delineation is a functional requirement. Borders and containers are valid when they make grouping and ownership
 easier to scan. Do not remove useful boundaries merely to make a design flatter or less conventional.
@@ -117,10 +136,14 @@ the brief or a clear function. After the first render, identify other unexamined
   solely for novelty. One or two font families can provide these roles.
 - Keep body text readable, usually below 80 characters per line. Adjust the measure and line height to the typeface and
   content.
-- Write interface copy from the user's side: specific nouns, active verbs, consistent action names, sentence case, and
-  useful empty and error states. A control's label must describe its result.
+- Choose a visual form for each piece of information before you write a sentence for it. Show state with an icon, color,
+  and shape. Show activity with a spinner or a progress indicator. Show quantity with a meter or a chart. Show sequence
+  and relation with a diagram. [Visual cues](references/visual-cues.md) gives the full mapping.
+- Keep the remaining copy short and write it from the user's side: specific nouns, active verbs, consistent action
+  names, and sentence case. A control's label must describe its result. Give empty and error states a visual treatment
+  and one clear next action.
 - Use familiar controls and the project's icon library. Give unfamiliar icon-only controls accessible names and visible
-  tooltips where appropriate.
+  tooltips where appropriate. When a cue replaces visible text, keep that text as the accessible name or in a tooltip.
 - Motion is optional. When using it, concentrate it where it explains hierarchy or gives useful interaction feedback.
   Respect reduced-motion preferences and ensure the experience remains clear without animation.
 - Tune motion for perceived speed. Use ease-out curves instead of ease-in for feedback to user input, so the change
@@ -157,6 +180,10 @@ overlap, truncation, contrast, focus, hover, motion, empty/error states, and the
 item's group and each group's extent remain obvious at the tested widths and in each theme. Compare the result with the
 brief and the art direction. Fix visible defects and remove any element that does not materially serve either.
 
+Audit the visible text in the render. List each sentence, subtitle, caption, helper line, and legend. Keep a line only
+when it passes the text test in step 3. Replace or remove the other lines, then render again. Confirm that each cue
+remains understandable without the text that it replaced.
+
 Do not claim visual verification from source inspection alone when rendering is available. If the environment cannot
 render the UI, state that limitation and report exactly what was verified instead.
 
@@ -164,7 +191,8 @@ render the UI, state that limitation and report exactly what was verified instea
 
 Completion requires the requested artifact or code, a subject-specific direction reflected in the implementation,
 passing relevant local checks, and rendered inspection evidence when tooling permits. Report the direction in one
-sentence, the checks and viewports exercised, and any remaining limitation.
+sentence, the checks and viewports exercised, and any remaining limitation. When you converted or removed existing text,
+name it so that the user can restore it.
 
 Finish builds with `### ✨ Built: <surface>`, `🎨 Direction — <one sentence>`, and `### 🧪 Verification`. When several
 states were inspected, use a compact viewport/state/result table. When screenshots or artifacts are available, link

@@ -19,6 +19,9 @@ starting points, not assets to repeat across unrelated products:
 Choose one geometry family and repeat its rules. Extend a curve into a divider, or reuse a node shape in a small accent.
 Use a different crop or scale for each placement. Do not stamp the same illustration onto every card.
 
+When a section is mostly prose, first draw a graphic that shows its content. A pictogram, a timeline, or a flow diagram
+can replace sentences. A decorative motif cannot. [Visual cues](visual-cues.md) maps each kind of content to a form.
+
 Distinguish illustration from evidence. Decorative routes must not appear to show live connections. Invented contours,
 waveforms, or curves must not imply measured data. If a graphic carries real information, use accurate data and give it
 an accessible explanation.
