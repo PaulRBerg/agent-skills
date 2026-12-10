@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.0] - 2026-12-10
+
+### Changed
+
+- **Breaking:** Limit desktop alerts to interactive Claude CLI sessions and recognized Codex completion callbacks. Use the legacy `notify` callback for Codex alerts ([`f208fce`](https://github.com/PaulRBerg/agent-skills/commit/f208fce))
+
 ## [1.1.0] - 2026-10-24
 
 ### Added
@@ -11,5 +17,6 @@
 
 _First release._
 
+[2.0.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-notify-v2.0.0
 [1.1.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-notify-v1.1.0
 [1.0.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-notify-v1.0.0
