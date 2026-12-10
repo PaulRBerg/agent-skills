@@ -8,18 +8,20 @@ use std::{
 
 use clap::{Parser, Subcommand};
 use rusqlite::{Connection, OpenFlags};
+use serde_json::Value;
 
 use crate::{
     config::{self, AppConfig, ConfigLoader, ConfigSource},
     error::{AppError, Result},
-    events,
+    events::{self, JobInfo, SessionState},
     integrations::{
         CODEX_NOTIFY_COMMAND, IntegrationStatus, ensure_claude_hooks, ensure_codex_hooks, inspect_claude_hooks,
         inspect_codex_integration, set_codex_notify,
     },
     logging,
-    model::Client,
+    model::{Client, Notification},
     notifier::{MacNotifier, NotificationSink, completion_notification},
+    origin,
     state::SessionStore,
 };
 
@@ -328,8 +330,22 @@ fn run_codex(use_stdin: bool, payload: Option<String>, config: &AppConfig) -> Re
         return Err(AppError::usage("Missing JSON payload (use --stdin or pass as argument)"));
     }
     let payload = events::parse_payload(&payload)?;
-    let mut notifier = MacNotifier::new(config.clone());
+    let mut notifier = HookNotifier::new(config, origin::codex_callback_is_interactive(&payload));
     events::handle_codex_notify(&payload, config, &mut notifier)
+}
+
+struct HookNotifier(Option<MacNotifier>);
+
+impl HookNotifier {
+    fn new(config: &AppConfig, interactive: bool) -> Self {
+        Self(interactive.then(|| MacNotifier::new(config.clone())))
+    }
+}
+
+impl NotificationSink for HookNotifier {
+    fn deliver(&mut self, notification: &Notification) -> bool {
+        self.0.as_mut().is_some_and(|notifier| notifier.deliver(notification))
+    }
 }
 
 fn run_link(command: LinkCommand) -> Result<()> {
@@ -387,10 +403,7 @@ fn run_link(command: LinkCommand) -> Result<()> {
             println!(
                 "Review and trust new or changed definitions through Codex /hooks; static definitions do not prove hooks are enabled or trusted."
             );
-            println!(
-                "Avoid duplicate alerts: remove only ai-notify from the legacy notify callback. Preserve a Codex Desktop wrapper and remove only its ai-notify --previous-notify forwarding arguments."
-            );
-            println!("Run ai-notify check to inspect possible duplicate native and legacy completion setup.");
+            println!("Native hooks track turns silently. Use the legacy notify callback for interactive Codex alerts.");
             Ok(())
         }
         LinkCommand::Codex { path, profile, force } => {
@@ -486,10 +499,11 @@ fn check_integrations(profile: Option<&str>) -> Result<()> {
     println!(
         "  Native inspection checks only user hooks.json definitions; enabled state and trust are unverified. Inline and project hooks are not inspected. Review /hooks in Codex."
     );
-    if hooks.installed_events.iter().any(|event| event == "Stop") && notify_contributes {
-        println!(
-            "  Possible duplicate completion setup: native Stop and legacy notify both run ai-notify. Preserve any Codex Desktop wrapper when removing ai-notify forwarding."
-        );
+    if hooks_contribute {
+        println!("  Native hooks track turns silently.");
+        if !notify_contributes {
+            println!("  Configure the legacy notify callback for interactive Codex alerts.");
+        }
     }
     if hooks_contribute && !hooks.missing_events.is_empty() {
         println!("  Missing native hook events: {}", hooks.missing_events.join(", "));
@@ -558,18 +572,50 @@ fn cleanup(days: Option<u32>, dry_run: bool, no_export: bool, config: &AppConfig
 
 fn run_event(event: EventCommand, config: &AppConfig) -> Result<()> {
     let payload = events::parse_payload(&read_stdin()?)?;
-    let state = SessionStore::new(config)?;
-    let mut notifier = MacNotifier::new(config.clone());
-    match event {
-        EventCommand::Codex => events::handle_codex_hook(&payload, &state, config, &mut notifier),
-        EventCommand::UserPromptSubmit => events::handle_user_prompt(&payload, &state),
-        EventCommand::Stop => events::handle_stop(&payload, &state, config, &mut notifier),
-        EventCommand::StopFailure => events::handle_stop_failure(&payload, &state, config, &mut notifier),
-        EventCommand::Notification => events::handle_notification(&payload, &state, config, &mut notifier),
-        EventCommand::Elicitation => events::handle_elicitation(&payload, &state, config, &mut notifier),
-        EventCommand::PermissionRequest => events::handle_permission(&payload, &state, config, &mut notifier),
-        EventCommand::AskUserQuestion => events::handle_ask_user_question(&payload, &state, config, &mut notifier),
+    if origin::has_agent_id(&payload) {
+        // Validate the event without changing the parent session or sending an alert.
+        return handle_event(event, &payload, &UntrackedSession, config, &mut HookNotifier(None));
     }
+    let state = SessionStore::new(config)?;
+    // Native Codex hooks currently lack a per-turn interactive owner signal.
+    let interactive = !matches!(event, EventCommand::Codex | EventCommand::UserPromptSubmit) &&
+        origin::claude_hook_is_interactive(&payload);
+    let mut notifier = HookNotifier::new(config, interactive);
+    handle_event(event, &payload, &state, config, &mut notifier)
+}
+
+fn handle_event(
+    event: EventCommand,
+    payload: &Value,
+    state: &impl SessionState,
+    config: &AppConfig,
+    notifier: &mut HookNotifier,
+) -> Result<()> {
+    match event {
+        EventCommand::Codex => events::handle_codex_hook(payload, state, config, notifier),
+        EventCommand::UserPromptSubmit => events::handle_user_prompt(payload, state),
+        EventCommand::Stop => events::handle_stop(payload, state, config, notifier),
+        EventCommand::StopFailure => events::handle_stop_failure(payload, state, config, notifier),
+        EventCommand::Notification => events::handle_notification(payload, state, config, notifier),
+        EventCommand::Elicitation => events::handle_elicitation(payload, state, config, notifier),
+        EventCommand::PermissionRequest => events::handle_permission(payload, state, config, notifier),
+        EventCommand::AskUserQuestion => events::handle_ask_user_question(payload, state, config, notifier),
+    }
+}
+
+struct UntrackedSession;
+
+impl SessionState for UntrackedSession {
+    fn track_prompt(&self, _: &str, _: &str, _: &str) {}
+    fn mark_stopped(&self, _: &str) {}
+    fn mark_waiting(&self, _: &str) {}
+    fn active_prompt(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn job_info(&self, _: &str) -> JobInfo {
+        JobInfo::default()
+    }
+    fn cleanup_if_due(&self) {}
 }
 
 fn read_stdin() -> Result<String> {

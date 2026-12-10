@@ -38,6 +38,9 @@ impl TestEnv {
         let mut command = Command::new(env!("CARGO_BIN_EXE_ai-notify"));
         command
             .env("HOME", &self.home)
+            .env_remove("CLAUDE_CONFIG_DIR")
+            .env_remove("CLAUDE_JOB_DIR")
+            .env_remove("CLAUDE_PID")
             .env_remove("CODEX_HOME")
             .env("XDG_CONFIG_HOME", &self.xdg)
             .env("PATH", &self.bin)
@@ -50,6 +53,13 @@ impl TestEnv {
         let mut command = self.command();
         command.args(arguments).write_stdin(input);
         command.assert()
+    }
+
+    fn fake_notifier(&self) -> PathBuf {
+        let notifier = self.bin.join("terminal-notifier");
+        fs::write(&notifier, "#!/bin/sh\nprintf '%s\\n' \"$@\" >> .delivered-notifications\n").unwrap();
+        fs::set_permissions(notifier, fs::Permissions::from_mode(0o755)).unwrap();
+        self.project.join(".delivered-notifications")
     }
 
     fn write_runtime_config(&self, database: &Path, log: &Path) {
@@ -186,8 +196,38 @@ fn codex_accepts_argument_and_stdin_payloads_and_rejects_bad_json_as_nonblocking
 }
 
 #[test]
+fn legacy_codex_only_delivers_for_recognized_interactive_clients() {
+    use serde_json::json;
+
+    let environment = TestEnv::new();
+    let delivery = environment.fake_notifier();
+    let mut payload =
+        json!({"type": "agent-turn-complete", "input-messages": ["test"], "last-assistant-message": "done"});
+    environment.run(&["codex", "--stdin"], &payload.to_string()).success();
+    for client in ["", "codex_exec", "codex-exec", "future-client", "codex-tui-child"] {
+        payload["client"] = json!(client);
+        environment.run(&["codex", "--stdin"], &payload.to_string()).success();
+    }
+    payload["client"] = json!("codex-tui");
+    payload["agent_id"] = json!("child");
+    environment.run(&["codex", "--stdin"], &payload.to_string()).success();
+    assert!(!delivery.exists());
+
+    payload.as_object_mut().unwrap().remove("agent_id");
+    for client in ["codex-tui", "codex_vscode", "Codex Desktop"] {
+        payload["client"] = json!(client);
+        environment.run(&["codex", &payload.to_string()], "").success();
+    }
+    if cfg!(target_os = "macos") {
+        let alerts = fs::read_to_string(delivery).unwrap();
+        assert_eq!(alerts.lines().filter(|line| *line == "Codex completed").count(), 3);
+    }
+}
+
+#[test]
 fn native_codex_hooks_read_stdin_and_complete_the_tracked_turn_silently() {
     let environment = TestEnv::new();
+    let delivery = environment.fake_notifier();
     let database = environment._root.path().join("state/sessions.db");
     let log = environment._root.path().join("logs/ai-notify.log");
     environment.write_runtime_config(&database, &log);
@@ -198,21 +238,159 @@ fn native_codex_hooks_read_stdin_and_complete_the_tracked_turn_silently() {
         )
         .success()
         .stdout("");
+    for child in [
+        r#"{"hook_event_name":"UserPromptSubmit","session_id":"s","turn_id":"t","agent_id":"child","prompt":"child task"}"#,
+        r#"{"hook_event_name":"Stop","session_id":"s","turn_id":"t","agent_id":"child","last_assistant_message":"child done"}"#,
+    ] {
+        environment.run(&["event", "codex"], child).success().stdout("");
+    }
     environment
         .run(
             &["event", "codex"],
-            r#"{"hook_event_name":"Stop","session_id":"s","turn_id":"t","last_assistant_message":null}"#,
+            r#"{"hook_event_name":"Stop","session_id":"s","turn_id":"t","agent_id":"child","last_assistant_message":42}"#,
+        )
+        .code(1)
+        .stderr(predicate::str::contains("Codex last_assistant_message must be a string, array, or object"));
+    let connection = Connection::open(database).unwrap();
+    let tracked = || {
+        connection
+            .query_row(
+                "SELECT prompt, stopped_at IS NOT NULL FROM sessions WHERE session_id = 'codex:s:t'",
+                [],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(tracked(), ("fix tests".into(), false));
+    environment
+        .run(
+            &["event", "codex"],
+            r#"{"hook_event_name":"Stop","session_id":"s","turn_id":"t","last_assistant_message":"done"}"#,
         )
         .success()
         .stdout("");
+    assert_eq!(tracked(), ("fix tests".into(), true));
+    for payload in [
+        r#"{"hook_event_name":"PermissionRequest","session_id":"s","turn_id":"t","tool_name":"shell","tool_input":{"command":"echo ok"}}"#,
+        r#"{"hook_event_name":"PreToolUse","session_id":"s","turn_id":"t","tool_name":"request_user_input","tool_input":{"questions":[{"question":"Continue?"}]}}"#,
+    ] {
+        environment.run(&["event", "codex"], payload).success().stdout("");
+    }
+    assert!(!delivery.exists());
+}
+
+#[test]
+fn claude_hook_alerts_require_matching_interactive_host_and_main_agent() {
+    use serde_json::json;
+
+    let environment = TestEnv::new();
+    let delivery = environment.fake_notifier();
+    let config_dir = environment._root.path().join("claude-config");
+    let record_path = config_dir.join("sessions/123.json");
+    fs::create_dir_all(record_path.parent().unwrap()).unwrap();
+
+    let host = json!({"pid": 123, "sessionId": "s", "kind": "interactive", "entrypoint": "cli"});
+    let payload = r#"{"session_id":"s","agent_type":"custom-main-agent","message":"API unavailable"}"#;
+    let command = |input: &str| {
+        let mut command = environment.command();
+        command
+            .args(["event", "stop-failure"])
+            .env("CLAUDE_PID", "123")
+            .env("CLAUDE_CONFIG_DIR", &config_dir)
+            .write_stdin(input);
+        command
+    };
+    command(payload).assert().success().stdout("");
+    fs::write(&record_path, "{").unwrap();
+    command(payload).assert().success().stdout("");
+    for (field, values) in [
+        ("pid", vec![json!(124), json!("123")]),
+        ("sessionId", vec![json!("other"), json!(""), json!(null)]),
+        ("kind", vec![json!("background"), json!(null)]),
+        (
+            "entrypoint",
+            vec![
+                json!("sdk-cli"),
+                json!("sdk-ts"),
+                json!("sdk-py"),
+                json!("claude-vscode"),
+                json!("claude-desktop"),
+                json!("claude-desktop-3p"),
+                json!("unknown"),
+                json!(null),
+            ],
+        ),
+    ] {
+        for value in values {
+            let mut other = host.clone();
+            other[field] = value;
+            fs::write(&record_path, other.to_string()).unwrap();
+            command(payload).assert().success().stdout("");
+        }
+    }
+    fs::write(&record_path, host.to_string()).unwrap();
+    command(payload).env("CLAUDE_PID", "../123").assert().success().stdout("");
+    command(payload).env_remove("CLAUDE_PID").assert().success().stdout("");
+    command(payload).env("CLAUDE_JOB_DIR", "job-dir").assert().success().stdout("");
+    command(r#"{"session_id":"s","agent_id":"child","message":"API unavailable"}"#).assert().success().stdout("");
+    assert!(!delivery.exists());
+
+    command(payload).assert().success().stdout("");
+    let default_record = environment.home.join(".claude/sessions/123.json");
+    fs::create_dir_all(default_record.parent().unwrap()).unwrap();
+    fs::write(default_record, host.to_string()).unwrap();
+    command(payload).env_remove("CLAUDE_CONFIG_DIR").assert().success().stdout("");
+    if cfg!(target_os = "macos") {
+        let alerts = fs::read_to_string(&delivery).unwrap();
+        assert_eq!(alerts.lines().filter(|line| *line == "Claude failed").count(), 2);
+        environment
+            .run(&["test"], "")
+            .success()
+            .stdout(predicate::str::contains("Test notification sent successfully"));
+    }
+}
+
+#[test]
+fn claude_host_record_must_be_a_regular_file() {
+    let environment = TestEnv::new();
+    let delivery = environment.fake_notifier();
+    let record_path = environment.home.join(".claude/sessions/123.json");
+    fs::create_dir_all(record_path.parent().unwrap()).unwrap();
+    assert!(std::process::Command::new("mkfifo").arg(&record_path).status().unwrap().success());
+    environment
+        .command()
+        .args(["event", "stop-failure"])
+        .env("CLAUDE_PID", "123")
+        .timeout(std::time::Duration::from_secs(2))
+        .write_stdin(r#"{"session_id":"s","message":"API unavailable"}"#)
+        .assert()
+        .success()
+        .stdout("");
+    assert!(!delivery.exists());
+}
+
+#[test]
+fn claude_child_events_leave_the_parent_prompt_active() {
+    let environment = TestEnv::new();
+    let database = environment._root.path().join("state/sessions.db");
+    let log = environment._root.path().join("logs/ai-notify.log");
+    environment.write_runtime_config(&database, &log);
+    environment.run(&["event", "user-prompt-submit"], r#"{"session_id":"s","prompt":"parent"}"#).success();
+    environment
+        .run(&["event", "user-prompt-submit"], r#"{"session_id":"s","agent_id":"child","prompt":"child"}"#)
+        .success();
+    environment.run(&["event", "stop"], r#"{"session_id":"s","agent_id":"child"}"#).success();
+    environment
+        .run(&["event", "stop"], r#"{"agent_id":"child"}"#)
+        .code(1)
+        .stderr(predicate::str::contains("Missing session_id in input"));
     let connection = Connection::open(database).unwrap();
-    let (prompt, stopped): (String, bool) = connection
-        .query_row("SELECT prompt, stopped_at IS NOT NULL FROM sessions WHERE session_id = 'codex:s:t'", [], |row| {
-            Ok((row.get(0)?, row.get(1)?))
+    let rows = connection
+        .query_row("SELECT count(*), count(stopped_at), min(prompt) FROM sessions WHERE session_id = 's'", [], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?, row.get::<_, String>(2)?))
         })
         .unwrap();
-    assert_eq!(prompt, "fix tests");
-    assert!(stopped);
+    assert_eq!(rows, (1, 0, "parent".into()));
 }
 
 #[test]
@@ -413,7 +591,7 @@ fn link_codex_hooks_installs_five_passive_hooks_and_is_idempotent() {
                 "Added events: UserPromptSubmit, Stop, PermissionRequest, PreToolUse, Interrupt",
             ))
             .and(predicate::str::contains("/hooks"))
-            .and(predicate::str::contains("--previous-notify")),
+            .and(predicate::str::contains("Native hooks track turns silently")),
     );
     let contents = fs::read(&path).unwrap();
     let data: serde_json::Value = serde_json::from_slice(&contents).unwrap();
@@ -623,6 +801,7 @@ fn check_codex_optional_coverage_is_matcher_aware_and_keeps_completion_compatibi
         predicate::str::contains("Codex CLI notify: OK")
             .and(predicate::str::contains("Missing optional native hook events: PermissionRequest, PreToolUse"))
             .and(predicate::str::contains("Present optional native hook events: Interrupt"))
+            .and(predicate::str::contains("Configure the legacy notify callback for interactive Codex alerts."))
             .and(predicate::str::contains("trust are unverified")),
     );
     for matcher in ["", "*", ".*", "^.*$"] {
@@ -643,12 +822,12 @@ fn check_codex_optional_coverage_is_matcher_aware_and_keeps_completion_compatibi
             .stdout(predicate::str::contains("Native optional attention/lifecycle coverage: COMPLETE"));
     }
     fs::write(path.with_file_name("config.toml"), "notify = [\"ai-notify\", \"codex\"]\n").unwrap();
-    environment.run(&["check"], "").success().stdout(predicate::str::contains("Possible duplicate completion setup"));
+    environment.run(&["check"], "").success().stdout(predicate::str::contains("Native hooks track turns silently"));
     data["hooks"].as_object_mut().unwrap().remove("UserPromptSubmit");
     fs::write(&path, serde_json::to_string(&data).unwrap()).unwrap();
     environment.run(&["check"], "").success().stdout(
         predicate::str::contains("Codex CLI notify: OK")
-            .and(predicate::str::contains("Possible duplicate completion setup"))
+            .and(predicate::str::contains("Native hooks track turns silently"))
             .and(predicate::str::contains("Missing native hook events: UserPromptSubmit")),
     );
 }

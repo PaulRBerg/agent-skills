@@ -1,8 +1,8 @@
 # ai-notify
 
-`ai-notify` is a macOS Rust CLI that sends `terminal-notifier` alerts for Claude Code hooks, native Codex hooks, and
-Codex's legacy `notify` callback. Keep notification delivery macOS-specific while keeping pure logic and tests
-platform-independent. Run validation locally with the workspace's nightly Rust toolchain.
+`ai-notify` sends macOS desktop alerts for interactive Claude CLI sessions and Codex completion callbacks. Native Codex
+hooks track turn state silently. Keep notification delivery macOS-specific and pure logic platform-independent. Run
+validation locally with the workspace's nightly Rust toolchain.
 
 ## Upstream Documentation
 
@@ -23,6 +23,8 @@ platform-independent. Run validation locally with the workspace's nightly Rust t
   `PermissionRequest`, `PreToolUse`, and `Interrupt`. It tracks prompts under a `codex:<session_id>:<turn_id>` key in
   the existing SQLite schema. The legacy `ai-notify codex` callback accepts JSON as its final argument or via `--stdin`
   without creating a tracked SQLite session.
+- Require a recognized interactive origin for hook and callback alerts. Validate child hook payloads without changing
+  their parent session state. A nonempty `agent_id` identifies a child.
 - Hook event commands (`ai-notify event ...` and the legacy `ai-notify codex` callback) never exit 2 on an invalid
   payload. Parse and validation failures there exit 1. Claude Code and Codex treat a hook's exit 2 as a blocking
   decision. For example, Stop would keep the agent going and PreToolUse would block the tool. Only clap CLI usage
@@ -36,10 +38,10 @@ platform-independent. Run validation locally with the workspace's nightly Rust t
 - Configuration respects `XDG_CONFIG_HOME` and defaults to `~/.config/ai-notify`. `ConfigLoader` caches the loaded
   configuration for its own lifetime (one load per CLI invocation).
 - Claude `Stop` defers completion while `background_tasks` or `session_crons` are present. `StopFailure` alerts only in
-  `all` mode and bypasses duration and prompt filters. Both Codex integrations omit duration filtering, suppress
-  internal title-generation prompts, and apply notification mode and prompt-prefix exclusions to completion alerts.
-  Attention alerts use `all` and `permission_only` modes without duration or prompt filters. `disabled` suppresses every
-  alert. Codex `Interrupt` only marks the tracked turn stopped and sends no alert.
+  `all` mode and bypasses duration and prompt filters. The Codex completion callback suppresses internal
+  title-generation prompts and applies notification mode and prompt-prefix exclusions. Codex does not report turn
+  duration. Claude attention alerts use `all` and `permission_only` modes without duration or prompt filters. `disabled`
+  suppresses every alert. Codex `Interrupt` only marks the tracked turn stopped and sends no alert.
 - SQLite uses WAL mode with `synchronous=NORMAL`. Session data is intentionally transient rather than strictly durable.
 
 ## Testing
@@ -224,7 +226,8 @@ ai-notify event ask-user-question < event_data.json
 ai-notify event elicitation < event_data.json
 ```
 
-For native Codex hooks, use `ai-notify event codex`. The legacy `notify` setting uses `ai-notify codex` (see below).
+For native Codex tracking, use `ai-notify event codex`. The legacy `notify` setting uses `ai-notify codex` to send
+alerts for supported interactive Codex clients.
 
 ### Claude Code Hook Integration
 
@@ -238,6 +241,10 @@ ai-notify link claude
 This merges the hooks into `~/.claude/settings.json` without changing your other settings. Use `--path` to target a
 project or local settings file. Use `--dry-run` to preview. Use `--force` to replace a conflicting entry. For more
 information about Claude Code hooks, see the [official documentation](https://code.claude.com/docs/en/hooks).
+
+Alerts require a matching `sessions/<CLAUDE_PID>.json` record under `CLAUDE_CONFIG_DIR` or `~/.claude`. The record must
+match the hook's `session_id` and identify an interactive CLI session. Headless runs can register as interactive when
+they inherit a VS Code or Desktop entrypoint. Hooks from these entrypoints remain silent.
 
 If a `settings.json` has a sibling `settings/hooks.jsonc`, ai-notify treats it as generated and refuses to overwrite it,
 including when that file is selected with `--path`. Update `settings/hooks.jsonc` through its owning configuration and
@@ -300,25 +307,23 @@ If owned handler definitions differ, it refuses the update without writing. Make
 before retrying. Equivalent coverage stays unchanged, including timeouts. The command changes neither trust settings nor
 the legacy `notify` callback.
 
-| Event               | Matcher                | Timeout   | Purpose                            |
-| ------------------- | ---------------------- | --------- | ---------------------------------- |
-| `UserPromptSubmit`  | None                   | 5 seconds | Track turn context                 |
-| `Stop`              | None                   | 5 seconds | Send completion alerts             |
-| `PermissionRequest` | None                   | 5 seconds | Send approval alerts for all tools |
-| `PreToolUse`        | `^request_user_input$` | 5 seconds | Send question alerts               |
-| `Interrupt`         | None                   | 1 second  | Stop tracking without an alert     |
+| Event               | Matcher                | Timeout   | Purpose                           |
+| ------------------- | ---------------------- | --------- | --------------------------------- |
+| `UserPromptSubmit`  | None                   | 5 seconds | Track turn context                |
+| `Stop`              | None                   | 5 seconds | Mark a tracked turn complete      |
+| `PermissionRequest` | None                   | 5 seconds | Observe approval requests         |
+| `PreToolUse`        | `^request_user_input$` | 5 seconds | Observe attempts to ask questions |
+| `Interrupt`         | None                   | 1 second  | Stop tracking                     |
 
 Every definition runs `ai-notify event codex`. The handler writes no approval decision and keeps stdout empty. Review
 and trust new or changed definitions through Codex's `/hooks` interface. Definition changes invalidate prior trust, so
 installation does not prove activation. An unchanged definition retains its existing trust state.
 
-Remove only ai-notify from the legacy `notify` callback to prevent duplicate completion alerts. If Codex Desktop owns a
-`SkyComputerUseClient` wrapper, preserve the wrapper and remove only its ai-notify `--previous-notify` forwarding
-arguments. `ai-notify check` reports possible duplicate completion setup without changing it.
+Native hooks track turns silently. Their payloads lack a live client identifier for each turn. The same session can
+receive both interactive input and requests from `codex exec resume`. Keep the legacy `notify` callback for interactive
+completion alerts, including its ai-notify forwarding if Codex Desktop uses a `SkyComputerUseClient` wrapper.
 
-`UserPromptSubmit` retains task context for later events. ai-notify ignores a repeated stop for a tracked turn. If no
-prompt was recorded, the completion still reports the available result. Native completion alerts preserve the Codex
-notification mode and prompt-prefix filters and do not apply `threshold_seconds`.
+`UserPromptSubmit` retains task context for later events. ai-notify ignores a repeated stop for a tracked turn.
 
 `PreToolUse` observes attempted `request_user_input` calls before the tool validates or displays the questions. It does
 not prove that the user saw a question. Only `request_user_input` has question support. This integration does not cover
@@ -370,6 +375,9 @@ Codex appends the JSON payload as the final CLI argument, so the effective comma
 ai-notify codex '<json payload>'
 ```
 
+The callback sends alerts only for `codex-tui`, `codex_vscode`, and `Codex Desktop` clients. Callbacks with a child
+`agent_id`, an exec client, or no recognized client are silent.
+
 The Codex notify payload does not include job duration, so `notification.threshold_seconds` is not applied for Codex
 notifications. Exclude patterns and notification mode still apply. ai-notify uses specific prompt envelopes to suppress
 internal automatic-title and rename-suggestion requests. Ordinary user requests to write titles still notify.
@@ -389,9 +397,10 @@ ai-notify check
 ai-notify check --profile review
 ```
 
-Codex is OK when either completion mechanism is fully configured: user `hooks.json` has `ai-notify event codex` command
-handlers for `UserPromptSubmit` and `Stop`, or the effective legacy `notify` runs `ai-notify codex`. Codex ignores
-matchers for those two lifecycle events. Existing completion-only setups remain OK.
+Codex configuration is OK when user `hooks.json` has `ai-notify event codex` handlers for `UserPromptSubmit` and `Stop`,
+or the effective legacy `notify` runs `ai-notify codex`. The checker reports configuration coverage. Native hooks track
+turns silently. The legacy callback can send completion alerts for recognized interactive clients. Codex ignores
+matchers for the two native lifecycle events.
 
 The checker separately reports optional `PermissionRequest`, `PreToolUse`, and `Interrupt` coverage. Permission coverage
 requires an all-tool matcher. Question coverage accepts an all-tool matcher, `request_user_input`, or

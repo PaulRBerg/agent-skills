@@ -10,6 +10,7 @@ pub mod integrations;
 pub mod logging;
 pub mod model;
 pub mod notifier;
+mod origin;
 pub mod state;
 
 pub use error::{AppError, ErrorKind, Result};
