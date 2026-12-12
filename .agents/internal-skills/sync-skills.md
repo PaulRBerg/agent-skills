@@ -12,8 +12,8 @@ skill-specific behavior and examples.
 
 ## Scope
 
-Default: run every sync group below. If the request names a group, file, or subset, run only that group. Work only in
-the files listed for the selected groups.
+By default, run every sync group below. If the request names a group, file, or subset, run only that group. Work only in
+the files each selected group identifies.
 
 ## Sync Groups
 
@@ -120,26 +120,8 @@ restating it. No catalog skill wraps ai-skillet by itself.
 
 ### Model Identifiers
 
-Files:
-
-- `skills/node-deps-bumper/SKILL.md`
-- `skills/orchestration/SKILL.md`
-- `skills/orchestration/references/claude-to-codex.md`
-- `skills/orchestration/references/codex-to-claude.md`
-- `skills/orchestration/references/jev-routing.md`
-- `skills/orchestration/references/native-claude.md`
-- `skills/orchestration/references/native-codex.md`
-- `skills/orchestration/scripts/run-codex-agent.sh`
-- `skills/orchestration/scripts/select-model.py`
-- `skills/release-bumper/SKILL.md`
-- `skills/todo-archive/SKILL.md`
-- `skills/yeet/references/posting.md`
-
-When a model is released, renamed, or retired, run `just model-refs` and update every listed file in one change. Keep a
-mention unchanged when the change does not affect its model. The script output is authoritative for current mentions.
-When the script reports a file that this list omits, add the file to this list in the same change. When a listed file no
-longer has a mention, remove it from this list. Model aliases in skill frontmatter, such as `model: sonnet`, are in
-scope.
+Use `just model-refs` to identify the files for this group. When a model is released, renamed, or retired, update every
+affected mention in one change. Include model aliases in skill frontmatter, such as `model: sonnet`.
 
 ## Workflow
 
