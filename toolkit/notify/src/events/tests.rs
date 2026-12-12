@@ -135,8 +135,41 @@ fn idle_permission_and_question_contracts_are_preserved() {
 #[test]
 fn codex_aliases_choose_last_user_message_and_have_no_duration_filter() {
     let mut sink = Sink::default();
-    handle_codex_notify(&json!({"event":"agent-turn-complete", "cwd":"/tmp/p", "inputMessages":[{"role":"user", "content":[{"text":"first"}]},{"role":"user", "content":"last"}], "lastAssistantMessage":{"content":"done"}}), &config(), &mut sink).unwrap();
+    let payload = json!({
+        "event": "agent-turn-complete",
+        "cwd": "/tmp/p",
+        "inputMessages": [
+            {"role": "user", "content": "first"},
+            {"role": "user", "content": [{"text": "last"}]},
+            {"role": "user", "content": " "},
+            {"role": "assistant", "content": "later"}
+        ],
+        "lastAssistantMessage": {"content": "done"}
+    });
+    handle_codex_notify(&payload, &config(), &mut sink).unwrap();
     assert_eq!(sink.0.borrow()[0].message, "Task: last\nResult: done");
+}
+
+#[test]
+fn codex_falls_back_to_last_nonempty_message_when_user_messages_are_blank() {
+    let messages = json!([
+        "first",
+        {"role": "assistant", "content": "last"},
+        {"role": "user", "content": []},
+        " "
+    ]);
+    assert_eq!(extract_last_user_message(Some(&messages)), "last");
+}
+
+#[test]
+fn codex_validates_earlier_messages_even_when_the_final_user_message_is_valid() {
+    let mut sink = Sink::default();
+    let payload = json!({
+        "type": "agent-turn-complete",
+        "input-messages": [42, {"role": "user", "content": "last"}]
+    });
+    assert!(handle_codex_notify(&payload, &config(), &mut sink).is_err());
+    assert!(sink.0.borrow().is_empty());
 }
 
 #[test]

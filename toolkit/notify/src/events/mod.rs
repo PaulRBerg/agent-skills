@@ -438,20 +438,22 @@ pub fn extract_last_user_message(messages: Option<&Value>) -> String {
     match messages {
         Some(Value::String(value)) => value.trim().to_owned(),
         Some(Value::Array(messages)) => {
-            let mut user = Vec::new();
-            let mut other = Vec::new();
-            for message in messages {
+            let mut fallback = String::new();
+            for message in messages.iter().rev() {
+                let is_user = message.get("role").and_then(Value::as_str) == Some("user");
+                if !is_user && !fallback.is_empty() {
+                    continue;
+                }
                 let text = extract_message_text(Some(message));
                 if text.is_empty() {
                     continue;
                 }
-                if message.as_object().and_then(|item| item.get("role")).and_then(Value::as_str) == Some("user") {
-                    user.push(text);
-                } else {
-                    other.push(text);
+                if is_user {
+                    return text;
                 }
+                fallback = text;
             }
-            user.into_iter().last().or_else(|| other.into_iter().last()).unwrap_or_default()
+            fallback
         }
         _ => String::new(),
     }
