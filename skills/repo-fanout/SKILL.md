@@ -133,8 +133,9 @@ wake, submit the same claim command again. Do not end the turn to wait.
 Launch one implementation agent for each repository in one parallel wave. A batch has at most eight implementation
 agents. Build each brief with the `$orchestration` Implementation Prompt Contract. Include these items in each brief:
 
-- The task text, inlined. Agents cannot load skills. When the task names a `$skill`, inline the instructions of that
-  skill that apply to the brief. Do not tell the agent to use the skill by name.
+- The inlined task text. If the task names a `$skill`, inline the instructions that apply to the brief. Tool access
+  varies by adapter. A full skill workflow can exceed the agent's authority. Do not instruct the agent to invoke the
+  skill by name.
 - The repository root, the constraints from discovery, and the dirty-file snapshot.
 - The exact write scope from the claim.
 - The validation commands of the repository, as the scoped validation of the agent.
