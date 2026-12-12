@@ -17,7 +17,7 @@ tiers as the local fallback when Jev cannot provide a sound selection:
 | Bounded research or routine implementation                                        | `gpt-6-luna`    | `xhigh`            |
 | Involved research or implementation                                               | `gpt-6.2-sol`   | `medium` or `high` |
 | Semantic or cross-cutting implementation                                          | `gpt-6.2-sol`   | `xhigh`            |
-| Hardest implementation: interacting invariants or difficult algorithmic reasoning | `gpt-6.2-astra` | `xhigh`            |
+| Hardest implementation: interacting invariants or difficult algorithmic reasoning | `gpt-6.3-astra` | `xhigh`            |
 
 Under this default selection, Astra at `xhigh` is the ceiling and Astra is implementation-only. Under that selection,
 research agents use Luna or Sol. Research gathers evidence. The parent synthesizes it. Without an explicit user
@@ -59,7 +59,7 @@ Use this exact host-specific table inside the shared `## Orchestration` plan sec
 ```markdown
 | Agent | Wave | Depends on | Scope              | Model                                      | Effort                  | Implementation brief                                   | Completion evidence                 |
 | ----- | ---- | ---------- | ------------------ | ------------------------------------------ | ----------------------- | ------------------------------------------------------ | ----------------------------------- |
-| `A1`  | `1`  | `none`     | `<files/behavior>` | `<gpt-6-luna\|gpt-6.2-sol\|gpt-6.2-astra>` | `<medium\|high\|xhigh>` | `<outcome, edits, constraints, and stopping criteria>` | `<commands and observable results>` |
+| `A1`  | `1`  | `none`     | `<files/behavior>` | `<gpt-6-luna\|gpt-6.2-sol\|gpt-6.3-astra>` | `<medium\|high\|xhigh>` | `<outcome, edits, constraints, and stopping criteria>` | `<commands and observable results>` |
 ```
 
 Use the accepted Jev configuration or the local tier fallback for every manifest row. Preserve explicit model and effort

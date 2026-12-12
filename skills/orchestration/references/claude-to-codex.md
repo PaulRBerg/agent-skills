@@ -49,7 +49,7 @@ Use this exact host-specific table inside the shared `## Orchestration` plan sec
 ```markdown
 | Agent | Wave | Depends on | Scope              | Model                                      | Effort                  | Timeout             | Implementation brief                                   | Completion evidence                 |
 | ----- | ---- | ---------- | ------------------ | ------------------------------------------ | ----------------------- | ------------------- | ------------------------------------------------------ | ----------------------------------- |
-| `A1`  | `1`  | `none`     | `<files/behavior>` | `<gpt-6-luna\|gpt-6.2-sol\|gpt-6.2-astra>` | `<medium\|high\|xhigh>` | `<minutes> minutes` | `<outcome, edits, constraints, and stopping criteria>` | `<commands and observable results>` |
+| `A1`  | `1`  | `none`     | `<files/behavior>` | `<gpt-6-luna\|gpt-6.2-sol\|gpt-6.3-astra>` | `<medium\|high\|xhigh>` | `<minutes> minutes` | `<outcome, edits, constraints, and stopping criteria>` | `<commands and observable results>` |
 ```
 
 Before each new implementation brief launches, follow [Jev configuration routing](jev-routing.md) with route
@@ -60,7 +60,7 @@ Before each new implementation brief launches, follow [Jev configuration routing
 | Bounded, routine implementation                                                   | `gpt-6-luna`    | `xhigh`            | 10 minutes       |
 | Everyday or involved implementation                                               | `gpt-6.2-sol`   | `medium` or `high` | 20 minutes       |
 | Semantic or cross-cutting implementation                                          | `gpt-6.2-sol`   | `xhigh`            | 40 minutes       |
-| Hardest implementation: interacting invariants or difficult algorithmic reasoning | `gpt-6.2-astra` | `xhigh`            | 40 minutes       |
+| Hardest implementation: interacting invariants or difficult algorithmic reasoning | `gpt-6.3-astra` | `xhigh`            | 40 minutes       |
 
 Preserve explicit model and effort preferences. Jev selects only unconstrained dimensions from supported pairs. On
 routing failure or uncertainty, use the applicable local work tier. Record the selection source in each manifest brief.

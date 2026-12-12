@@ -73,7 +73,7 @@ PAIRS = {
     "sol_medium": ("gpt-6.2-sol", "medium", 1),
     "sol_high": ("gpt-6.2-sol", "high", 2),
     "sol_xhigh": ("gpt-6.2-sol", "xhigh", 3),
-    "astra_xhigh": ("gpt-6.2-astra", "xhigh", 4),
+    "astra_xhigh": ("gpt-6.3-astra", "xhigh", 4),
     "sonnet_medium": ("sonnet", "medium", 0),
     "sonnet_high": ("sonnet", "high", 1),
     "opus_medium": ("opus", "medium", 2),
