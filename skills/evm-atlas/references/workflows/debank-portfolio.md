@@ -79,9 +79,9 @@ address that used no chain, the app sends no `project_list` request, and the rec
    attempts that saw a `429`, the run stops with `blocked: true` and fails every queued address. See Rate Limits and WAF
    Blocks.
 5. Save `window.__debankCollect.results()` by calling `evaluate_script` with
-   `function: () => window.__debankCollect.results()` and a `filePath`. The path must be inside the MCP workspace roots
-   (a git-ignored project directory). The MCP refuses other paths. `results()` returns the latest run's completed
-   records in input order. A new `start` clears them. Save them before starting again.
+   `function: () => window.__debankCollect.results()` and an absolute `filePath`. Use a task-authorized scratch path on
+   the browser host. Follow the target repository's rules for scratch files. `results()` returns the latest run's
+   completed records in input order. A new `start` clears them. Save them before starting again.
 
    Each record has `address`, `status` (`ok` or `failed`), `attempts`, `error` (when `failed`), `chains` (the
    `used_chains` slugs), `observedAt` (ISO string), and `tokens`, each
