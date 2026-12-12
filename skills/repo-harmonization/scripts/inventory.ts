@@ -362,8 +362,9 @@ function driftCell(value: string | undefined): string {
 // Remove JSONC comments and trailing commas outside strings.
 function stripJsonc(text: string): string {
   let output = "";
+  let commaOffset = -1;
   for (let index = 0; index < text.length; index += 1) {
-    const char = text[index];
+    const char = text.charAt(index);
     if (char === '"') {
       const end = /"(?:[^"\\]|\\.)*"/y;
       end.lastIndex = index;
@@ -371,6 +372,7 @@ function stripJsonc(text: string): string {
       const literal = match ? match[0] : text.slice(index);
       output += literal;
       index += literal.length - 1;
+      commaOffset = -1;
     } else if (char === "/" && text[index + 1] === "/") {
       while (index < text.length && text[index] !== "\n") index += 1;
       output += "\n";
@@ -378,10 +380,14 @@ function stripJsonc(text: string): string {
       const close = text.indexOf("*/", index + 2);
       index = close < 0 ? text.length : close + 1;
     } else {
+      if ((char === "}" || char === "]") && commaOffset >= 0) {
+        output = output.slice(0, commaOffset) + output.slice(commaOffset + 1);
+      }
+      if (/\S/.test(char)) commaOffset = char === "," ? output.length : -1;
       output += char;
     }
   }
-  return output.replace(/,(\s*[}\]])/g, "$1");
+  return output;
 }
 
 function categorize(file: string, base: string): Category | null {

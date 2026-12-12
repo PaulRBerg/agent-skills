@@ -114,7 +114,11 @@ TEMPLATE = {
         {
           // Template compiler options.
           "$schema": "https://json.schemastore.org/tsconfig",
-          "compilerOptions": { "strict": true, "target": "ES2022", },
+          "compilerOptions": {
+            "strict": true,
+            "target": "ES2022",
+            "paths": { "alias": ["src/a,]", "src/b,}", /* Array comment */ ], },
+          }, // Object comment
         }
     """,
     "justfile": "check:\n    echo check\n\nlint:\n    echo lint\n",
@@ -130,7 +134,16 @@ PROJECT = {
         }
     ),
     ".editorconfig": "root = true\n",
-    "tsconfig.json": '{ "compilerOptions": { "strict": true, "target": "ES2023", "noEmit": true } }\n',
+    "tsconfig.json": json.dumps(
+        {
+            "compilerOptions": {
+                "strict": True,
+                "target": "ES2023",
+                "noEmit": True,
+                "paths": {"alias": ["src/a]", "src/b}"]},
+            }
+        }
+    ),
     "justfile": "check:\n    echo check\n",
     "lefthook.yml": "pre-commit: {}\n",
     ".github/workflows/ci.yml": "on: [push, pull_request]\n",
@@ -253,6 +266,7 @@ class DriftTests(unittest.TestCase):
             "tsconfig.json compilerOptions.strict": "same",
             "tsconfig.json compilerOptions.target": "differs",
             "tsconfig.json compilerOptions.noEmit": "missing-in-template",
+            "tsconfig.json compilerOptions.paths": "differs",
             ".husky/pre-commit": "missing-in-project",
             "lefthook.yml": "missing-in-template",
             ".github/workflows/ci.yml": "differs",
@@ -263,6 +277,10 @@ class DriftTests(unittest.TestCase):
                 self.assertEqual(statuses.get(surface), status)
         self.assertEqual(rows["package.json devDependencies.oxlint"][:2], ("^1.0.0", "^1.2.0"))
         self.assertEqual(rows["tsconfig.json compilerOptions.target"][:2], ('"ES2022"', '"ES2023"'))
+        self.assertEqual(
+            rows["tsconfig.json compilerOptions.paths"][:2],
+            ('{"alias":["src/a,]","src/b,}"]}', '{"alias":["src/a]","src/b}"]}'),
+        )
         self.assertEqual(rows["package.json scripts.test"][1], "-")
         long_value = rows["package.json scripts.long"][0]
         self.assertTrue(long_value.endswith("... (+45 chars)"), long_value)
