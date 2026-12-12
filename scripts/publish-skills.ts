@@ -47,7 +47,6 @@ type SourceSkill = {
 type CliLock = {
   data: { skills: Record<string, unknown>; version: number };
   fingerprint: string;
-  raw: string;
 };
 
 type Groups = Record<InstallTarget | "remove", string[]>;
@@ -158,23 +157,25 @@ function parseArgs(args: string[]): CliOptions {
 
 function createPlan(
   requestedSkills: string[],
-  { emptyMeansAll = true, source }: { emptyMeansAll?: boolean; source?: CommittedSkillSource } = {},
+  { knownSelection = false, source }: { knownSelection?: boolean; source?: CommittedSkillSource } = {},
 ): Plan {
   const sourceSkills = readSourceSkills(source?.root, source?.files);
   const lock = readCliLock();
   const sourceOwnedLockNames = Object.entries(lock.data.skills)
-    .filter(([, entry]) => isObject(entry) && entry.source === repository)
+    .filter(([, entry]) => isSourceOwnedLockEntry(entry))
     .map(([name]) => name);
   const candidateNames = [...new Set([...sourceSkills.keys(), ...sourceOwnedLockNames])].sort();
-  const selected = requestedSkills.length > 0 ? requestedSkills : emptyMeansAll ? candidateNames : [];
-  // A completed deletion leaves no source or lock entry; its name stays valid while source history has it.
-  const unknown = selected.filter(
-    (name) =>
-      !candidateNames.includes(name) &&
-      !git(["log", "-1", "--format=%H", source?.head ?? "HEAD", "--", `skills/${name}`]),
-  );
-  if (unknown.length > 0)
-    throw new Error(`Unknown source-owned skill${unknown.length === 1 ? "" : "s"}: ${unknown.join(", ")}`);
+  const selected = requestedSkills.length === 0 && !knownSelection ? candidateNames : requestedSkills;
+  if (!knownSelection) {
+    // A completed deletion leaves no source or lock entry; its name stays valid while source history has it.
+    const unknown = selected.filter(
+      (name) =>
+        !candidateNames.includes(name) &&
+        !git(["log", "-1", "--format=%H", source?.head ?? "HEAD", "--", `skills/${name}`]),
+    );
+    if (unknown.length > 0)
+      throw new Error(`Unknown source-owned skill${unknown.length === 1 ? "" : "s"}: ${unknown.join(", ")}`);
+  }
 
   const drifts: Drift[] = [];
   const restrictionsChanged = new Set<string>();
@@ -182,7 +183,8 @@ function createPlan(
     const skill = sourceSkills.get(name);
     const lockEntry = lock.data.skills[name];
     if (!skill) {
-      if (candidateNames.includes(name)) {
+      assertDeletedLockOwnership(name, lock.data.skills);
+      if (isSourceOwnedLockEntry(lockEntry)) {
         addDrift(
           drifts,
           name,
@@ -319,7 +321,17 @@ function readCliLock(): CliLock {
   if (!isObject(data) || data.version !== 3 || !isObject(data.skills)) {
     throw new Error(`${config.lockFile}: expected skills CLI lock version 3 with a skills object.`);
   }
-  return { data: data as CliLock["data"], fingerprint: digest(Buffer.from(raw)), raw };
+  return { data: data as CliLock["data"], fingerprint: digest(Buffer.from(raw)) };
+}
+
+function isSourceOwnedLockEntry(entry: unknown): boolean {
+  return isObject(entry) && entry.source === repository;
+}
+
+function assertDeletedLockOwnership(name: string, entries: CliLock["data"]["skills"]): void {
+  if (Object.hasOwn(entries, name) && !isSourceOwnedLockEntry(entries[name])) {
+    throw new Error(`Ambiguous ownership for deleted skill ${name}: CLI lock entry does not name ${repository}`);
+  }
 }
 
 function inspectLockEntry(skill: SourceSkill, entry: unknown, drifts: Drift[]): void {
@@ -624,13 +636,11 @@ async function applyPlan(options: CliOptions): Promise<number> {
   const processLock = acquireProcessLock();
   let before: Map<string, string> | undefined;
   let beforeLockFingerprint: string | undefined;
-  let names: string[] = [];
   const completed: string[] = [];
   try {
     const plan = createPlan(options.skills);
     assertApplyGuards(options.expectedHead, plan);
-    names = plan.candidateNames;
-    before = snapshotGlobalPaths(names);
+    before = snapshotGlobalPaths([...new Set([...plan.candidateNames, ...plan.selected])]);
     beforeLockFingerprint = plan.lock.fingerprint;
 
     const commands = buildCommands(plan.groups);
@@ -641,14 +651,12 @@ async function applyPlan(options: CliOptions): Promise<number> {
     }
 
     assertApplyGuards(options.expectedHead, plan);
-    verifyAppliedPlan(options.skills, plan, names);
-    const changes = collectGlobalChanges(before, names, beforeLockFingerprint);
+    verifyAppliedPlan(plan.selected);
+    const changes = collectGlobalChanges(before, beforeLockFingerprint);
     printApplyResult(true, completed, changes);
     return 0;
   } catch (error) {
-    const changes = before
-      ? collectGlobalChanges(before, names, beforeLockFingerprint)
-      : { lockChanged: false, paths: [] };
+    const changes = before ? collectGlobalChanges(before, beforeLockFingerprint) : { lockChanged: false, paths: [] };
     printApplyResult(false, completed, changes);
     console.error(`Apply failed: ${errorMessage(error)}`);
     return 1;
@@ -665,33 +673,16 @@ function buildCommands(groups: Groups): Array<{ args: string[]; label: string }>
       label: `remove: ${groups.remove.join(", ")}`,
     });
   }
-  if (groups.shared.length > 0) {
+  for (const [target, ...agents] of [
+    ["shared", "claude-code", "codex"],
+    ["claude", "claude-code"],
+    ["codex", "codex"],
+  ] as const) {
+    const names = groups[target];
+    if (names.length === 0) continue;
     commands.push({
-      args: [
-        skillsCli,
-        "add",
-        repository,
-        "--global",
-        "--agent",
-        "claude-code",
-        "codex",
-        "--skill",
-        ...groups.shared,
-        "--yes",
-      ],
-      label: `shared: ${groups.shared.join(", ")}`,
-    });
-  }
-  if (groups.claude.length > 0) {
-    commands.push({
-      args: [skillsCli, "add", repository, "--global", "--agent", "claude-code", "--skill", ...groups.claude, "--yes"],
-      label: `claude: ${groups.claude.join(", ")}`,
-    });
-  }
-  if (groups.codex.length > 0) {
-    commands.push({
-      args: [skillsCli, "add", repository, "--global", "--agent", "codex", "--skill", ...groups.codex, "--yes"],
-      label: `codex: ${groups.codex.join(", ")}`,
+      args: [skillsCli, "add", repository, "--global", "--agent", ...agents, "--skill", ...names, "--yes"],
+      label: `${target}: ${names.join(", ")}`,
     });
   }
   return commands;
@@ -736,11 +727,15 @@ function assertApplyGuards(expectedHead: string | null, plan: Plan): void {
   }
   if (head !== upstream) throw new Error(`main ${head} does not equal upstream ${upstream}`);
 
-  const sourcePaths = plan.selected.filter((name) => plan.sourceSkills.has(name)).map((name) => `skills/${name}`);
-  if (sourcePaths.length === 0) return;
-  const dirty = git(["status", "--porcelain=v1", "--untracked-files=all", "--", ...sourcePaths]);
-  if (dirty) throw new Error(`selected source paths are dirty:\n${dirty}`);
-  readCliLock();
+  const sourcePaths = plan.selected.map((name) => `skills/${name}`);
+  if (sourcePaths.length > 0) {
+    const dirty = git(["status", "--porcelain=v1", "--untracked-files=all", "--", ...sourcePaths]);
+    if (dirty) throw new Error(`selected source paths are dirty:\n${dirty}`);
+  }
+  const { data } = readCliLock();
+  for (const name of plan.selected) {
+    if (!plan.sourceSkills.has(name)) assertDeletedLockOwnership(name, data.skills);
+  }
 }
 
 function git(args: string[]): string {
@@ -751,19 +746,8 @@ function git(args: string[]): string {
   }).trim();
 }
 
-function verifyAppliedPlan(requestedSkills: string[], currentPlan: Plan, originalNames: string[]): void {
-  const requested = requestedSkills.length > 0 ? requestedSkills : originalNames;
-  const currentSourceNames = requested.filter((name) => currentPlan.sourceSkills.has(name));
-  const verification = createPlan(currentSourceNames, { emptyMeansAll: false });
-  const residual = [...verification.drifts];
-  const lock = verification.lock.data.skills;
-  for (const name of requested.filter((candidate) => !currentPlan.sourceSkills.has(candidate))) {
-    const entry = lock[name];
-    if (isObject(entry) && entry.source === repository) {
-      addDrift(residual, name, "lock", "deleted", config.lockFile, "deleted source skill remains in the CLI lock");
-    }
-    inspectDeletedTargets(name, residual);
-  }
+function verifyAppliedPlan(selected: string[]): void {
+  const { drifts: residual } = createPlan(selected, { knownSelection: true });
   if (residual.length > 0) {
     throw new Error(
       `verification found ${residual.length} residual drift finding${residual.length === 1 ? "" : "s"}: ` +
@@ -825,14 +809,9 @@ function fingerprintDirectory(root: string): string {
   return digest(Buffer.from(parts.join("")));
 }
 
-function collectGlobalChanges(
-  before: Map<string, string>,
-  names: string[],
-  beforeLockFingerprint: string | undefined,
-): GlobalChanges {
-  const after = snapshotGlobalPaths(names);
+function collectGlobalChanges(before: Map<string, string>, beforeLockFingerprint: string | undefined): GlobalChanges {
   const changedPaths = [...before.entries()]
-    .filter(([targetPath, fingerprint]) => after.get(targetPath) !== fingerprint)
+    .filter(([targetPath, fingerprint]) => fingerprintNode(targetPath) !== fingerprint)
     .map(([targetPath]) => targetPath)
     .sort();
   let lockChanged = false;

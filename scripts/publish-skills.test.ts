@@ -361,24 +361,80 @@ test("apply batches one remove and one add per target group, then verifies clean
 
 test("scoped check accepts a completed source deletion but still rejects unknown names", () => {
   const fixture = createFixture();
-  git(fixture.sourceRoot, "rm", "-rq", "skills/gamma");
-  git(fixture.sourceRoot, "commit", "-m", "delete gamma");
-  git(fixture.sourceRoot, "push");
+  const head = deleteFixtureSkill(fixture, "gamma");
 
-  const applied = run(
-    fixture,
-    "apply",
-    "--expected-head",
-    git(fixture.sourceRoot, "rev-parse", "HEAD"),
-    "--skill",
-    "gamma",
-  );
+  const applied = run(fixture, "apply", "--expected-head", head, "--skill", "gamma");
   assert.equal(applied.status, 0, applied.stderr);
   const checked = run(fixture, "check", "--skill", "gamma");
   assert.equal(checked.status, 0, checked.stderr);
   const unknown = run(fixture, "check", "--skill", "never-existed");
   assert.notEqual(unknown.status, 0);
   assert.match(unknown.stderr, /Unknown source-owned skill: never-existed/);
+});
+
+test("apply rejects staged and unstaged source deletions before removing installed skills", () => {
+  for (const staged of [false, true]) {
+    const fixture = createFixture();
+    const installed = path.join(fixture.agentsRoot, "skills", "gamma", "SKILL.md");
+    if (staged) git(fixture.sourceRoot, "rm", "-rq", "skills/gamma");
+    else fs.rmSync(path.join(fixture.sourceRoot, "skills", "gamma"), { recursive: true });
+
+    const result = run(fixture, "apply", "--expected-head", fixture.head, "--skill", "gamma");
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /selected source paths are dirty/);
+    assert.deepEqual(readCommandLog(fixture), []);
+    assert(fs.existsSync(installed));
+    assert.equal(readLock(fixture).skills.gamma?.source, repository);
+  }
+});
+
+test("a named historical deletion rejects a foreign lock entry and preserves the installation", () => {
+  const fixture = createFixture();
+  const lock = readLock(fixture);
+  lock.skills.gamma!.source = "elsewhere/skills";
+  writeLock(fixture, lock);
+  const active = runJson(fixture, "check", "--json", "--skill", "gamma");
+  assert.equal(active.result.status, 1, active.result.stderr);
+  assert(hasDrift(active.json, "gamma", "lock-source"));
+  const head = deleteFixtureSkill(fixture, "gamma");
+
+  const unscoped = runJson(fixture, "plan", "--json");
+  assert.equal(unscoped.result.status, 0, unscoped.result.stderr);
+  assert.deepEqual(unscoped.json.groups.remove, []);
+  const plan = run(fixture, "plan", "--skill", "gamma");
+  assert.equal(plan.status, 2, plan.stderr);
+  assert.match(plan.stderr, /Ambiguous ownership for deleted skill gamma/);
+  const apply = run(fixture, "apply", "--expected-head", head, "--skill", "gamma");
+  assert.equal(apply.status, 1, apply.stderr);
+  assert.match(apply.stderr, /Ambiguous ownership for deleted skill gamma/);
+  assert.deepEqual(readCommandLog(fixture), []);
+  assert(fs.existsSync(path.join(fixture.agentsRoot, "skills", "gamma", "SKILL.md")));
+  assert.deepEqual(readLock(fixture), lock);
+});
+
+test("apply verifies stale installs after lock removal and reports exact history-only cleanup paths", () => {
+  const fixture = createFixture();
+  const head = deleteFixtureSkill(fixture, "alpha");
+  const args = ["apply", "--expected-head", head, "--skill", "alpha"];
+  fixture.env.FAKE_SKILLS_KEEP_REMOVED_PATHS = "1";
+
+  const incomplete = run(fixture, ...args);
+  assert.equal(incomplete.status, 1, incomplete.stderr);
+  assert.match(incomplete.stderr, /verification found 2 residual drift findings: alpha/);
+  assert.equal(readLock(fixture).skills.alpha, undefined);
+  assert.match(incomplete.stdout, /Changed global paths:\n  none\n/);
+
+  delete fixture.env.FAKE_SKILLS_KEEP_REMOVED_PATHS;
+  const completed = run(fixture, ...args);
+  assert.equal(completed.status, 0, completed.stderr);
+  const paths = [fixture.agentsRoot, fixture.claudeRoot].map((root) => path.join(root, "skills", "alpha"));
+  assert.deepEqual(completed.stdout.split("\n").slice(2), [
+    "Changed global paths:",
+    ...paths.map((installed) => `  ${installed}`),
+    "CLI lock changed: no",
+    "",
+  ]);
+  assert.equal(run(fixture, "check", "--skill", "alpha").status, 0);
 });
 
 test("apply guards reject dirty sources, HEAD and upstream mismatches, malformed locks, and concurrent runs", () => {
@@ -558,6 +614,13 @@ function commitFixtureFile(fixture: Fixture, relativePath: string, content: stri
   if (push) git(fixture.sourceRoot, "push");
 }
 
+function deleteFixtureSkill(fixture: Fixture, name: string): string {
+  git(fixture.sourceRoot, "rm", "-rq", `skills/${name}`);
+  git(fixture.sourceRoot, "commit", "-m", `delete ${name}`);
+  git(fixture.sourceRoot, "push");
+  return git(fixture.sourceRoot, "rev-parse", "HEAD");
+}
+
 function run(fixture: Fixture, ...args: string[]) {
   return spawnSync(process.execPath, [scriptPath, ...args], {
     encoding: "utf8",
@@ -630,7 +693,9 @@ const sourceRoot = process.env.PUBLISH_SKILLS_SOURCE_ROOT;
 
 if (args[1] === "remove") {
   for (const name of names) {
-    for (const root of Object.values(roots)) fs.rmSync(path.join(root, "skills", name), { force: true, recursive: true });
+    if (!process.env.FAKE_SKILLS_KEEP_REMOVED_PATHS) {
+      for (const root of Object.values(roots)) fs.rmSync(path.join(root, "skills", name), { force: true, recursive: true });
+    }
     delete lock.skills[name];
   }
 } else {

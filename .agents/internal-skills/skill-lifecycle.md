@@ -58,10 +58,10 @@ Enrollment does not approve an unknown base or expand a mapping.
 2. Remove the skill's rows from both `README.md` tables where applicable. Remove its provenance record and index entry.
 3. `rg` the repo for `skill-dependencies` entries and `$<name>` references in other skills. Update or remove them.
 4. Publish. The remove group cleans global installs and the CLI lock.
-5. Caveat: a CLI-lock entry whose `source` is not `PaulRBerg/agent-skills` is invisible to the planner. Remove such an
-   install manually with the `skills` CLI version that `scripts/publish-skills.ts` pins in `skillsCli`:
-   `bunx skills@<pinned-version> remove --global --skill <name> --yes`. Another version can rewrite the lock in a format
-   that the planner rejects.
+5. If the deleted skill has a CLI-lock entry without `source: PaulRBerg/agent-skills`, confirm who owns the install. An
+   unscoped plan skips the name. A plan that names the skill stops with an ownership error. Only if the install belongs
+   to the deleted skill, run `bunx skills@<pinned-version> remove --global --skill <name> --yes`. Use the version in
+   `skillsCli` in `scripts/publish-skills.ts`. Another version can write a lock format that the planner rejects.
 
 ## Shelve (Catalog)
 
