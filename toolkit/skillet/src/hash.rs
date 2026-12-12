@@ -1,7 +1,7 @@
 use std::{
     fmt::Write as _,
     fs::{self, File, Metadata},
-    io::{BufReader, Read},
+    io::Read,
     path::{Path, PathBuf},
 };
 
@@ -56,10 +56,9 @@ pub fn sha256_tree(directory: &Path) -> Result<String, Error> {
 }
 
 fn update_from_file(digest: &mut Sha256, path: &Path, buffer: &mut [u8]) -> Result<(), Error> {
-    let file = File::open(path).map_err(|error| Error::io("hash", path, error))?;
-    let mut reader = BufReader::with_capacity(COPY_BUFFER_BYTES, file);
+    let mut file = File::open(path).map_err(|error| Error::io("hash", path, error))?;
     loop {
-        let read = reader.read(buffer).map_err(|error| Error::io("hash", path, error))?;
+        let read = file.read(buffer).map_err(|error| Error::io("hash", path, error))?;
         if read == 0 {
             return Ok(());
         }
