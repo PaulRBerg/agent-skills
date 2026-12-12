@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.2] - 2026-12-12
+
+### Changed
+
+- Share Git ref, index lock and push handling across transactions ([`580ca89`](https://github.com/PaulRBerg/agent-skills/commit/580ca89f54f36a49e77fe807bd49784f3d360c55))
+
+### Fixed
+
+- Fix a race in `prepare --staged` by using one index snapshot for the commit and reconciliation ([`1e4a5b0`](https://github.com/PaulRBerg/agent-skills/commit/1e4a5b0fd60ed00928d83fe2e6caa0dd87fac565))
+
 ## [1.1.1] - 2026-10-28
 
 ### Fixed
@@ -35,6 +45,7 @@
 
 _First release._
 
+[1.1.2]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-commit-v1.1.2
 [1.1.1]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-commit-v1.1.1
 [1.1.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-commit-v1.1.0
 [1.0.3]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-commit-v1.0.3
