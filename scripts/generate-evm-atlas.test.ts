@@ -4,15 +4,17 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 type FixtureOptions = {
+  accountActivityModel?: string;
   blockscout?: Record<string, unknown>;
   categories?: Array<string | undefined>;
   etherscanApiUnsupportedFrom?: string;
-  etherscanSupport?: "free" | "paid" | "unsupported";
+  etherscanSupport?: string;
   explorerApiUrl?: string;
   schemaVersion?: number;
 };
 
 function createFixture({
+  accountActivityModel = "ethereum-eoa",
   blockscout,
   categories = ["mainnet", "zk"],
   etherscanApiUnsupportedFrom,
@@ -45,7 +47,7 @@ function createFixture({
     aliases: [],
     chainId: index + 1,
     ...(categories[index] === undefined ? {} : { category: categories[index] }),
-    accountActivityModel: "ethereum-eoa",
+    accountActivityModel,
     ...(slug === "standard" && etherscanApiUnsupportedFrom ? { etherscanApiUnsupportedFrom } : {}),
     nativeCurrency: { symbol: "ETH" },
     explorer: {
@@ -83,6 +85,36 @@ function createFixture({
         env: { ...process.env, CRYPTO_REGISTRY_DIR: registry },
       }),
   };
+}
+
+function expectResolvedUrls(root: string, instanceUrl: string, apiUrl: string): void {
+  const bin = path.join(root, "bin");
+  const response = {
+    name: "standard",
+    native_currency: "ETH",
+    explorers: [{ url: "https://chainscout-page.example/" }],
+    hostedBy: "self",
+    isTestnet: false,
+    layer: 1,
+  };
+  mkdirSync(bin);
+  writeFileSync(
+    path.join(bin, "curl"),
+    `#!/bin/bash
+[[ " $* " == *" https://chains.blockscout.com/api/chains/1 "* ]] || exit 1
+printf '%s\\n' '${JSON.stringify(response)}'
+`,
+    { mode: 0o755 },
+  );
+  const result = Bun.spawnSync([path.join(root, "skills/evm-atlas/scripts/resolve-chain.sh"), "1"], {
+    cwd: root,
+    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}` },
+  });
+  expect(result.stderr.toString()).toBe("");
+  expect(result.exitCode).toBe(0);
+  const lines = result.stdout.toString().split("\n");
+  expect(lines).toContain(`instance_url=${instanceUrl}`);
+  expect(lines).toContain(`api_url=${apiUrl}`);
 }
 
 test("generator preserves chain categories, explorer templates, and defunct status", () => {
@@ -135,14 +167,12 @@ test("generator projects canonical Etherscan retirement into targets and dated t
     expect(table).toContain("Etherscan API unsupported from 2026-11-30 (all plans and actions).");
     expect(table.split("## Target Mainnets (Paid Plan Required)")[0]).toContain("| standard | `1`");
     expect(table).toContain("current UTC execution date, not the historical checkpoint");
-    const script = readFileSync(path.join(fixture.root, "skills/evm-atlas/scripts/resolve-chain.sh"), "utf8");
-    expect(script).not.toContain("https://native-api.example/api");
   } finally {
     rmSync(fixture.root, { recursive: true, force: true });
   }
 });
 
-test("generator retains registry API overrides for observed Blockscout instances", () => {
+test("generated resolver uses the registry API override for an observed Blockscout instance", () => {
   const fixture = createFixture({
     blockscout: { status: "observed", hostedBy: "self", instanceUrl: "https://explorer.example/" },
     explorerApiUrl: "https://api-blockscout.example/api",
@@ -151,14 +181,13 @@ test("generator retains registry API overrides for observed Blockscout instances
     const result = fixture.run();
     expect(result.stderr.toString()).toBe("");
     expect(result.exitCode).toBe(0);
-    const script = readFileSync(path.join(fixture.root, "skills/evm-atlas/scripts/resolve-chain.sh"), "utf8");
-    expect(script).toContain("  1) instance='https://explorer.example/'; api='https://api-blockscout.example/api' ;;");
+    expectResolvedUrls(fixture.root, "https://explorer.example/", "https://api-blockscout.example/api");
   } finally {
     rmSync(fixture.root, { recursive: true, force: true });
   }
 });
 
-test("generator routes a Blockscout overlay API host into resolve-chain.sh", () => {
+test("generated resolver prefers a Blockscout overlay API override to the registry API", () => {
   const fixture = createFixture({
     blockscout: {
       status: "observed",
@@ -166,15 +195,25 @@ test("generator routes a Blockscout overlay API host into resolve-chain.sh", () 
       instanceUrl: "https://blockscout.example/",
       apiUrl: "https://api-blockscout.example/api",
     },
+    explorerApiUrl: "https://native-api.example/api",
   });
   try {
     const result = fixture.run();
     expect(result.stderr.toString()).toBe("");
     expect(result.exitCode).toBe(0);
-    const script = readFileSync(path.join(fixture.root, "skills/evm-atlas/scripts/resolve-chain.sh"), "utf8");
-    expect(script).toContain(
-      "  1) instance='https://blockscout.example/'; api='https://api-blockscout.example/api' ;;",
-    );
+    expectResolvedUrls(fixture.root, "https://blockscout.example/", "https://api-blockscout.example/api");
+  } finally {
+    rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("generated resolver uses Chainscout URLs when the Blockscout overlay marks the instance absent", () => {
+  const fixture = createFixture({ explorerApiUrl: "https://native-api.example/api" });
+  try {
+    const result = fixture.run();
+    expect(result.stderr.toString()).toBe("");
+    expect(result.exitCode).toBe(0);
+    expectResolvedUrls(fixture.root, "https://chainscout-page.example/", "https://chainscout-page.example/api");
   } finally {
     rmSync(fixture.root, { recursive: true, force: true });
   }
@@ -192,6 +231,43 @@ test("generator rejects a missing or unknown chain category", () => {
     } finally {
       rmSync(fixture.root, { recursive: true, force: true });
     }
+  }
+});
+
+test("generator preserves schema membership diagnostics", () => {
+  const cases: Array<[FixtureOptions, string]> = [
+    [
+      { accountActivityModel: "unexpected" },
+      "standard.accountActivityModel must be cross-vm, ethereum-eoa, native-account-abstraction, or unknown.",
+    ],
+    [{ etherscanSupport: "unexpected" }, "standard.etherscan.support must be free, paid, or unsupported."],
+    [{ blockscout: { status: "unexpected" } }, "standard.blockscout.status must be observed, absent, or unsafe."],
+  ];
+  for (const [options, message] of cases) {
+    const fixture = createFixture(options);
+    try {
+      const result = fixture.run();
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr.toString().trim()).toBe(message);
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true });
+    }
+  }
+});
+
+test("generator rejects a null overlay row with the missing-row diagnostic", () => {
+  const fixture = createFixture();
+  try {
+    const overlayPath = path.join(fixture.references, "atlas-overlays.json");
+    const overlay = JSON.parse(readFileSync(overlayPath, "utf8"));
+    overlay.chains.standard = null;
+    writeFileSync(overlayPath, JSON.stringify(overlay));
+
+    const result = fixture.run();
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString().trim()).toBe("Missing overlay row: standard.");
+  } finally {
+    rmSync(fixture.root, { recursive: true, force: true });
   }
 });
 
