@@ -41,20 +41,26 @@ fn xtask(root: &Path, args: &[&str]) -> AssertCommand {
     command
 }
 
-#[test]
-fn prepare_rewrites_only_the_package_version_and_its_lock_line() {
+fn demo_workspace(members: &[&str]) -> tempfile::TempDir {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     write(
         root,
         "Cargo.toml",
         &format!(
-            "[workspace]\nmembers = [\"demo\"]\nresolver = \"3\"\n\n[workspace.package]\nrepository = \"{BASE}\"\n"
+            "[workspace]\nmembers = {members:?}\nresolver = \"3\"\n\n[workspace.package]\nrepository = \"{BASE}\"\n"
         ),
     );
     write(root, "demo/Cargo.toml", MANIFEST);
     write(root, "demo/src/main.rs", "fn main() {}\n");
     write(root, "demo/CHANGELOG.md", &changelog());
+    temp
+}
+
+#[test]
+fn prepare_rewrites_only_the_package_version_and_its_lock_line() {
+    let temp = demo_workspace(&["demo"]);
+    let root = temp.path();
     cargo(root, &["generate-lockfile", "--offline"]);
     let lock_before = fs::read_to_string(root.join("Cargo.lock")).unwrap();
 
@@ -89,4 +95,23 @@ fn prepare_rewrites_only_the_package_version_and_its_lock_line() {
         .failure()
         .stderr(contains("add the new release entry to the changelog first"));
     xtask(root, &["notes", "ai-demo", "--version", "1.0.0"]).assert().success().stdout("_First release._\n");
+}
+
+#[test]
+fn prepare_restores_manifest_and_lock_when_a_sibling_changelog_fails_validation() {
+    let temp = demo_workspace(&["demo", "sibling"]);
+    let root = temp.path();
+    write(root, "sibling/Cargo.toml", &MANIFEST.replace("ai-demo", "ai-sibling"));
+    write(root, "sibling/src/main.rs", "fn main() {}\n");
+    write(root, "sibling/CHANGELOG.md", "Invalid changelog\n");
+    cargo(root, &["generate-lockfile", "--offline"]);
+    let lock_before = fs::read(root.join("Cargo.lock")).unwrap();
+
+    xtask(root, &["prepare", "ai-demo"])
+        .assert()
+        .failure()
+        .stderr(contains("sibling/CHANGELOG.md"))
+        .stderr(contains("Restored"));
+    assert_eq!(fs::read(root.join("demo/Cargo.toml")).unwrap(), MANIFEST.as_bytes());
+    assert_eq!(fs::read(root.join("Cargo.lock")).unwrap(), lock_before);
 }

@@ -9,7 +9,7 @@ use std::{
     ffi::OsString,
     fs,
     path::{Path, PathBuf},
-    process::{Command, ExitCode},
+    process::{Command, ExitCode, Stdio},
 };
 
 use clap::{Parser, Subcommand};
@@ -142,19 +142,28 @@ fn prepare(workspace: &Workspace, name: &str) -> Result<(), String> {
     let text = fs::read_to_string(&manifest_path).map_err(|error| format!("{manifest_display}:1: {error}"))?;
     let lock = fs::read_to_string(&lock_path).map_err(|error| format!("{lock_display}:1: {error}"))?;
     let rewritten = manifest::rewrite_version(&manifest_display, &text, &top.version)?;
-    fs::write(&manifest_path, rewritten).map_err(|error| format!("cannot write {manifest_display}: {error}"))?;
-    if let Err(error) = sync_lock(&workspace.root, name) {
-        // Restore both files so that a rerun starts from the unprepared state.
-        let restored = fs::write(&manifest_path, &text).and_then(|()| fs::write(&lock_path, &lock));
-        return Err(match restored {
-            Ok(()) => format!("{error}\nRestored {manifest_display} and {lock_display}."),
-            Err(restore) => format!("{error}\ncannot restore {manifest_display} and {lock_display}: {restore}"),
+    let prepared = (|| {
+        fs::write(&manifest_path, rewritten).map_err(|error| format!("cannot write {manifest_display}: {error}"))?;
+        sync_lock(&workspace.root, name)?;
+        let updated = Workspace::load(&workspace.root)?;
+        println!("Updated {manifest_display}: {name} {} -> {}", cli.version, top.version);
+        println!("Updated {lock_display}: {name} {}", top.version);
+        check(&updated)
+    })();
+    if let Err(error) = prepared {
+        let mut restore_errors = Vec::new();
+        for (path, display, original) in [(&manifest_path, &manifest_display, text), (&lock_path, &lock_display, lock)]
+        {
+            if let Err(restore) = fs::write(path, original) {
+                restore_errors.push(format!("cannot restore {display}: {restore}"));
+            }
+        }
+        return Err(if restore_errors.is_empty() {
+            format!("{error}\nRestored {manifest_display} and {lock_display}.")
+        } else {
+            format!("{error}\n{}", restore_errors.join("\n"))
         });
     }
-    println!("Updated {manifest_display}: {name} {} -> {}", cli.version, top.version);
-    println!("Updated {lock_display}: {name} {}", top.version);
-
-    check(&Workspace::load(&workspace.root)?)?;
     println!(
         "Next steps:\n  1. Review and commit {changelog_display}, {manifest_display}, and {lock_display} in one release commit.\n  2. Push the release commit to the upstream branch.\n  3. Run `just release-publish {name}`."
     );
@@ -164,27 +173,33 @@ fn prepare(workspace: &Workspace, name: &str) -> Result<(), String> {
 /// Updates only `name`'s Cargo.lock entry, then confirms the lock matches the manifests.
 fn sync_lock(root: &Path, name: &str) -> Result<(), String> {
     let workspace_manifest = root.join("Cargo.toml");
-    cargo(&[
-        "update".into(),
-        "--package".into(),
-        name.into(),
-        "--offline".into(),
-        "--quiet".into(),
-        "--manifest-path".into(),
-        workspace_manifest.clone().into(),
-    ])?;
+    cargo(
+        &[
+            "update".into(),
+            "--package".into(),
+            name.into(),
+            "--offline".into(),
+            "--quiet".into(),
+            "--manifest-path".into(),
+            workspace_manifest.clone().into(),
+        ],
+        Stdio::null(),
+    )?;
     let host = host_triple()?;
-    cargo(&[
-        "metadata".into(),
-        "--locked".into(),
-        "--offline".into(),
-        "--format-version".into(),
-        "1".into(),
-        "--filter-platform".into(),
-        host.into(),
-        "--manifest-path".into(),
-        workspace_manifest.into(),
-    ])?;
+    cargo(
+        &[
+            "metadata".into(),
+            "--locked".into(),
+            "--offline".into(),
+            "--format-version".into(),
+            "1".into(),
+            "--filter-platform".into(),
+            host.into(),
+            "--manifest-path".into(),
+            workspace_manifest.into(),
+        ],
+        Stdio::null(),
+    )?;
     Ok(())
 }
 
@@ -199,27 +214,25 @@ fn notes(workspace: &Workspace, name: &str, version: Option<Version>) -> Result<
     Ok(())
 }
 
-/// Runs the cargo that launched this process, or `cargo` from PATH, and returns its stdout.
-fn cargo(args: &[OsString]) -> Result<String, String> {
+/// Runs the cargo that launched this process, or `cargo` from PATH, with the requested stdout handling.
+fn cargo(args: &[OsString], stdout: Stdio) -> Result<Vec<u8>, String> {
     let program = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let rendered: Vec<String> = args.iter().map(|arg| arg.to_string_lossy().into_owned()).collect();
     let output = Command::new(&program)
         .args(args)
+        .stdout(stdout)
         .output()
         .map_err(|error| format!("cannot run {}: {error}", program.to_string_lossy()))?;
     if !output.status.success() {
-        return Err(format!(
-            "cargo {} failed:\n{}",
-            rendered.join(" "),
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+        let rendered = args.iter().map(|arg| arg.to_string_lossy()).collect::<Vec<_>>().join(" ");
+        return Err(format!("cargo {rendered} failed:\n{}", String::from_utf8_lossy(&output.stderr).trim()));
     }
-    String::from_utf8(output.stdout).map_err(|_| format!("cargo {} printed invalid UTF-8", rendered.join(" ")))
+    Ok(output.stdout)
 }
 
 /// The host target triple, which keeps `cargo metadata` from needing packages for other platforms.
 fn host_triple() -> Result<String, String> {
-    let version = cargo(&["-vV".into()])?;
+    let version = String::from_utf8(cargo(&["-vV".into()], Stdio::piped())?)
+        .map_err(|_| "cargo -vV printed invalid UTF-8".to_owned())?;
     version
         .lines()
         .find_map(|line| line.strip_prefix("host: "))
