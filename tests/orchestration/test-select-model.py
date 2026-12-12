@@ -71,9 +71,9 @@ class SelectModelTests(unittest.TestCase):
                 {
                     "id": "A1",
                     "status": "selected",
-                    "candidate": "sol_high",
-                    "model": "gpt-6.2-sol",
-                    "effort": "high",
+                    "candidate": "astra_medium",
+                    "model": "gpt-6.3-astra",
+                    "effort": "medium",
                     "rule": "confidence",
                     "confidence": 0.88,
                     "record": "selection: jev; rule: confidence; confidence: 0.88",
@@ -94,10 +94,12 @@ class SelectModelTests(unittest.TestCase):
         self.assertEqual(opener.open.call_args.kwargs["timeout"], ROUTER.TIMEOUT_SECONDS)
 
     def test_route_presets_cover_each_adapter_and_kind(self):
+        codex = ["luna_xhigh", "sol_medium", "astra_medium", "astra_high", "astra_xhigh"]
         expected = {
-            ("native-codex", "research"): ["luna_xhigh", "sol_medium", "sol_high"],
-            ("native-codex", "implementation"): ["luna_xhigh", "sol_medium", "sol_high", "sol_xhigh", "astra_xhigh"],
-            ("codex-cli", "research"): ["luna_xhigh", "sol_medium"],
+            ("native-codex", "research"): codex,
+            ("native-codex", "implementation"): codex,
+            ("codex-cli", "research"): codex,
+            ("codex-cli", "implementation"): codex,
             ("native-claude", "research"): ["sonnet_medium", "sonnet_high", "opus_medium", "opus_high", "opus_xhigh"],
             ("claude-cli", "implementation"): [
                 "sonnet_medium",
@@ -116,10 +118,10 @@ class SelectModelTests(unittest.TestCase):
         payload = payload_with(
             briefs=[BRIEF, {"id": "R1", "kind": "research", "task": "Survey linter configuration across packages."}]
         )
-        # All mass on the hardest level folds onto each ladder's strongest allowed candidate.
+        # Both Codex roles can use the strongest candidate.
         results, opener, _ = self.call(answer=demand_answer([0, 0, 0, 0, 1]), payload=payload)
         self.assertEqual(
-            [(result["id"], result["candidate"]) for result in results], [("A1", "astra_xhigh"), ("R1", "sol_high")]
+            [(result["id"], result["candidate"]) for result in results], [("A1", "astra_xhigh"), ("R1", "astra_xhigh")]
         )
         self.assertEqual(opener.open.call_count, 2)
         states = sorted(json.loads(call.args[0].data)["state"] for call in opener.open.call_args_list)
@@ -129,6 +131,17 @@ class SelectModelTests(unittest.TestCase):
         self.assertEqual(
             [(result["model"], result["effort"]) for result in results], [("fable", "high"), ("opus", "xhigh")]
         )
+
+    def test_codex_filters_preserve_model_and_effort_choices(self):
+        for filters, expected in (
+            ({"models": ["gpt-6.2-sol"]}, ["sol_medium", "sol_high", "sol_xhigh"]),
+            ({"models": ["gpt-6.3-astra"]}, ["astra_medium", "astra_high", "astra_xhigh"]),
+            ({"efforts": ["high"]}, ["sol_high", "astra_high"]),
+            ({"efforts": ["xhigh"]}, ["luna_xhigh", "sol_xhigh", "astra_xhigh"]),
+        ):
+            with self.subTest(filters=filters):
+                ladder = ROUTER.build_ladder(payload_with(route="codex-cli", **filters), "research")
+                self.assertEqual([candidate[0] for candidate in ladder], expected)
 
     def test_filters_fold_distribution_onto_narrowed_ladder(self):
         payload = payload_with(route="native-claude", models=["opus"])
@@ -176,7 +189,7 @@ class SelectModelTests(unittest.TestCase):
 
     def test_fixed_missing_auth_and_invalid_input_skip_network(self):
         with patch.object(ROUTER, "request_demand") as request:
-            fixed = ROUTER.route_briefs(payload_with(route="codex-cli", kind="research", efforts=["xhigh"]), "key")
+            fixed = ROUTER.route_briefs(payload_with(route="codex-cli", kind="research", models=["gpt-6-luna"]), "key")
             self.assertEqual(
                 fixed,
                 [
@@ -266,9 +279,9 @@ class SelectModelTests(unittest.TestCase):
     def test_live_score_distributions_match_formula_within_rounding(self):
         # Distributions and confidences observed from Jev's demand rubric, rounded independently to hundredths.
         cases = [
-            ([0, 0.02, 0.13, 0.84, 0.01], 0.84, "sol_xhigh", "confidence"),
+            ([0, 0.02, 0.13, 0.84, 0.01], 0.84, "astra_high", "confidence"),
             ([0.96, 0.04, 0, 0, 0], 0.97, "luna_xhigh", "confidence"),
-            ([0, 0.42, 0.5, 0.08, 0], 0.58, "sol_high", "adjacent_tiers"),
+            ([0, 0.42, 0.5, 0.08, 0], 0.58, "astra_medium", "adjacent_tiers"),
         ]
         for levels, confidence, expected, rule in cases:
             with self.subTest(levels=levels):
@@ -282,7 +295,7 @@ class SelectModelTests(unittest.TestCase):
     def test_adjacent_tier_split_selects_higher_probability_tier(self):
         for levels, expected in (
             ([0.36, 0.47, 0.14, 0.03, 0], "sol_medium"),
-            ([0, 0.02, 0.12, 0.5, 0.36], "sol_xhigh"),
+            ([0, 0.02, 0.12, 0.5, 0.36], "astra_high"),
         ):
             with self.subTest(levels=levels):
                 result = self.first(answer=demand_answer(levels))

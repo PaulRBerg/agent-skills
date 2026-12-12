@@ -12,17 +12,17 @@ own adapter.
 Before each new brief launches, follow [Jev configuration routing](jev-routing.md) with route `native-codex`. Use these
 tiers as the local fallback when Jev cannot provide a sound selection:
 
-| Work                                                                              | Model           | Effort             |
-| --------------------------------------------------------------------------------- | --------------- | ------------------ |
-| Bounded research or routine implementation                                        | `gpt-6-luna`    | `xhigh`            |
-| Involved research or implementation                                               | `gpt-6.2-sol`   | `medium` or `high` |
-| Semantic or cross-cutting implementation                                          | `gpt-6.2-sol`   | `xhigh`            |
-| Hardest implementation: interacting invariants or difficult algorithmic reasoning | `gpt-6.3-astra` | `xhigh`            |
+| Research or implementation                                                             | Model           | Effort   |
+| -------------------------------------------------------------------------------------- | --------------- | -------- |
+| Routine lookup or mechanical edit                                                      | `gpt-6-luna`    | `xhigh`  |
+| Survey or change with a known approach                                                 | `gpt-6.2-sol`   | `medium` |
+| Review or change involving unfamiliar code, conflicting evidence, or design trade-offs | `gpt-6.3-astra` | `medium` |
+| Deep root-cause investigation or change with subtle failure modes                      | `gpt-6.3-astra` | `high`   |
+| Analysis or change with many interacting invariants and a high cost of error           | `gpt-6.3-astra` | `xhigh`  |
 
-Under this default selection, Astra at `xhigh` is the ceiling and Astra is implementation-only. Under that selection,
-research agents use Luna or Sol. Research gathers evidence. The parent synthesizes it. Without an explicit user
-override, never select `low`, `ultra`, or `max`. Keep the highest-tier agent's scope minimal and move deferrable
-validation to the validation owner.
+Use the same tiers for research and implementation. Research gathers evidence. The parent synthesizes it. Without an
+explicit user override, keep Astra at `xhigh` as the ceiling and never select `low`, `ultra`, or `max`. Keep the
+highest-tier agent's scope minimal and move deferrable validation to the validation owner.
 
 Spawn every research or implementation worker with a self-contained prompt and `fork_turns: "none"`. This avoids copying
 the parent conversation and permits explicit `model` and `reasoning_effort` selection. Use a stable lowercase task name

@@ -67,12 +67,14 @@ DEMAND_LEVELS = (
         "expensive or impossible to undo."
     ),
 )
-# Candidate ID -> (model, effort, demand level), cheapest first.
+# Candidate ID -> (model, effort, demand level).
 PAIRS = {
     "luna_xhigh": ("gpt-6-luna", "xhigh", 0),
     "sol_medium": ("gpt-6.2-sol", "medium", 1),
     "sol_high": ("gpt-6.2-sol", "high", 2),
+    "astra_medium": ("gpt-6.3-astra", "medium", 2),
     "sol_xhigh": ("gpt-6.2-sol", "xhigh", 3),
+    "astra_high": ("gpt-6.3-astra", "high", 3),
     "astra_xhigh": ("gpt-6.3-astra", "xhigh", 4),
     "sonnet_medium": ("sonnet", "medium", 0),
     "sonnet_high": ("sonnet", "high", 1),
@@ -81,11 +83,12 @@ PAIRS = {
     "opus_xhigh": ("opus", "xhigh", 4),
     "fable_high": ("fable", "high", 4),
 }
-CODEX_IMPLEMENTATION = ("luna_xhigh", "sol_medium", "sol_high", "sol_xhigh", "astra_xhigh")
+# At each level, list the preferred pair last so filters can still select the alternative.
+CODEX = ("luna_xhigh", "sol_medium", "sol_high", "astra_medium", "sol_xhigh", "astra_high", "astra_xhigh")
 CLAUDE_IMPLEMENTATION = ("sonnet_medium", "sonnet_high", "opus_medium", "opus_high", "opus_xhigh", "fable_high")
 ROUTES = {
-    "native-codex": {"research": ("luna_xhigh", "sol_medium", "sol_high"), "implementation": CODEX_IMPLEMENTATION},
-    "codex-cli": {"research": ("luna_xhigh", "sol_medium"), "implementation": CODEX_IMPLEMENTATION},
+    "native-codex": {"research": CODEX, "implementation": CODEX},
+    "codex-cli": {"research": CODEX, "implementation": CODEX},
     "native-claude": {"research": CLAUDE_IMPLEMENTATION[:5], "implementation": CLAUDE_IMPLEMENTATION},
     "claude-cli": {"research": CLAUDE_IMPLEMENTATION[:5], "implementation": CLAUDE_IMPLEMENTATION},
 }

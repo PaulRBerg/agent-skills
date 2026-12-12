@@ -17,20 +17,24 @@ precedence over this workflow.
    Claude, drop each pair that the selected tool or CLI and model do not support. Never infer pair support from the flag
    alone.
 
-| Route                          | Research candidates                                                      | Implementation candidates                                                              |
-| ------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `native-codex`                 | `luna_xhigh`, `sol_medium`, `sol_high`                                   | `luna_xhigh`, `sol_medium`, `sol_high`, `sol_xhigh`, `astra_xhigh`                     |
-| `codex-cli`                    | `luna_xhigh`, `sol_medium`                                               | `luna_xhigh`, `sol_medium`, `sol_high`, `sol_xhigh`, `astra_xhigh`                     |
-| `native-claude` / `claude-cli` | `sonnet_medium`, `sonnet_high`, `opus_medium`, `opus_high`, `opus_xhigh` | `sonnet_medium`, `sonnet_high`, `opus_medium`, `opus_high`, `opus_xhigh`, `fable_high` |
+Native and CLI routes use the same candidates within each worker family. The table lists candidates in preset order.
+When candidates share a level, the helper keeps the last one that passes the filters.
 
-The helper returns exact model strings: `gpt-6-luna`, `gpt-6.2-sol`, and `gpt-6.3-astra` for Codex, and the aliases
-`sonnet`, `opus`, and `fable` for Claude. Each candidate serves one demand level. Levels run from 0 (routine) to 4
-(hardest), in the table order. When filters narrow a ladder, each demand level goes to the nearest remaining candidate.
-A tie goes to the stronger candidate.
+| Demand       | Codex research and implementation | Claude research | Claude implementation      |
+| ------------ | --------------------------------- | --------------- | -------------------------- |
+| 0 · Routine  | `luna_xhigh`                      | `sonnet_medium` | `sonnet_medium`            |
+| 1 · Moderate | `sol_medium`                      | `sonnet_high`   | `sonnet_high`              |
+| 2 · Involved | `sol_high`, `astra_medium`        | `opus_medium`   | `opus_medium`              |
+| 3 · Hard     | `sol_xhigh`, `astra_high`         | `opus_high`     | `opus_high`                |
+| 4 · Hardest  | `astra_xhigh`                     | `opus_xhigh`    | `opus_xhigh`, `fable_high` |
 
-In the Claude implementation ladder, `opus_xhigh` and `fable_high` both serve level 4. When candidates share a level,
-the helper keeps the last listed one that passes the filters. Thus, for implementation, `opus_xhigh` serves level 4 only
-when a filter removes Fable. For research, `opus_xhigh` serves level 4.
+The helper returns `gpt-6-luna`, `gpt-6.2-sol`, or `gpt-6.3-astra` for Codex. For Claude, it returns the alias `sonnet`,
+`opus`, or `fable`. By default, Astra handles levels 2 through 4 for both Codex roles. At levels 2 and 3, Sol remains
+available when a filter excludes the corresponding Astra pair. For Claude implementation, `opus_xhigh` serves level 4
+only when a filter excludes Fable.
+
+When filters remove all candidates at a level, the helper uses the nearest remaining candidate. A tie goes to the
+stronger candidate. For a local Codex fallback, apply the same filters to the tier that matches the work.
 
 For Native Claude, determine per-call effort support as [the native adapter](native-claude.md#configuration) describes.
 If the tool lacks effort control, set `inherit_effort: true`. The helper then offers one candidate per model with effort

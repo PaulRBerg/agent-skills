@@ -26,14 +26,16 @@ boundary, relevant repository constraints, and stopping rule from the shared pro
 Before each new research brief launches, follow [Jev configuration routing](jev-routing.md) with route `codex-cli`. Use
 these research tiers as the local fallback when Jev cannot provide a sound selection:
 
-| Investigation                          | Model         | Effort   | Baseline timeout |
-| -------------------------------------- | ------------- | -------- | ---------------- |
-| Bounded, routine survey                | `gpt-6-luna`  | `xhigh`  | 10 minutes       |
-| Involved survey across unfamiliar code | `gpt-6.2-sol` | `medium` | 15 minutes       |
+| Investigation                                                     | Model           | Effort   | Baseline timeout |
+| ----------------------------------------------------------------- | --------------- | -------- | ---------------- |
+| Bounded, routine survey                                           | `gpt-6-luna`    | `xhigh`  | 10 minutes       |
+| Survey with a known approach                                      | `gpt-6.2-sol`   | `medium` | 15 minutes       |
+| Review of unfamiliar code or conflicting evidence                 | `gpt-6.3-astra` | `medium` | 15 minutes       |
+| Deep root-cause investigation                                     | `gpt-6.3-astra` | `high`   | 15 minutes       |
+| Analysis of many interacting invariants with a high cost of error | `gpt-6.3-astra` | `xhigh`  | 15 minutes       |
 
-For local fallback, use Luna for bounded surveys and Sol for involved ones. Under unconstrained routing, Astra is
-implementation-only. Research gathers evidence. The parent synthesizes it. Without an explicit user override, never
-select `low`, `ultra`, or `max`.
+Research gathers evidence. The parent synthesizes it. Without an explicit user override, never select `low`, `ultra`, or
+`max`.
 
 Research should normally use shorter budgets than implementation. Keep the baseline between 10 and 15 minutes unless
 repository evidence says otherwise.
@@ -55,21 +57,23 @@ Use this exact host-specific table inside the shared `## Orchestration` plan sec
 Before each new implementation brief launches, follow [Jev configuration routing](jev-routing.md) with route
 `codex-cli`. Use these implementation tiers as the local fallback:
 
-| Work                                                                              | Model           | Effort             | Baseline timeout |
-| --------------------------------------------------------------------------------- | --------------- | ------------------ | ---------------- |
-| Bounded, routine implementation                                                   | `gpt-6-luna`    | `xhigh`            | 10 minutes       |
-| Everyday or involved implementation                                               | `gpt-6.2-sol`   | `medium` or `high` | 20 minutes       |
-| Semantic or cross-cutting implementation                                          | `gpt-6.2-sol`   | `xhigh`            | 40 minutes       |
-| Hardest implementation: interacting invariants or difficult algorithmic reasoning | `gpt-6.3-astra` | `xhigh`            | 40 minutes       |
+| Work                                                             | Model           | Effort   | Baseline timeout |
+| ---------------------------------------------------------------- | --------------- | -------- | ---------------- |
+| Bounded, routine implementation                                  | `gpt-6-luna`    | `xhigh`  | 10 minutes       |
+| Change with a known approach                                     | `gpt-6.2-sol`   | `medium` | 20 minutes       |
+| Change involving unfamiliar code or design trade-offs            | `gpt-6.3-astra` | `medium` | 20 minutes       |
+| Change with subtle failure modes                                 | `gpt-6.3-astra` | `high`   | 40 minutes       |
+| Change with many interacting invariants and a high cost of error | `gpt-6.3-astra` | `xhigh`  | 40 minutes       |
 
 Preserve explicit model and effort preferences. Jev selects only unconstrained dimensions from supported pairs. On
 routing failure or uncertainty, use the applicable local work tier. Record the selection source in each manifest brief.
 Timeout still follows the applicable work tier. Without an explicit user override, never select `low`, `ultra`, or
 `max`.
 
-Adjust a timeout when repository evidence shows that required validation needs materially more or less time. The timeout
-is a kill-switch. It does not set the pace. Codex never sees it, and an early finish costs nothing. Size the timeout
-only to bound how long a hung agent can block its wave.
+Use a 40-minute baseline for semantic or cross-cutting changes. Adjust a timeout when repository evidence shows that
+required validation needs materially more or less time. The timeout is a kill-switch. It does not set the pace. Codex
+never sees it, and an early finish costs nothing. Size the timeout only to bound how long a hung agent can block its
+wave.
 
 Keep the highest-tier agent's scope minimal and move deferrable validation to the validation owner.
 
@@ -231,11 +235,11 @@ Kickoff, once per wave:
 ```markdown
 ### 🚀 Wave 1/2 [░░░░░░░░░░] 0% (0/3 settled) — 3 agents launched
 
-| Agent | Scope               | Model · effort        | Budget | State       |
-| ----- | ------------------- | --------------------- | ------ | ----------- |
-| A1    | `internal/pricing`  | `gpt-6.2-sol` · high  | ≤20m   | 🚀 launched |
-| A2    | `internal/backfill` | `gpt-6.2-sol` · high  | ≤20m   | 🚀 launched |
-| A3    | `internal/evidence` | `gpt-6.2-sol` · xhigh | ≤40m   | 🚀 launched |
+| Agent | Scope               | Model · effort           | Budget | State       |
+| ----- | ------------------- | ------------------------ | ------ | ----------- |
+| A1    | `internal/pricing`  | `gpt-6.3-astra` · medium | ≤20m   | 🚀 launched |
+| A2    | `internal/backfill` | `gpt-6.2-sol` · medium   | ≤20m   | 🚀 launched |
+| A3    | `internal/evidence` | `gpt-6.3-astra` · high   | ≤40m   | 🚀 launched |
 ```
 
 Research waves use 🔎 in their heading and investigation scopes in their rows.
@@ -245,11 +249,11 @@ Wave status, on each digest or completion:
 ```markdown
 ### ⏳ Wave 1/2 [███░░░░░░░] 33% (1/3 settled) — 15m elapsed
 
-| Agent · model/effort   | Status     | Activity                   |
-| ---------------------- | ---------- | -------------------------- |
-| A1 · gpt-6.2-sol/high  | ⏳ 15m/20m | ran `cargo test`           |
-| A2 · gpt-6.2-sol/high  | ✅ 8m      | done — 3 files, tests pass |
-| A3 · gpt-6.2-sol/xhigh | ⏳ 15m/40m | no recent activity         |
+| Agent · model/effort      | Status     | Activity                   |
+| ------------------------- | ---------- | -------------------------- |
+| A1 · gpt-6.3-astra/medium | ⏳ 15m/20m | ran `cargo test`           |
+| A2 · gpt-6.2-sol/medium   | ✅ 8m      | done — 3 files, tests pass |
+| A3 · gpt-6.3-astra/high   | ⏳ 15m/40m | no recent activity         |
 ```
 
 At full settlement, use the final watcher settlement record. A wave with failures still reaches 100%. Its heading and
