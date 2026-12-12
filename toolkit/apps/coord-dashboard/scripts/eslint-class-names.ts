@@ -385,11 +385,7 @@ export const noClassNameConcatenation: TSESLint.RuleModule<MessageId, []> = {
           break;
         }
         case "CallExpression": {
-          if (classHelpers.has(directCalleeName(node) ?? "")) {
-            for (const argument of node.arguments) {
-              checkHelperInput(argument, seen);
-            }
-          } else if (
+          if (
             node.callee.type === "MemberExpression" &&
             !node.callee.computed &&
             node.callee.property.type === "Identifier" &&
