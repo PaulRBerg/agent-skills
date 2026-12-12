@@ -1,7 +1,5 @@
 import { Schema } from "effect";
 
-import type { Snapshot } from "./types.js";
-
 const Integer = Schema.Finite.check(
   Schema.makeFilter(Number.isInteger, { expected: "an integer" })
 );
@@ -177,4 +175,4 @@ export const SnapshotSchema = Schema.Struct({
     Schema.makeFilter((value) => !Number.isNaN(Date.parse(value)), { expected: "an ISO timestamp" })
   ),
   generation: UnsignedInteger,
-}) satisfies Schema.Schema<Snapshot>;
+});
