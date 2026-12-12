@@ -114,14 +114,15 @@ def preflight(cwd: Path, requested_base: str | None) -> dict[str, Any]:
     }
 
 
-def restore(cwd: Path, original_head: str, index_tree: str) -> None:
-    errors: list[str] = []
-    if git(cwd, "update-ref", "HEAD", original_head, check=False).returncode:
-        errors.append("failed to restore HEAD")
-    if git(cwd, "read-tree", index_tree, check=False).returncode:
-        errors.append("failed to restore index")
-    if errors:
-        raise GitError("; ".join(errors))
+def restore(cwd: Path, branch: str, original_head: str, merge_base: str) -> None:
+    if current_branch(cwd) != branch:
+        raise GitError("nothing to roll back: branch changed after planning")
+    if git(cwd, "rev-parse", "HEAD").stdout.strip() != merge_base:
+        raise GitError("nothing to roll back: HEAD is not at the merge base")
+    branch_ref = git(cwd, "rev-parse", "--verify", "--symbolic-full-name", "--end-of-options", branch).stdout.strip()
+    if not branch_ref.startswith("refs/heads/"):
+        raise GitError("nothing to roll back: planned branch ref no longer resolves")
+    git(cwd, "update-ref", "--no-deref", branch_ref, original_head, merge_base)
 
 
 def load_plan(path: Path) -> tuple[dict[str, Any], Path]:
@@ -160,7 +161,8 @@ def reset_squash(plan_path: Path) -> dict[str, Any]:
         if staged.returncode != 1:
             raise GitError(staged.stderr.strip() or "git diff --cached failed")
     except BaseException:
-        restore(root, original_head, index_tree)
+        if git(root, "rev-parse", "HEAD").stdout.strip() != original_head:
+            restore(root, facts["branch"], original_head, facts["mergeBase"])
         raise
     return {
         "schemaVersion": 1,
@@ -176,11 +178,7 @@ def reset_squash(plan_path: Path) -> dict[str, Any]:
 
 def rollback_squash(plan_path: Path) -> dict[str, Any]:
     facts, root = load_plan(plan_path)
-    if current_branch(root) != facts["branch"]:
-        raise GitError("nothing to roll back: branch changed after planning")
-    if git(root, "rev-parse", "HEAD").stdout.strip() != facts["mergeBase"]:
-        raise GitError("nothing to roll back: HEAD is not at the merge base")
-    restore(root, facts["originalHead"], facts["rollback"]["indexTree"])
+    restore(root, facts["branch"], facts["originalHead"], facts["mergeBase"])
     return {"schemaVersion": 1, "status": "restored", "head": facts["originalHead"]}
 
 
@@ -192,7 +190,7 @@ def build_parser() -> argparse.ArgumentParser:
     plan.add_argument("--base")
     reset = subparsers.add_parser("reset", help="revalidate the plan, then soft-reset to the merge base")
     reset.add_argument("--plan", required=True, type=Path)
-    rollback = subparsers.add_parser("rollback", help="restore the planned HEAD and index after a failed squash")
+    rollback = subparsers.add_parser("rollback", help="restore the planned branch tip after a failed squash")
     rollback.add_argument("--plan", required=True, type=Path)
     return parser
 

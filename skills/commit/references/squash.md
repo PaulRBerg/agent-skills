@@ -36,10 +36,10 @@ a compact plain table.
 uv run "<skill-dir>/scripts/git-squash.py" reset --plan <plan.json>
 ```
 
-Immediately before mutation, `reset` revalidates the plan: the original HEAD, the branch, the clean tree and index, and
-the merge base. A stale plan fails without changing history. Then `reset` soft-resets the branch to the merge base,
-which leaves the net diff staged. If the staged diff is empty, `reset` restores the original HEAD and index and fails
-with `squash would produce an empty commit`.
+Before `reset` changes the branch, it checks that HEAD, the branch, and the merge base match the plan. It also checks
+that the working tree and index are clean. A stale plan fails without changing history. Then `reset` soft-resets the
+branch to the merge base and leaves the net diff staged. If the staged diff is empty, `reset` uses the same branch
+restore as `rollback`. After restoring the branch, `reset` fails with `squash would produce an empty commit`.
 
 On success, `reset` prints `status: "reset"` with `branch`, `originalHead`, `mergeBase`, `commitsReplaced`, `authors`,
 and `rollback`. Keep the plan file until the commit completes.
@@ -82,9 +82,10 @@ after `reset`, recover in this order:
 1. If preparation printed a transaction ID, run `ai-commit discard <transaction-id>` and require `DISCARDED`.
 2. Run `uv run "<skill-dir>/scripts/git-squash.py" rollback --plan <plan.json>`.
 
-`rollback` requires HEAD at the merge base on the planned branch. Otherwise it fails without changes. It restores the
-original HEAD and the planned index, leaves working-tree files untouched, and prints `status: "restored"`. Never
-reproduce the reset or rollback sequence with manual Git commands.
+`rollback` requires HEAD at the merge base on the planned branch. Git updates the planned branch ref only if it still
+points to the merge base. A successful rollback restores the original branch tip, preserves the current index and
+working-tree contents, and prints `status: "restored"`. Never reproduce the reset or rollback sequence with manual Git
+commands.
 
 After `COMMITTED`, `rollback` refuses because HEAD left the merge base. When a helper or `ai-commit` command fails,
 inspect its diagnostic and the current Git state before you continue.
