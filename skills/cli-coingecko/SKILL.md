@@ -15,7 +15,7 @@ Use the installed CLI's machine-readable command catalog as the authority for su
 
 ## Workflow
 
-1. Verify `cg` exists. Inspect non-interactive auth/tier state:
+1. Verify `cg` exists and inspect its local configuration. `cg status` does not validate the key.
 
    ```sh
    command -v cg
@@ -38,6 +38,12 @@ Use the installed CLI's machine-readable command catalog as the authority for su
 
 5. Preview unfamiliar or quota-sensitive requests with `--dry-run`. Execute parseable queries with `-o json`. Use
    `--export` only when the user requested a CSV artifact.
+
+   If a paid configuration returns `plan_restricted`, check authentication before reporting a plan limit. When
+   authorized, call [`GET https://pro-api.coingecko.com/api/v3/key`](https://docs.coingecko.com/reference/api-usage)
+   with the same key in the `x-cg-pro-api-key` header. Keep the key and response body out of command arguments and logs.
+   HTTP 401 indicates an authentication failure. HTTP 200 confirms authentication only. After an approved key change,
+   retry the original request.
 
 6. For a historical-data request, these CLI failures can trigger the browser fallback:
 
