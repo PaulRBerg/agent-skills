@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.4] - 2026-12-12
+
+### Changed
+
+- Start the Tokio runtime only for `serve` to reduce startup work for hooks and other commands ([`a813c63`](https://github.com/PaulRBerg/agent-skills/commit/a813c63ee03d9d1fe64063cedd99af5f4bd7e5e7))
+
+### Fixed
+
+- Preserve the first valid hook and its settings when removing stale or duplicate handlers ([`76894bb`](https://github.com/PaulRBerg/agent-skills/commit/76894bb7b998f125d39459244bc6a9ad1bc3daba))
+- Return exit code 1 from `status`, `baseline`, `scope` and `touched` when the output pipe closes early ([`a813c63`](https://github.com/PaulRBerg/agent-skills/commit/a813c63ee03d9d1fe64063cedd99af5f4bd7e5e7))
+
 ## [1.1.3] - 2026-12-07
 
 ### Fixed
@@ -82,6 +93,7 @@
 
 _First release._
 
+[1.1.4]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.4
 [1.1.3]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.3
 [1.1.2]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.2
 [1.1.1]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.1
