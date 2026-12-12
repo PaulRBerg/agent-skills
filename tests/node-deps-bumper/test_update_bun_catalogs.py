@@ -12,9 +12,20 @@ SCRIPT = REPO_ROOT / "skills" / "node-deps-bumper" / "scripts" / "update-bun-cat
 
 
 class UpdateBunCatalogsTests(unittest.TestCase):
-    def run_helper(self, root: Path, plan: Path, *extra: str, check: bool = True):
+    def run_helper(self, root: Path, plan: Path, *extra: str, check: bool = True, accepted: bool = False):
+        plan_option = "--accepted-plan" if accepted else "--plan"
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--root", str(root), "--plan", str(plan), "--include", "react,jest", *extra],
+            [
+                sys.executable,
+                str(SCRIPT),
+                "--root",
+                str(root),
+                plan_option,
+                str(plan),
+                "--include",
+                "react,jest",
+                *extra,
+            ],
             check=False,
             text=True,
             capture_output=True,
@@ -22,6 +33,44 @@ class UpdateBunCatalogsTests(unittest.TestCase):
         if check:
             self.assertEqual(result.returncode, 0, result.stderr)
         return result
+
+    def test_accepted_plan_matches_only_exact_catalog_transitions(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / "package.json"
+            original = {
+                "catalog": {"react": "^19.0.0", "jest": "~29.0.0"},
+                "catalogs": {
+                    "older": {"react": "^18.0.0"},
+                    "tilde": {"react": "~19.0.0"},
+                    "fixed": {"react": "19.0.0"},
+                },
+            }
+            package.write_text(json.dumps(original))
+            before = package.read_bytes()
+            plan = root / "plan.json"
+            updates = [
+                {"package": "jest", "current": "~29.0.0", "available": "~29.1.0"},
+                {"package": "react", "current": "^19.0.0", "available": "^19.1.0"},
+            ]
+            plan.write_text(json.dumps({"updates": updates}))
+            preview = json.loads(self.run_helper(root, plan, accepted=True).stdout)
+            self.assertEqual(len(preview["changes"]), 2)
+            self.assertEqual(package.read_bytes(), before)
+
+            updates[1]["current"] = "^19.0.1"
+            plan.write_text(json.dumps({"updates": updates}))
+            stale = self.run_helper(root, plan, "--write", accepted=True, check=False)
+            self.assertNotEqual(stale.returncode, 0)
+            self.assertIn("stale plan for react", stale.stderr)
+            self.assertEqual(package.read_bytes(), before)
+
+            updates[1]["current"] = "^19.0.0"
+            plan.write_text(json.dumps({"updates": updates}))
+            self.run_helper(root, plan, "--write", accepted=True)
+            updated = json.loads(package.read_text())
+            self.assertEqual(updated["catalog"], {"react": "^19.1.0", "jest": "~29.1.0"})
+            self.assertEqual(updated["catalogs"], original["catalogs"])
 
     def test_preview_write_prefixes_and_multiple_occurrences(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

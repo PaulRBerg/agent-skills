@@ -45,13 +45,16 @@ A declined major leaves that package unchanged everywhere.
 
 Run the single-repository baseline (Workflow step 5) in each repository before its first write. Then, from each root:
 
-- Bun catalogs: change catalog definitions, never `catalog:` references in workspace manifests. When the shared target
-  differs from the plan's `available`, set that row's `available` to the target in a copy of the saved plan, then run
-  `update-bun-catalogs.py` preview and `--write` with that copy.
-- Other direct dependencies: when the target equals the plan's `available`, write with
-  `run-taze.sh --write --include <packages>`. Otherwise install the target through the repository's package manager in
-  the same dependency section with the existing range prefix (for example `bun add -d pkg@^x.y.z`). In a repository with
-  Bun catalogs, add `--direct-only` to the `run-taze.sh` write.
+- Save separate accepted plans for direct dependencies and Bun catalogs. Include only selected `package`, `current`, and
+  `available` transitions. When alignment selects a lower target, use that target in the accepted row. Keep the existing
+  range prefix in `available`.
+- For Bun catalogs, preview and write the accepted catalog plan as described in the single-repository workflow. Keep the
+  `catalog:` references in workspaces unchanged.
+- For direct dependencies whose targets match the scan, use
+  `run-taze.sh --write --accepted-plan <accepted-direct.json> --include <packages>`. When the writer cannot honor the
+  project configuration or alignment selects a lower target, use
+  [Targeted Manifest Edits](conditional-workflows.md#targeted-manifest-edits). For a lower target, recheck the selected
+  source range and confirm that the repository's effective policy admits the exact target before editing.
 - Regenerate the lockfile with the repository's package manager.
 
 ## 6. Validate and Commit Per Repository

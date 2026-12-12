@@ -74,8 +74,26 @@ def catalog_maps(document: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
     return maps
 
 
+def accepted_targets(package: str, entries: list[dict[str, Any]]) -> dict[str, str]:
+    targets: dict[str, str] = {}
+    for entry in entries:
+        current, available = entry.get("current"), entry.get("available")
+        prefix, _ = parse_version(current, f"plan current for {package}")
+        target_prefix, _ = parse_version(available, f"plan available for {package}")
+        if entry.get("action") == "skip-fixed" or target_prefix != prefix:
+            raise CatalogError(f"invalid accepted range transition for {package}: {current} to {available}")
+        if current in targets and targets[current] != available:
+            raise CatalogError(f"ambiguous accepted targets for {package}: {current}")
+        targets[current] = available
+    return targets
+
+
 def update_document(
-    document: dict[str, Any], selected: dict[str, list[dict[str, Any]]], catalogs: list[str] | None = None
+    document: dict[str, Any],
+    selected: dict[str, list[dict[str, Any]]],
+    catalogs: list[str] | None = None,
+    *,
+    exact: bool = False,
 ) -> list[dict[str, str]]:
     maps = catalog_maps(document)
     if catalogs is not None:
@@ -83,17 +101,28 @@ def update_document(
         if unknown:
             raise CatalogError(f"unknown Bun catalogs: {', '.join(sorted(unknown))}")
         maps = [(name, catalog) for name, catalog in maps if name in catalogs]
-    changes: list[dict[str, str]] = []
+    changes: list[tuple[dict[str, Any], dict[str, str]]] = []
     for package, entries in selected.items():
         occurrences = [(name, catalog) for name, catalog in maps if package in catalog]
         if not occurrences:
             raise CatalogError(f"selected package is missing from selected Bun catalogs: {package}")
+        if exact:
+            targets = accepted_targets(package, entries)
+            matched = set()
+            for catalog_name, catalog in occurrences:
+                current = catalog[package]
+                if isinstance(current, str) and current in targets:
+                    change = {"package": package, "catalog": catalog_name, "from": current, "to": targets[current]}
+                    changes.append((catalog, change))
+                    matched.add(current)
+            if missing := targets.keys() - matched:
+                raise CatalogError(f"stale plan for {package}: no matching current {', '.join(sorted(missing))}")
+            continue
         for catalog_name, catalog in occurrences:
             prefix, current = parse_version(catalog[package], f"catalog {catalog_name} entry for {package}")
             matches = []
             for entry in entries:
                 value = entry.get("current")
-                # Unselected occurrences can have other versions or unsupported peer ranges.
                 if not isinstance(value, str) or not (match := VERSION_RE.fullmatch(value)):
                     continue
                 if match.group("version") == current:
@@ -111,11 +140,12 @@ def update_document(
             if "" not in plan_prefixes and prefix not in plan_prefixes:
                 raise CatalogError(f"stale plan prefix for {package} in catalog {catalog_name}")
             replacement = f"{prefix}{targets.pop()}"
-            changes.append({"package": package, "catalog": catalog_name, "from": catalog[package], "to": replacement})
+            change = {"package": package, "catalog": catalog_name, "from": catalog[package], "to": replacement}
+            changes.append((catalog, change))
     # Validate every occurrence before changing the in-memory document or writing it.
-    for change in changes:
-        next(catalog for name, catalog in maps if name == change["catalog"])[change["package"]] = change["to"]
-    return changes
+    for catalog, change in changes:
+        catalog[change["package"]] = change["to"]
+    return [change for _, change in changes]
 
 
 def atomic_write(path: Path, document: dict[str, Any]) -> None:
@@ -137,7 +167,9 @@ def atomic_write(path: Path, document: dict[str, Any]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", required=True, type=Path)
-    parser.add_argument("--plan", required=True, type=Path)
+    plans = parser.add_mutually_exclusive_group(required=True)
+    plans.add_argument("--plan", type=Path, help="plan with legacy version matching")
+    plans.add_argument("--accepted-plan", type=Path, help="selected transitions with exact range matching")
     parser.add_argument("--include", required=True, action="append")
     parser.add_argument("--catalog", action="append", help="catalog to update (repeatable; default selects all)")
     parser.add_argument("--write", action="store_true")
@@ -146,8 +178,10 @@ def main() -> int:
     try:
         names = selected_names(args.include)
         document = json.loads(package_path.read_text(encoding="utf-8"))
-        plan = json.loads(args.plan.read_text(encoding="utf-8"))
-        changes = update_document(document, plan_updates(plan, names), args.catalog)
+        plan = json.loads((args.accepted_plan or args.plan).read_text(encoding="utf-8"))
+        changes = update_document(
+            document, plan_updates(plan, names), args.catalog, exact=args.accepted_plan is not None
+        )
         if args.write:
             atomic_write(package_path, document)
     except (OSError, json.JSONDecodeError, CatalogError) as exc:

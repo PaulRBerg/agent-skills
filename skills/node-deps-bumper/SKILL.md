@@ -48,20 +48,21 @@ adds shared-target selection, one cross-repository major batch, and per-reposito
    decision batch with current version, target version, package role, and relevant migration/release notes. Apply only
    authorized majors.
 
-4. If nothing is selected, report the no-op and stop. If the root manifest uses Bun catalogs, preview the exact selected
-   catalog transitions from the accepted plan. Select catalogs used for installed dependencies with repeatable
-   `--catalog` arguments. Use `default` for the unnamed catalog. Preserve catalogs used for public peer ranges. Pass
-   only selected packages present in those catalogs. When that subset is empty, skip the helper:
+4. If nothing is selected, report the no-op and stop. Save selected direct dependency rows in an `updates` array. For
+   selected Bun catalog rows, save a separate plan with the same shape. Keep each row's exact `package`, `current`, and
+   `available` values. Omit holds and rows with unresolved or declined transitions. For Bun catalogs, preserve catalogs
+   used for public peer ranges. Select catalogs used for installed dependencies with repeatable `--catalog` arguments.
+   Use `default` for the unnamed catalog. Pass only selected packages present in those catalogs. If that subset is
+   nonempty, use the helper to preview those transitions.
 
    ```sh
    uv run <skill-dir>/scripts/update-bun-catalogs.py \
-     --root <repo> --plan <taze-plan.json> --include package-a,package-b \
+     --root <repo> --accepted-plan <accepted-catalogs.json> --include package-a,package-b \
      --catalog default --catalog dev
    ```
 
-   The preview is read-only. Unknown catalogs, missing entries, ambiguous targets, or stale current values fail before
-   writes. The helper matches each selected occurrence against the plan and preserves fixed holds. It does not select
-   upgrades.
+   The preview is read-only. Each selected transition must match a catalog entry's exact current range. Unknown
+   catalogs, missing entries, ambiguous targets, or stale current values fail before writes.
 
 5. Before the first manifest or lockfile write, select and run a baseline that can detect regressions from the chosen
    updates. Honor repository-required checks. Otherwise, select dependency-resolution, build, test, typecheck, lint,
@@ -76,17 +77,17 @@ adds shared-target selection, one cross-repository major batch, and per-reposito
    with `### ⛔ Dependency bump blocked — baseline unusable` and report the exact prerequisite and diagnostics without
    asking for redundant authorization. Informational notices such as unavoidable deprecations do not block.
 
-6. For Bun catalogs, apply the previewed transitions first: rerun `update-bun-catalogs.py` with the same plan and
-   catalog and package selections plus `--write`. It atomically updates only selected catalog occurrences and preserves
-   their prefixes. Then use `--direct-only` for the Taze write to protect all Bun catalogs and ordinary peer
-   declarations. This mode requires Taze `>=21.3.0 <22` and rejects unsupported project or ancestor configuration before
-   writes.
+6. For Bun catalogs, apply the previewed transitions first. Run `update-bun-catalogs.py` with the same accepted plan,
+   catalog and package selections, and `--write`. For a nonempty direct plan, use the accepted-plan writer.
 
    ```sh
-   bash <skill-dir>/scripts/run-taze.sh --write --direct-only --include package-a,package-b
+   bash <skill-dir>/scripts/run-taze.sh --write --accepted-plan <accepted-direct.json> --include package-a,package-b
    ```
 
-   For repositories without Bun catalogs, omit `--direct-only`.
+   This write preserves Bun catalogs and public peer ranges. It checks every accepted transition against a fresh scan
+   before writing. If a candidate changed, refresh the plan and review the changed transition before retrying. This
+   writer requires Taze `>=21.3.0 <22`. If the Taze version or the project configuration is unsupported, use
+   [Targeted Manifest Edits](references/conditional-workflows.md#targeted-manifest-edits).
 
 7. Run `ni` so the repository's package manager updates its lockfile.
 
@@ -130,6 +131,7 @@ undecorated.
   and frozen install control resolution.
 - Package arguments constrain both scan and write phases.
 - The same maturity-period policy applies to scan and write.
+- Manifest writes require an accepted package, current range, and target range.
 - Bun catalog preview and write use the same accepted plan, catalog selection, and package set. Stale plans never write.
 - Peer declarations describe supported consumer versions. They are not installed versions. Preserve public peer ranges
   unless the user authorizes a contract change.

@@ -1,6 +1,6 @@
 # Conditional Workflows
 
-Read either section below only when its triggering condition in `SKILL.md` is met.
+Read a section below when its condition in `SKILL.md` is met.
 
 ## Minimum Release Age Mode
 
@@ -23,7 +23,7 @@ Taze calls this `maturityPeriod`:
 
 ```bash
 # 7-day cooldown
-taze major -r --maturity-period 7
+taze major -r --no-write --no-interactive --maturity-period 7
 ```
 
 For Bun `minimumReleaseAge`, convert seconds to whole days using a ceiling division. Example: `604800` seconds becomes
@@ -42,13 +42,12 @@ inherited age settings. If it ignores them, preserve the policy in project confi
 When the package manager config has an exclude list, pass matching Taze excludes if available:
 
 ```bash
-taze major -r --maturity-period 7 --maturity-period-exclude react,webpack
+taze major -r --no-write --no-interactive --maturity-period 7 --maturity-period-exclude react,webpack
 ```
 
-`run-taze.sh` adds these flags itself for Bun lockfile projects and rejects extra options. Taze infers them for pnpm and
-Yarn. Append the same maturity flags only to direct Taze scan and write commands. After Taze writes manifests, run the
-project package manager install as usual. The package manager remains the final enforcement layer for direct and
-transitive resolution.
+`run-taze.sh` adds these flags for Bun lockfile projects. Taze infers them for pnpm and Yarn. For a direct Taze scan,
+pass the same maturity flags. After the manifest edits, run the project's package manager install. The package manager
+enforces the age policy for direct and transitive resolution.
 
 ### Approved Release-Age Exceptions
 
@@ -64,37 +63,37 @@ floor.
 
 ## Update Bun Catalogs
 
-When the root `package.json` contains `catalog` / `catalogs`, use `scripts/update-bun-catalogs.py` with the saved Taze
-plan. Select the packages and catalogs used for installed dependencies. Use repeatable `--catalog <name>` arguments and
-`--catalog default` for the unnamed catalog. Without `--catalog`, the helper selects all catalogs for compatibility.
-Preserve catalogs used for public peer ranges. A peer range describes supported consumer versions, not an installed
-version.
+When the root `package.json` contains `catalog` or `catalogs`, use `scripts/update-bun-catalogs.py` with the accepted
+catalog plan. Select the packages and catalogs used for installed dependencies. Use repeatable `--catalog <name>`
+arguments and `--catalog default` for the unnamed catalog. Preserve catalogs used for public peer ranges.
 
 ```sh
 uv run <skill-dir>/scripts/update-bun-catalogs.py \
-  --root <repo> --plan <taze-plan.json> --include package-a,package-b \
+  --root <repo> --accepted-plan <accepted-catalogs.json> --include package-a,package-b \
   --catalog default --catalog dev
 ```
 
 Skip the helper when no selected package occurs in the selected catalogs. Preview before manifest writes. After the
-baseline passes, rerun the same command with `--write`. Then write direct dependencies:
+baseline passes, run the same command with `--write`. Then apply the accepted direct plan as described in the
+[workflow](../SKILL.md#workflow).
 
-```sh
-bash <skill-dir>/scripts/run-taze.sh --write --direct-only --include package-a,package-b
-```
+For each selected package, the catalog helper compares the full current range with the accepted rows. It writes the
+exact accepted target range and keeps the prefix. Each accepted row must match at least one entry in the selected
+catalogs. If rows give different targets for the same package and current range, narrow the plan and catalog selection.
+The helper validates all transitions before atomic replacement. Keep `catalog:` references and unselected catalog
+entries unchanged.
 
-The direct write uses the installed Taze public API and excludes every Bun catalog from writes. It also preserves
-ordinary `peerDependencies` and fixed dependencies. It retains the wrapper's package selection, recursion, concurrency,
-and Bun maturity flags. This mode requires Taze `>=21.3.0 <22` with `beforePackageWrite` support.
+## Targeted Manifest Edits
 
-The API does not expose the CLI configuration resolver. The helper therefore rejects Taze configuration files, pnpm/Yarn
-configuration files, and pnpm/Yarn package-manager declarations in the project or its ancestors. If it rejects
-configuration, stop before writing and extend the helper to honor the effective policy. Do not bypass the failure with
-native Taze catalog writes. Regenerate the lockfile after the protected write succeeds.
+The Taze API used for accepted direct writes does not expose the CLI configuration resolver. The writer rejects Taze
+config files, pnpm or Yarn config files, and pnpm or Yarn package-manager declarations in the project or its ancestors.
+Rerun `run-taze.sh --plan` with the original project and package selection. Confirm that each selected transition from
+the original scan still appears in the fresh plan. If any selected transition changed, review it before applying edits.
+For an approved alignment target below the scan candidate, also confirm that the effective project policy admits it.
 
-The catalog helper matches each selected occurrence's current value against plan rows. Different current versions can
-have different targets. Duplicate matching rows must agree on one target. Unknown catalogs, missing entries, unsupported
-selected ranges, ambiguous targets, and stale plans fail before writes. Unselected catalog values remain unchanged.
-Fixed entries marked `skip-fixed` remain unchanged. The helper validates every transition before atomic replacement and
-preserves each existing prefix. The agent owns which upgrades are accepted and whether a major migration is compatible.
-Do not manually reproduce catalog transitions or weaken a helper failure.
+Identify each matching manifest and dependency field from the scan. If you need file and field details and Taze supports
+JSON, run Taze directly with `--json --no-write`. Keep the same package filters, recursion and maturity settings. Check
+the full current value in each manifest before editing it. Set only the selected entry to its accepted target range.
+Preserve the dependency section and existing range prefix. Keep holds and public peer ranges unchanged unless the user
+approves that exact edit. Apply Bun catalog transitions through the catalog helper above. Regenerate the lockfile after
+the manifest edits.

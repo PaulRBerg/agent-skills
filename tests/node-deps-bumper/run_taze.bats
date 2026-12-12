@@ -71,6 +71,18 @@ assert_taze_args() {
   [ "$(cat "$taze_log")" = "$1" ]
 }
 
+assert_scan_args() {
+  local expected=$'major\n--force\n--no-github-actions\n--no-node-version'
+  if [[ -n "${1:-}" ]]; then
+    expected+=$'\n'"$1"
+  fi
+  expected+=$'\n--include-locked\n--no-write\n--no-interactive\n--no-install\n--no-update'
+  if [[ -n "${2:-}" ]]; then
+    expected+=$'\n'"$2"
+  fi
+  assert_taze_args "$expected"
+}
+
 @test "fails when the target has no package manifest" {
   rm -f "$mock_bin/taze"
 
@@ -113,7 +125,7 @@ assert_taze_args() {
   run "$helper" --include eslint,react --concurrency 4 "$project"
 
   [ "$status" -eq 0 ]
-  assert_taze_args $'major\n--force\n--no-github-actions\n--no-node-version\n-r\n--include\neslint,react\n--concurrency\n4\n--include-locked'
+  assert_scan_args $'-r\n--include\neslint,react\n--concurrency\n4'
 }
 
 @test "uses pnpm workspace files to enable recursive scans" {
@@ -123,7 +135,7 @@ assert_taze_args() {
   run "$helper" "$project"
 
   [ "$status" -eq 0 ]
-  assert_taze_args $'major\n--force\n--no-github-actions\n--no-node-version\n-r\n--include-locked'
+  assert_scan_args '-r'
 }
 
 @test "requires an explicit selection before writing and forbids plan and write together" {
@@ -155,7 +167,7 @@ EOF
   run "$helper" "$project"
 
   [ "$status" -eq 0 ]
-  assert_taze_args $'major\n--force\n--no-github-actions\n--no-node-version\n--maturity-period\n2\n--maturity-period-exclude\nreact,@types/node\n--include-locked'
+  assert_scan_args $'--maturity-period\n2\n--maturity-period-exclude\nreact,@types/node'
 }
 
 @test "does not pass unsupported Bun maturity exclusions" {
@@ -170,7 +182,7 @@ EOF
   run "$helper" "$project"
 
   [ "$status" -eq 0 ]
-  assert_taze_args $'major\n--force\n--no-github-actions\n--no-node-version\n--maturity-period\n1\n--include-locked'
+  assert_scan_args $'--maturity-period\n1'
 }
 
 @test "inherits global Bun policy and multiline exclusions for both scan and write" {
@@ -188,7 +200,7 @@ EOF
 
   run "$helper" --include react "$project"
   [ "$status" -eq 0 ]
-  assert_taze_args $'major\n--force\n--no-github-actions\n--no-node-version\n--include\nreact\n--maturity-period\n7\n--maturity-period-exclude\nreact,@types/node\n--include-locked'
+  assert_scan_args $'--include\nreact\n--maturity-period\n7\n--maturity-period-exclude\nreact,@types/node'
 
   printf '%s\n' '[install]' 'linker = "hoisted"' >"$project/bunfig.toml"
   run "$helper" --write --include react "$project"
@@ -212,17 +224,17 @@ EOF
 
   run "$helper" "$project"
   [ "$status" -eq 0 ]
-  assert_taze_args $'major\n--force\n--no-github-actions\n--no-node-version\n--maturity-period\n7\n--include-locked'
+  assert_scan_args $'--maturity-period\n7'
 
   printf '%s\n' '[install]' 'minimumReleaseAge = 90000' >"$project/bunfig.toml"
   run "$helper" "$project"
   [ "$status" -eq 0 ]
-  assert_taze_args $'major\n--force\n--no-github-actions\n--no-node-version\n--maturity-period\n2\n--maturity-period-exclude\nreact\n--include-locked'
+  assert_scan_args $'--maturity-period\n2\n--maturity-period-exclude\nreact'
 
   printf '%s\n' '[install]' 'minimumReleaseAge = 0' >"$project/bunfig.toml"
   run "$helper" "$project"
   [ "$status" -eq 0 ]
-  assert_taze_args $'major\n--force\n--no-github-actions\n--no-node-version\n--include-locked'
+  assert_scan_args
 }
 
 @test "does not apply user Bun policy to other package managers" {
@@ -231,7 +243,7 @@ EOF
 
   run "$helper" "$project"
   [ "$status" -eq 0 ]
-  assert_taze_args $'major\n--force\n--no-github-actions\n--no-node-version\n--include-locked'
+  assert_scan_args
   [ ! -e "$uv_log" ]
 }
 
@@ -241,7 +253,7 @@ EOF
 
   run "$helper" "$project"
   [ "$status" -eq 0 ]
-  assert_taze_args $'major\n--force\n--no-github-actions\n--no-node-version\n--include-locked'
+  assert_scan_args
 }
 
 @test "invalid Bun policy fails before Taze without exposing config contents" {
@@ -271,11 +283,21 @@ EOF
 
   [ "$status" -eq 0 ]
   [ "$output" = '{"updates":[]}' ]
-  assert_taze_args $'major\n--force\n--no-github-actions\n--no-node-version\n--include\nreact\n--include-locked\n--no-group\n--no-timediff\n--no-nodecompat\n--sort\nname-asc'
+  assert_scan_args $'--include\nreact' $'--no-group\n--no-timediff\n--no-nodecompat\n--sort\nname-asc'
   [ "$(sed -n '1p' "$uv_log")" = 'run' ]
   [ "$(sed -n '2p' "$uv_log")" = "$repo_root/skills/node-deps-bumper/scripts/parse-taze-plan.py" ]
   [ "$(sed -n '3p' "$uv_log")" = '--input' ]
   [ -n "$(sed -n '4p' "$uv_log")" ]
+}
+
+@test "plan mode requests table output from Taze versions with a JSON option" {
+  write_package_json '{"name":"fixture"}'
+  printf '%s\n' '  --json  output update info as JSON' >"$taze_help"
+
+  run "$helper" --plan "$project"
+
+  [ "$status" -eq 0 ]
+  grep -Fxq -- '--no-json' "$taze_log"
 }
 
 @test "plan mode reports taze failures instead of discarding captured output" {
@@ -303,4 +325,21 @@ MOCK
   run "$helper" --direct-only --write --include react --concurrency 3 "$project"
   [ "$status" -eq 0 ]
   assert_taze_args "$repo_root/skills/node-deps-bumper/scripts/write-taze-direct.mjs"$'\n'"$mock_bin/taze"$'\nmajor\n--force\n--no-github-actions\n--no-node-version\n-r\n--include\nreact\n--concurrency\n3\n--maturity-period\n7\n--write'
+}
+
+@test "accepted plan routes writes to the API helper and resolves paths before changing directory" {
+  write_package_json '{"name":"fixture"}'
+  cd "$BATS_TEST_TMPDIR"
+  run "$helper" --accepted-plan 'accepted plan.json' --include react "$project"
+  [ "$status" -eq 64 ]
+  [[ "$output" == *'--accepted-plan requires --write'* ]]
+
+  cat >"$mock_bin/node" <<'MOCK'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >"$TAZE_LOG"
+MOCK
+  chmod 755 "$mock_bin/node"
+  run "$helper" --write --accepted-plan 'accepted plan.json' --include react "$project"
+  [ "$status" -eq 0 ]
+  assert_taze_args "$repo_root/skills/node-deps-bumper/scripts/write-taze-direct.mjs"$'\n'"$mock_bin/taze"$'\nmajor\n--force\n--no-github-actions\n--no-node-version\n--include\nreact\n--write\n--accepted-plan\n'"$PWD/accepted plan.json"
 }

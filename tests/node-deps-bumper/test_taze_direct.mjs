@@ -70,6 +70,127 @@ test("refuses unknown options, missing selection and resolution failures", async
   );
 });
 
+test("accepted plans apply only matching transitions across manifests", async () => {
+  const react = {
+    name: "react",
+    currentVersion: "^19.0.0",
+    targetVersion: "^19.1.0",
+    source: "dependencies",
+    update: true,
+  };
+  const kept = {
+    name: "pnpm",
+    currentVersion: "^10.0.0",
+    targetVersion: "^11.0.0",
+    source: "packageManager",
+    update: true,
+  };
+  const root = { type: "package.json", relative: "package.json", resolved: [react, kept] };
+  const workspace = { type: "package.json", resolved: [{ ...react, currentVersion: "^18.0.0" }] };
+  const catalog = { type: "bun-workspace", resolved: [{ ...react }] };
+  const writes = [];
+  const api = {
+    async CheckPackages(options) {
+      assert.equal(options.write, false);
+      return { packages: [root, workspace, catalog] };
+    },
+    async loadPackage(relative) {
+      assert.equal(relative, "package.json");
+      return [root];
+    },
+    async writePackage(pkg, options) {
+      writes.push(pkg);
+      assert.deepEqual(options.depFields, { peerDependencies: false, dependencies: true, packageManager: false });
+      assert.deepEqual(options.addons, []);
+    },
+  };
+  const options = directOptions(["--include", "react", "--accepted-plan", "/tmp/plan with spaces.json"], "/fixture");
+  assert.equal(options.acceptedPlan, "/tmp/plan with spaces.json");
+  await writeDirect(api, options, { updates: [{ package: "react", current: "^19.0.0", available: "^19.1.0" }] });
+  assert.deepEqual(writes, [root]);
+  assert.equal(react.update, true);
+  assert.equal(kept.update, false);
+  assert.equal(workspace.resolved[0].update, false);
+});
+
+test("stale accepted targets abort all direct writes after a rescan", async () => {
+  const options = directOptions(["--include", "react,effect"], "/fixture");
+  await assert.rejects(
+    writeDirect(
+      {
+        async CheckPackages() {
+          return {
+            packages: [
+              {
+                type: "package.json",
+                resolved: [
+                  {
+                    name: "effect",
+                    currentVersion: "^3.0.0",
+                    targetVersion: "^3.1.0",
+                    source: "dependencies",
+                    update: true,
+                  },
+                  {
+                    name: "react",
+                    currentVersion: "^19.0.0",
+                    targetVersion: "^19.2.0",
+                    source: "dependencies",
+                    update: true,
+                  },
+                ],
+              },
+            ],
+          };
+        },
+        async writePackage() {
+          assert.fail("a partial write occurred before rejecting the stale plan");
+        },
+        async loadPackage() {
+          assert.fail("the stale target should fail before manifest reloads");
+        },
+      },
+      options,
+      {
+        updates: [
+          { package: "effect", current: "^3.0.0", available: "^3.1.0" },
+          { package: "react", current: "^19.0.0", available: "^19.1.0" },
+        ],
+      },
+    ),
+    /stale or inapplicable accepted update for react/,
+  );
+});
+
+test("accepted writes refuse a manifest changed during registry resolution", async () => {
+  const pkg = {
+    type: "package.json",
+    relative: "package.json",
+    raw: { dependencies: { react: "^19.0.0" } },
+    resolved: [
+      { name: "react", currentVersion: "^19.0.0", targetVersion: "^19.1.0", source: "dependencies", update: true },
+    ],
+  };
+  await assert.rejects(
+    writeDirect(
+      {
+        async CheckPackages() {
+          return { packages: [pkg] };
+        },
+        async loadPackage() {
+          return [{ ...pkg, raw: { dependencies: { react: "^19.0.1" } } }];
+        },
+        async writePackage() {
+          assert.fail("the manifest edit should be preserved");
+        },
+      },
+      directOptions(["--include", "react"], "/fixture"),
+      { updates: [{ package: "react", current: "^19.0.0", available: "^19.1.0" }] },
+    ),
+    /manifest changed during Taze scan: package\.json/,
+  );
+});
+
 test("fails closed for local and ancestor configuration inputs", async () => {
   const root = await mkdtemp(join(tmpdir(), "taze-direct-config-"));
   const child = join(root, "child");

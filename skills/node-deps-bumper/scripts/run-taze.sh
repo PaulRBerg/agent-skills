@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # run-taze.sh - Run taze in non-interactive mode
 #
-# Usage: run-taze.sh [--include pkg1,pkg2] [--concurrency n] [--plan|--write [--direct-only]] [path]
+# Usage: run-taze.sh [--include pkg1,pkg2] [--concurrency n]
+#                    [--plan|--write [--accepted-plan file] [--direct-only]] [path]
 #
 # Automatically detects monorepo projects (workspaces in package.json
 # or pnpm-workspace.yaml) and enables recursive mode.
@@ -22,6 +23,7 @@ include=""
 concurrency=""
 write=false
 plan=false
+accepted_plan=""
 direct_only=false
 target_dir="."
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -56,6 +58,10 @@ while [[ $# -gt 0 ]]; do
     plan=true
     shift
     ;;
+  --accepted-plan)
+    accepted_plan="${2:?ERROR: --accepted-plan requires a value}"
+    shift 2
+    ;;
   -*)
     echo "ERROR: Unknown option: $1" >&2
     exit 64
@@ -77,6 +83,9 @@ if [[ ! -f "$target_dir/package.json" ]]; then
   exit 2
 fi
 
+if [[ -n "$accepted_plan" && "$accepted_plan" != /* ]]; then
+  accepted_plan="$PWD/$accepted_plan"
+fi
 cd "$target_dir"
 
 # Refresh registry metadata so cached scans cannot hide newly published releases. Skip the GitHub Actions and
@@ -128,11 +137,21 @@ if [[ "$direct_only" == true && "$write" != true ]]; then
   exit 64
 fi
 
+if [[ -n "$accepted_plan" && "$write" != true ]]; then
+  echo "ERROR: --accepted-plan requires --write" >&2
+  exit 64
+fi
+
+taze_help=""
+if [[ "$plan" == true || -f bun.lock || -f bun.lockb ]]; then
+  taze_help="$(taze --help 2>/dev/null || true)"
+fi
+
 # Mirror Bun's delayed-resolution policy for direct dependency candidates.
 # bunfig.toml stores seconds; Taze expects whole days.
 if [[ -f bun.lock || -f bun.lockb ]]; then
   policy_args=()
-  if taze --help 2>/dev/null | grep -q -- '--maturity-period-exclude'; then
+  if [[ "$taze_help" == *--maturity-period-exclude* ]]; then
     policy_args+=("--exclude-supported")
   fi
   # Parse TOML rather than lines: lists may span lines and local keys override global keys.
@@ -147,13 +166,20 @@ fi
 if [[ "$write" == true ]]; then
   taze_args+=("--write")
 else
-  # Scan all available updates, including fixed versions (no ^ or ~).
-  taze_args+=("--include-locked")
+  # Override project write and install settings for scans, including fixed versions.
+  taze_args+=("--include-locked" "--no-write" "--no-interactive" "--no-install" "--no-update")
 fi
 
-if [[ "$direct_only" == true ]]; then
+if [[ "$direct_only" == true || -n "$accepted_plan" ]]; then
+  if [[ -n "$accepted_plan" ]]; then
+    taze_args+=("--accepted-plan" "$accepted_plan")
+  fi
   node "$script_dir/write-taze-direct.mjs" "$(command -v taze)" "${taze_args[@]}"
 elif [[ "$plan" == true ]]; then
+  # The plan parser consumes table output even when project config requests JSON.
+  if [[ "$taze_help" == *--json* ]]; then
+    taze_args+=("--no-json")
+  fi
   plan_output="$(mktemp "${TMPDIR:-/tmp}/taze-plan.XXXXXX")"
   trap 'rm -f "$plan_output"' EXIT
   NO_COLOR=1 taze "${taze_args[@]}" --no-group --no-timediff --no-nodecompat --sort name-asc >"$plan_output" 2>&1 || {
