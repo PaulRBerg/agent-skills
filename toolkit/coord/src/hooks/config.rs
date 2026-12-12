@@ -269,8 +269,8 @@ fn remove_stale_owned_commands(
     specs: &[HookSpec],
 ) -> Result<JsoncDocument, ConfigError> {
     let owned = [format!("ai-coord hook {}", client.name()), format!("ai-coord waker {}", client.name())];
-    let mut preserved = std::collections::HashSet::new();
     loop {
+        let mut preserved = std::collections::HashSet::new();
         let hooks = hooks_object(&document).clone();
         let mut removed = false;
         'events: for event in &hooks.members {
@@ -428,6 +428,42 @@ mod tests {
         assert!(!text.contains("ai-coord waker codex"));
         assert!(!text.contains("\"async\""));
         assert!(inspect_hooks(Client::Codex, &directory.path().join("hooks.json")).ok);
+    }
+
+    #[test]
+    fn cleanup_preserves_first_valid_handler_across_jsonc_rescans() {
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("settings.jsonc");
+        fs::write(
+            &path,
+            r#"{
+  "hooks": {
+    "Stop": [{
+      "hooks": [
+        // Keep this handler as written.
+        {"type":"command","command":"ai-coord hook claude","timeout":5,"statusMessage":"first handler"},
+        {"type":"command","command":"ai-coord hook claude","timeout":99,"statusMessage":"stale handler"},
+        {"type":"command","command":"ai-coord hook claude","timeout":5,"statusMessage":"duplicate handler"},
+        {"type":"command","command":"other"},
+      ],
+    }],
+  },
+}"#,
+        )
+        .unwrap();
+
+        assert!(link_hooks(Client::Claude, &path, false, false).unwrap().changed);
+        let installed = fs::read_to_string(&path).unwrap();
+        assert!(installed.contains("// Keep this handler as written."));
+        assert!(installed.contains(
+            r#"{"type":"command","command":"ai-coord hook claude","timeout":5,"statusMessage":"first handler"}"#
+        ));
+        assert!(!installed.contains("stale handler"));
+        assert!(!installed.contains("duplicate handler"));
+        assert!(installed.contains(r#"{"type":"command","command":"other"}"#));
+        assert!(inspect_hooks(Client::Claude, &path).ok);
+        assert!(!link_hooks(Client::Claude, &path, false, false).unwrap().changed);
+        assert_eq!(fs::read_to_string(path).unwrap(), installed);
     }
 
     #[test]
