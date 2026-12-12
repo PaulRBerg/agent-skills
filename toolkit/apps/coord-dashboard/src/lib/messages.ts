@@ -20,22 +20,22 @@ export type MessagePage = {
   total: number;
 };
 
-export function orderMessages(messages: Message[]): Message[] {
+export function orderMessages(messages: readonly Message[]): Message[] {
   return messages.toSorted(
     (left, right) => right.created_at - left.created_at || left.id.localeCompare(right.id)
   );
 }
 
-export function messageRepositories(messages: Message[]): string[] {
+export function messageRepositories(messages: readonly Message[]): string[] {
   return [...new Set(messages.flatMap((message) => message.repo_root ?? []))]
     .filter((repoRoot) => repoRoot.length > 0)
     .toSorted((left, right) => left.localeCompare(right));
 }
 
-export function filterMessages(messages: Message[], filters: MessageFilters): Message[] {
+export function filterMessages(messages: readonly Message[], filters: MessageFilters): Message[] {
   const query = filters.query.trim().toLowerCase();
 
-  return orderMessages(messages).filter((message) => {
+  return messages.filter((message) => {
     const acknowledged = message.acknowledged_at !== null;
     if (filters.status === "unread" && acknowledged) {
       return false;
@@ -73,7 +73,7 @@ export function filterMessages(messages: Message[], filters: MessageFilters): Me
 }
 
 export function paginateMessages(
-  messages: Message[],
+  messages: readonly Message[],
   requestedPage: number,
   pageSize = MESSAGE_PAGE_SIZE
 ): MessagePage {

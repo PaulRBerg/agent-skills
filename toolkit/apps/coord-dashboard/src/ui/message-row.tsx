@@ -22,15 +22,9 @@ type MessageRowProps = {
   compact?: boolean;
   message: Message;
   now: number;
-  showRepository?: boolean;
 };
 
-export function MessageRow({
-  compact = false,
-  message,
-  now,
-  showRepository = false,
-}: MessageRowProps) {
+export function MessageRow({ compact = false, message, now }: MessageRowProps) {
   const acknowledged = message.acknowledged_at !== null;
   const senderLabel = messageEndpointName(message.sender_callsign, message.sender_session_id);
   const recipientLabel = messageEndpointName(
@@ -62,7 +56,7 @@ export function MessageRow({
           <span className="block wrap-anywhere">{recipientLabel}</span>
         </AnimatedValue>
       </div>
-      {showRepository && message.repo_root ? (
+      {message.repo_root ? (
         <p
           className="mt-1 truncate font-mono text-[11px]/5 text-muted"
           title={displayPath(message.repo_root)}

@@ -9,6 +9,7 @@ import { subscribeToSnapshots } from "@/lib/api.js";
 import type { ConnectionState } from "@/lib/api.js";
 import { countFindings } from "@/lib/findings.js";
 import { groupSnapshotByRepo } from "@/lib/group.js";
+import { orderMessages } from "@/lib/messages.js";
 import type { Snapshot } from "@/lib/types.js";
 import { ApiErrorState, EmptySessions } from "@/ui/empty-error-states.js";
 import { FindingsPanel } from "@/ui/findings-panel.js";
@@ -67,6 +68,7 @@ export function App() {
   );
 
   const lanes = snapshot ? groupSnapshotByRepo(snapshot) : [];
+  const orderedMessages = snapshot ? orderMessages(snapshot.messages) : [];
   const unresolvedCount = snapshot ? countFindings(snapshot.findings).unresolved : 0;
 
   return (
@@ -170,7 +172,7 @@ export function App() {
 
                     <aside className="min-w-0 xl:sticky xl:top-6">
                       <MessagesPreview
-                        messages={snapshot.messages}
+                        messages={orderedMessages}
                         now={now}
                         // activateOnFocus makes focusing the tab also select it and update the URL.
                         onOpenMessages={() => messagesTabRef.current?.focus()}
@@ -192,7 +194,7 @@ export function App() {
                   hidden={activeTab !== "messages"}
                   className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
                 >
-                  <MessagesFeed messages={snapshot.messages} now={now} />
+                  <MessagesFeed messages={orderedMessages} now={now} />
                 </Tabs.Panel>
               </>
             ) : null}

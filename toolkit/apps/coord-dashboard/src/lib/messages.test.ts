@@ -24,23 +24,27 @@ function message(id: string, createdAt: number, overrides: Partial<Message> = {}
 }
 
 describe("orderMessages", () => {
-  test("sorts newest first without mutating the snapshot order", () => {
-    const messages = Array.from({ length: 7 }, (_, index) => message(String(index), index));
+  test("sorts newest first with an ascending ID tie-break and preserves the snapshot order", () => {
+    const messages = [message("older", 1), message("b", 2), message("a", 2), message("latest", 3)];
 
-    expect(orderMessages(messages).map(({ id }) => id)).toEqual([
-      "6",
-      "5",
-      "4",
-      "3",
-      "2",
-      "1",
-      "0",
-    ]);
-    expect(messages.map(({ id }) => id)).toEqual(["0", "1", "2", "3", "4", "5", "6"]);
+    expect(orderMessages(messages).map(({ id }) => id)).toEqual(["latest", "a", "b", "older"]);
+    expect(messages.map(({ id }) => id)).toEqual(["older", "b", "a", "latest"]);
   });
 });
 
 describe("filterMessages", () => {
+  test("preserves input order while filtering", () => {
+    const messages = [
+      message("older", 1),
+      message("acknowledged", 2, { acknowledged_at: 4 }),
+      message("newer", 3),
+    ];
+
+    expect(
+      filterMessages(messages, { query: "", repoRoot: null, status: "unread" }).map(({ id }) => id)
+    ).toEqual(["older", "newer"]);
+  });
+
   test("combines text, repository, and acknowledgement filters", () => {
     const messages = [
       message("unread-alpha", 3, { text: "Deploy dashboard motion" }),

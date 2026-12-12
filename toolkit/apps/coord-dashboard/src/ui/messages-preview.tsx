@@ -1,7 +1,6 @@
 import { ArrowRight, MessageSquareText } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 
-import { orderMessages } from "@/lib/messages.js";
 import type { Message } from "@/lib/types.js";
 import { AnimatedValue } from "@/ui/animated-value.js";
 import { MessageRow } from "@/ui/message-row.js";
@@ -9,13 +8,13 @@ import { MessageRow } from "@/ui/message-row.js";
 const PREVIEW_SIZE = 5;
 
 type MessagesPreviewProps = {
-  messages: Message[];
+  messages: readonly Message[];
   now: number;
   onOpenMessages: () => void;
 };
 
 export function MessagesPreview({ messages, now, onOpenMessages }: MessagesPreviewProps) {
-  const latestMessages = orderMessages(messages).slice(0, PREVIEW_SIZE);
+  const latestMessages = messages.slice(0, PREVIEW_SIZE);
   const unreadCount = messages.filter((message) => message.acknowledged_at === null).length;
 
   return (
@@ -43,7 +42,7 @@ export function MessagesPreview({ messages, now, onOpenMessages }: MessagesPrevi
           <ol className="divide-y divide-line-muted">
             <AnimatePresence initial={false} mode="popLayout">
               {latestMessages.map((message) => (
-                <MessageRow compact key={message.id} message={message} now={now} showRepository />
+                <MessageRow compact key={message.id} message={message} now={now} />
               ))}
             </AnimatePresence>
           </ol>

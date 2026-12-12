@@ -30,7 +30,7 @@ const statusFilters: {
 ];
 
 type MessagesFeedProps = {
-  messages: Message[];
+  messages: readonly Message[];
   now: number;
 };
 
@@ -166,7 +166,7 @@ export function MessagesFeed({ messages, now }: MessagesFeedProps) {
           <ol className="divide-y divide-line">
             <AnimatePresence initial={false} mode="popLayout">
               {messagePage.items.map((message) => (
-                <MessageRow key={message.id} message={message} now={now} showRepository />
+                <MessageRow key={message.id} message={message} now={now} />
               ))}
             </AnimatePresence>
           </ol>
