@@ -211,6 +211,31 @@ class SweepCoreTests(unittest.TestCase):
         self.assertEqual(disagreed["result"], "unknown")
         self.assertFalse(disagreed["quorum"]["agreement"])
 
+    def test_empty_history_requires_complete_zero_state(self) -> None:
+        for quorum in (1, 2):
+            plan = MODULE.build_plan(spec(quorum=quorum, providers=quorum))
+            self.assertEqual(MODULE.evaluate(plan, responses(plan))["result"], "negative")
+            for channel in ("nonce", "native-balance"):
+                with self.subTest(quorum=quorum, missing=channel):
+                    payload = responses(plan)
+                    del payload["state"][channel]
+                    result = MODULE.evaluate(plan, payload)
+                    self.assertEqual(result["result"], "unknown")
+                    self.assertEqual(result["coverage"], "partial")
+                    self.assertEqual([gap["channel"] for gap in result["gaps"]], [channel])
+                    self.assertIs(result["quorum"]["agreement"], True if quorum == 2 else None)
+                    self.assertTrue(all(vote["complete"] for vote in result["quorum"]["providers"]))
+
+    def test_positive_history_quorum_survives_missing_state(self) -> None:
+        plan = MODULE.build_plan(spec(quorum=2, providers=2))
+        transfers = {"tokentx": [row("tokentx")]}
+        payload = responses(plan, {"p1": transfers, "p2": transfers})
+        del payload["state"]["nonce"]
+        result = MODULE.evaluate(plan, payload)
+        self.assertEqual(result["result"], "positive")
+        self.assertEqual(result["coverage"], "partial")
+        self.assertTrue(result["quorum"]["agreement"])
+
     def test_conformance_validators(self) -> None:
         fixture_dir = SCRIPT.parent.parent / "fixtures"
         import json

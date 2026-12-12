@@ -291,11 +291,11 @@ def evaluate(plan: Any, responses: Any) -> dict[str, Any]:
                 "blockHash": checkpoint["blockHash"],
             }
 
+    zero_state = state_values.get("nonce") == state_values.get("native-balance") == 0
     zero_shortcut = (
         profile == "bootstrap-discovery"
         and plan.get("chain", {}).get("accountActivityModel") == "ethereum-eoa"
-        and state_values.get("nonce") == 0
-        and state_values.get("native-balance") == 0
+        and zero_state
     )
     history_required = [channel for channel in required if channel in HISTORY_CHANNELS]
     if zero_shortcut:
@@ -421,8 +421,10 @@ def evaluate(plan: Any, responses: Any) -> dict[str, Any]:
                 agreement = len(keys) == 1
                 if agreement:
                     result, earliest = "positive", selected[0]["earliest"]
-            elif all(vote["complete"] and not vote["positive"] for vote in selected):
-                agreement, result = True, "negative"
+            elif not any(vote["positive"] for vote in selected):
+                agreement = True
+                if zero_state:
+                    result = "negative"
             else:
                 agreement = False
         if agreement is False:
