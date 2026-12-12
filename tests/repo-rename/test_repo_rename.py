@@ -183,6 +183,19 @@ class RepoRenameTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((destination / "README.md").read_text(), "old-repo\n")
 
+    def test_apply_preserves_existing_sibling_temp_path(self) -> None:
+        sibling = self.repo / ".README.md.repo-rename.tmp"
+        sibling.write_text("keep this file\n")
+        subprocess.run(["git", "add", sibling.name], cwd=self.repo, check=True)
+        subprocess.run(["git", "commit", "-qm", "sibling fixture"], cwd=self.repo, check=True)
+
+        result = self.run_script("new-repo", "--apply", "--confirm", "owner/old-repo->owner/new-repo")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        destination = self.root / "new-repo"
+        self.assertEqual((destination / sibling.name).read_text(), "keep this file\n")
+        self.assertEqual((destination / "README.md").read_text(), "new-repo\n")
+
     def test_move_failure_restores_source_and_removes_created_parents(self) -> None:
         subprocess.run(["git", "remote", "remove", "origin"], cwd=self.repo, check=True)
         destination = self.root / "work" / "apps" / "old-repo"
@@ -193,16 +206,84 @@ class RepoRenameTests(unittest.TestCase):
         with patch.dict(os.environ, self.env, clear=True):
             plan = HELPER.preflight(str(self.repo), str(destination))
         with (
+            patch.object(HELPER.tempfile, "tempdir", self.root),
             patch.object(HELPER.os, "replace", side_effect=OSError("injected write failure")),
             self.assertRaisesRegex(HELPER.RenameError, "rollback completed"),
         ):
             HELPER.apply(plan)
         self.assertEqual(readme.read_text(), old_text)
         self.assertFalse(destination.parent.parent.exists())
+        self.assertEqual(list(self.root.glob("repo-rename-rollback-*")), [])
         status = subprocess.run(
             ["git", "status", "--porcelain"], cwd=self.repo, text=True, capture_output=True, check=True
         )
         self.assertEqual(status.stdout, "")
+
+    def test_rename_cleans_backups_only_after_origin_is_restored(self) -> None:
+        extra = self.repo / "zzz.md"
+        extra.write_text("old-repo\n")
+        subprocess.run(["git", "add", extra.name], cwd=self.repo, check=True)
+        subprocess.run(["git", "commit", "-qm", "second replacement fixture"], cwd=self.repo, check=True)
+        with patch.dict(os.environ, self.env, clear=True), contextlib.chdir(self.repo):
+            plan = HELPER.preflight("new-repo")
+        real_replace = os.replace
+        real_run = HELPER.run
+
+        def fail_second_replacement(source: Path, target: Path) -> None:
+            if target.name == extra.name:
+                raise OSError("injected write failure")
+            real_replace(source, target)
+
+        def fail_origin_restore(*args: str, cwd: Path | None = None) -> str:
+            if args == ("git", "remote", "set-url", "origin", plan["old_remote"]):
+                raise HELPER.RenameError("injected origin failure")
+            return real_run(*args, cwd=cwd)
+
+        for fail_origin in (False, True):
+            with self.subTest(fail_origin=fail_origin):
+                with (
+                    patch.dict(os.environ, self.env, clear=True),
+                    patch.object(HELPER.tempfile, "tempdir", self.root),
+                    patch.object(HELPER.os, "replace", side_effect=fail_second_replacement),
+                    patch.object(HELPER, "run", side_effect=fail_origin_restore if fail_origin else real_run),
+                    self.assertRaises(HELPER.RenameError) as failure,
+                ):
+                    HELPER.apply(plan)
+
+                self.assertEqual((self.repo / "README.md").read_text(), "old-repo\n")
+                self.assertEqual(list(self.repo.glob(".repo-rename-*")), [])
+                backup_dirs = list(self.root.glob("repo-rename-rollback-*"))
+                origin = real_run("git", "remote", "get-url", "origin", cwd=self.repo)
+                if fail_origin:
+                    self.assertIn("rollback incomplete: restore origin", str(failure.exception))
+                    self.assertEqual(len(backup_dirs), 1)
+                    self.assertIn(f"Backups retained at {backup_dirs[0]}", str(failure.exception))
+                    self.assertEqual((backup_dirs[0] / "0").read_text(), "old-repo\n")
+                    self.assertEqual(origin, plan["new_remote"])
+                else:
+                    self.assertIn("rollback completed", str(failure.exception))
+                    self.assertEqual(backup_dirs, [])
+                    self.assertEqual(origin, plan["old_remote"])
+
+    def test_rename_restores_origin_at_destination_if_source_becomes_occupied(self) -> None:
+        with patch.dict(os.environ, self.env, clear=True), contextlib.chdir(self.repo):
+            plan = HELPER.preflight("new-repo")
+
+        def occupy_source_and_fail(source: Path, target: Path) -> None:
+            self.repo.mkdir()
+            (self.repo / "keep").touch()
+            raise OSError("injected write failure")
+
+        with (
+            patch.dict(os.environ, self.env, clear=True),
+            patch.object(HELPER.tempfile, "tempdir", self.root),
+            patch.object(HELPER.os, "replace", side_effect=occupy_source_and_fail),
+            self.assertRaisesRegex(HELPER.RenameError, "rollback incomplete: restore repository folder"),
+        ):
+            HELPER.apply(plan)
+
+        self.assertTrue((self.repo / "keep").is_file())
+        self.assertEqual(HELPER.run("git", "remote", "get-url", "origin", cwd=plan["new_root"]), plan["old_remote"])
 
     def test_claude_move_failure_restores_files_in_place(self) -> None:
         subprocess.run(["git", "remote", "remove", "origin"], cwd=self.repo, check=True)

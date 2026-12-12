@@ -410,6 +410,7 @@ def apply(plan: dict[str, object]) -> dict[str, object]:
 
     backup_dir = Path(tempfile.mkdtemp(prefix="repo-rename-rollback-"))
     backups: dict[Path, Path] = {}
+    updated: list[Path] = []
     github_done = remote_done = repo_moved = claude_moved = False
     created_parents: list[Path] = []
     rollback_errors: list[str] = []
@@ -436,31 +437,23 @@ def apply(plan: dict[str, object]) -> dict[str, object]:
         for item in replacements:
             target = moved_path(item.path, plan)
             data, _ = replace_pairs(target.read_bytes(), item.pairs)
-            temp = target.with_name(f".{target.name}.repo-rename.tmp")
+            fd, name = tempfile.mkstemp(prefix=".repo-rename-", dir=target.parent)
+            temp = Path(name)
             try:
-                temp.write_bytes(data)
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(data)
                 shutil.copymode(target, temp)
                 os.replace(temp, target)
+                updated.append(item.path)
             finally:
                 temp.unlink(missing_ok=True)
-
-        shutil.rmtree(backup_dir)
-        return {
-            "mode": "apply",
-            "status": "success",
-            "repo": plan["new_repo"],
-            "root": str(new_root),
-            "remote": plan["new_remote"],
-            "files_updated": len(replacements),
-            "codex_resume": plan["codex_resume"],
-        }
     except Exception as error:
-        for original, backup in backups.items():
+        for original in updated:
             try:
-                target = moved_path(original, {**plan, "move_claude": claude_moved}) if repo_moved else original
+                target = moved_path(original, plan)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(backup, target)
-            except Exception as rollback_error:  # pragma: no cover - best effort reporting
+                shutil.copy2(backups[original], target)
+            except Exception as rollback_error:
                 rollback_errors.append(f"restore {original}: {rollback_error}")
         if claude_moved:
             try:
@@ -473,9 +466,9 @@ def apply(plan: dict[str, object]) -> dict[str, object]:
                 repo_moved = False
             except Exception as rollback_error:
                 rollback_errors.append(f"restore repository folder: {rollback_error}")
-        rollback_cwd = old_root if old_root.exists() else new_root
         if remote_done:
             try:
+                rollback_cwd = new_root if repo_moved else old_root
                 run("git", "remote", "set-url", "origin", str(plan["old_remote"]), cwd=rollback_cwd)
             except Exception as rollback_error:
                 rollback_errors.append(f"restore origin: {rollback_error}")
@@ -492,9 +485,28 @@ def apply(plan: dict[str, object]) -> dict[str, object]:
         detail = f"apply failed: {error}"
         if rollback_errors:
             detail += "; rollback incomplete: " + "; ".join(rollback_errors)
+            detail += f". Backups retained at {backup_dir}"
         else:
             detail += "; rollback completed"
+            try:
+                shutil.rmtree(backup_dir)
+            except OSError as cleanup_error:
+                detail += f". Cannot remove backup directory {backup_dir}: {cleanup_error}"
         raise RenameError(detail) from error
+
+    try:
+        shutil.rmtree(backup_dir)
+    except OSError as error:
+        raise RenameError(f"rename applied. Cannot remove backup directory {backup_dir}: {error}") from error
+    return {
+        "mode": "apply",
+        "status": "success",
+        "repo": plan["new_repo"],
+        "root": str(new_root),
+        "remote": plan["new_remote"],
+        "files_updated": len(replacements),
+        "codex_resume": plan["codex_resume"],
+    }
 
 
 def main() -> int:
