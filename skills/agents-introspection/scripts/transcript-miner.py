@@ -38,6 +38,7 @@ from transcript_common import (
     keyword_matcher,
     keywords_present_in_lines,
     normalize_path,
+    parse_jsonl_lines,
     parse_utc_timestamp,
     raw_prescan_eligible,
     read_codex_metadata_head,
@@ -343,15 +344,10 @@ def mine_codex_sessions(
         coverage[owner]["codex_candidates"] += 1
         coverage[owner]["structurally_matched"] += 1
         title_hint = title_for_codex_path(path, codex_index)
-        if raw_prescan_eligible(keywords) and not title_already_matches(title_hint, keywords):
-            raw_lines = list(read_raw_lines_sampled(path))
-            mark_content_only_mentions_raw(raw_lines, owner, projects, coverage)
-            if not keywords_present_in_lines(raw_lines, keywords):
-                continue
-            records = list(read_jsonl_sampled(path))
-        else:
-            records = list(read_jsonl_sampled(path))
-            mark_content_only_mentions(records, owner, projects, coverage)
+        prescan = raw_prescan_eligible(keywords) and not title_already_matches(title_hint, keywords)
+        records = read_mining_records(path, owner, projects, coverage, keywords, prescan=prescan)
+        if records is None:
+            continue
         summary = summarize_records(
             path,
             source="codex",
@@ -580,15 +576,10 @@ def mine_claude_sessions(
         history_messages = deduplicate_messages(record["display"] for record in history_records if record["display"])
         if keywords and history_records and not count_keywords(history_messages, keywords):
             continue
-        if not history_records and raw_prescan_eligible(keywords):
-            raw_lines = list(read_raw_lines_sampled(path))
-            mark_content_only_mentions_raw(raw_lines, owner, projects, coverage)
-            if not keywords_present_in_lines(raw_lines, keywords):
-                continue
-            records = list(read_jsonl_sampled(path))
-        else:
-            records = list(read_jsonl_sampled(path))
-            mark_content_only_mentions(records, owner, projects, coverage)
+        prescan = not history_records and raw_prescan_eligible(keywords)
+        records = read_mining_records(path, owner, projects, coverage, keywords, prescan=prescan)
+        if records is None:
+            continue
         summary = summarize_records(
             path,
             source="claude",
@@ -806,9 +797,25 @@ def apply_excerpt_budget(sessions: list[SessionSummary], max_bytes: int) -> bool
     return truncated
 
 
-def mark_content_only_mentions(
-    records: list[Any], owner: Path, projects: list[Path], coverage: dict[Path, dict[str, Any]]
-) -> None:
+def read_mining_records(
+    path: Path,
+    owner: Path,
+    projects: list[Path],
+    coverage: dict[Path, dict[str, Any]],
+    keywords: list[str],
+    *,
+    prescan: bool,
+) -> list[Any] | None:
+    if prescan:
+        lines = list(read_raw_lines_sampled(path))
+        for project in projects:
+            if project != owner and any(str(project) in line for line in lines):
+                coverage[project]["content_only_project_mentions_ignored"] += 1
+        if not keywords_present_in_lines(lines, keywords):
+            return None
+        return list(parse_jsonl_lines(lines))
+
+    records = list(read_jsonl_sampled(path))
     strings: list[str] | None = None
     for project in projects:
         if project == owner:
@@ -817,14 +824,7 @@ def mark_content_only_mentions(
             strings = list(extract_strings(records))
         if any(str(project) in text for text in strings):
             coverage[project]["content_only_project_mentions_ignored"] += 1
-
-
-def mark_content_only_mentions_raw(
-    lines: list[str], owner: Path, projects: list[Path], coverage: dict[Path, dict[str, Any]]
-) -> None:
-    for project in projects:
-        if project != owner and any(str(project) in line for line in lines):
-            coverage[project]["content_only_project_mentions_ignored"] += 1
+    return records
 
 
 def mark_ambiguous(coverage: dict[Path, dict[str, Any]], projects: Iterable[Path]) -> None:

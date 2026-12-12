@@ -305,10 +305,7 @@ def fits_full_read(path: Path) -> bool:
 def read_jsonl(path: Path) -> Iterable[Any]:
     try:
         with open_text(path) as handle:
-            for line in handle:
-                item = parse_jsonl_line(line)
-                if item is not None:
-                    yield item
+            yield from parse_jsonl_lines(handle)
     except READ_ERRORS:
         return
 
@@ -316,10 +313,7 @@ def read_jsonl(path: Path) -> Iterable[Any]:
 def read_jsonl_head(path: Path) -> Iterable[Any]:
     try:
         with open_text(path) as handle:
-            for _, line in zip(range(METADATA_HEAD_RECORDS), handle):
-                item = parse_jsonl_line(line)
-                if item is not None:
-                    yield item
+            yield from parse_jsonl_lines(itertools.islice(handle, METADATA_HEAD_RECORDS))
     except READ_ERRORS:
         return
 
@@ -342,78 +336,38 @@ def read_codex_metadata_head(path: Path) -> Iterable[Any]:
 
 
 def read_jsonl_sampled(path: Path) -> Iterable[Any]:
-    try:
-        if fits_full_read(path):
-            yield from read_jsonl(path)
-            return
-    except READ_ERRORS:
-        return
-    tail: deque[str] = deque(maxlen=SESSION_TAIL_RECORDS)
-    try:
-        with open_text(path) as handle:
-            for line_number, line in enumerate(handle):
-                if line_number < SESSION_HEAD_RECORDS:
-                    item = parse_jsonl_line(line)
-                    if item is not None:
-                        yield item
-                else:
-                    tail.append(line)
-    except READ_ERRORS:
-        return
-    for line in tail:
-        item = parse_jsonl_line(line)
-        if item is not None:
-            yield item
+    yield from parse_jsonl_lines(read_raw_lines_sampled(path))
 
 
 def read_jsonl_sampled_with_lines(path: Path) -> Iterable[tuple[int, Any]]:
-    try:
-        if fits_full_read(path):
-            with open_text(path) as handle:
-                for line_number, line in enumerate(handle):
-                    item = parse_jsonl_line(line)
-                    if item is not None:
-                        yield line_number, item
-            return
-    except READ_ERRORS:
-        return
-    tail: deque[tuple[int, str]] = deque(maxlen=SESSION_TAIL_RECORDS)
-    try:
-        with open_text(path) as handle:
-            for line_number, line in enumerate(handle):
-                if line_number < SESSION_HEAD_RECORDS:
-                    item = parse_jsonl_line(line)
-                    if item is not None:
-                        yield line_number, item
-                else:
-                    tail.append((line_number, line))
-    except READ_ERRORS:
-        return
-    for line_number, line in tail:
+    for line_number, line in _read_numbered_raw_lines_sampled(path):
         item = parse_jsonl_line(line)
         if item is not None:
             yield line_number, item
 
 
 def read_raw_lines_sampled(path: Path) -> Iterable[str]:
+    for _, line in _read_numbered_raw_lines_sampled(path):
+        yield line
+
+
+def _read_numbered_raw_lines_sampled(path: Path) -> Iterable[tuple[int, str]]:
     try:
-        if fits_full_read(path):
-            with open_text(path) as handle:
-                yield from handle
-            return
-    except READ_ERRORS:
-        return
-    tail: deque[str] = deque(maxlen=SESSION_TAIL_RECORDS)
-    try:
+        full_read = fits_full_read(path)
         with open_text(path) as handle:
+            if full_read:
+                yield from enumerate(handle)
+                return
+            tail: deque[str] = deque(maxlen=SESSION_TAIL_RECORDS)
+            line_number = -1
             for line_number, line in enumerate(handle):
                 if line_number < SESSION_HEAD_RECORDS:
-                    yield line
+                    yield line_number, line
                 else:
                     tail.append(line)
     except READ_ERRORS:
         return
-    yield from tail
+    yield from enumerate(tail, start=line_number + 1 - len(tail))
 
 
 def read_last_timestamp(path: Path) -> str | None:
@@ -472,6 +426,13 @@ def parse_jsonl_line(line: str) -> Any | None:
         return json.loads(line) if line.strip() else None
     except json.JSONDecodeError:
         return None
+
+
+def parse_jsonl_lines(lines: Iterable[str]) -> Iterable[Any]:
+    for line in lines:
+        item = parse_jsonl_line(line)
+        if item is not None:
+            yield item
 
 
 def parse_content_blocks(content: Any) -> tuple[list[str], Counter[str], int]:

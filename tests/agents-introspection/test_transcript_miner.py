@@ -10,12 +10,14 @@ import datetime as dt
 import json
 import os
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from compression import zstd
 
@@ -580,6 +582,26 @@ class TranscriptMinerTests(unittest.TestCase):
         self.assertEqual(names, ["rollout-both.jsonl", "rollout-packed.jsonl.zst"])
         self.assertEqual(report["since"]["codex_files_pruned_by_timestamp"], 1)
         self.assertEqual(coverage_by_project(report)[project]["codex_candidates"], 2)
+
+    def test_matching_keyword_prescan_parses_one_compressed_stream(self) -> None:
+        project = self.fixture.project("single-pass")
+        mentioned = self.fixture.project("content-only")
+        path = self.fixture.codex_session("packed", project, user=f"needle mentions {mentioned}")
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write("needle in a malformed record\n")
+        compressed = compress(path)
+        with patch.object(sys, "path", [str(MINER.parent), *sys.path]):
+            miner = runpy.run_path(str(MINER))
+        coverage = {item: miner["new_coverage"](0) for item in (project, mentioned)}
+
+        with patch.object(zstd, "open", wraps=zstd.open) as open_stream:
+            records = miner["read_mining_records"](
+                compressed, project, [project, mentioned], coverage, ["needle"], prescan=True
+            )
+
+        open_stream.assert_called_once_with(compressed, "rt", encoding="utf-8", errors="replace")
+        self.assertEqual(len(records), 2)
+        self.assertEqual(coverage[mentioned]["content_only_project_mentions_ignored"], 1)
 
     def test_large_compressed_codex_session_is_sampled_by_decompressed_size(self) -> None:
         project = self.fixture.project("compressed-large")
