@@ -141,6 +141,10 @@ case "$mode" in
       write_body v1
     fi
     ;;
+  unconditional-304)
+    write_headers 304 '' ''
+    : >"$output_file"
+    ;;
   slow)
     sleep 1
     if [ "$conditional_header" = 'If-None-Match: "v1"' ]; then
@@ -174,6 +178,7 @@ case "$mode" in
   recover-304)
     if [ "$count" -eq 1 ]; then response_code=304; else response_code=200; fi
     ;;
+  unconditional-304) response_code=304 ;;
   last-modified|normal|slow)
     if [ -n "$conditional_header" ]; then response_code=304; else response_code=200; fi
     ;;
@@ -296,6 +301,23 @@ age_manual_cache() {
   run "$helper" --refresh codex-manual
   [ "$status" -ne 0 ]
   [[ "$output" == *'forced refresh failed for codex-manual'* ]]
+}
+
+@test 'forced refresh rejects an unconditional 304 without changing the cache' {
+  run "$helper" codex-manual
+  [ "$status" -eq 0 ]
+  age_manual_cache 86401
+  cp "$cache_dir/codex-manual.meta" "$test_root/original.meta"
+  cp "$cache_dir/codex-manual.md" "$test_root/original.md"
+
+  export FAKE_CURL_MODE=unconditional-304
+  run "$helper" --refresh codex-manual
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'unexpected HTTP status for codex-manual: 304'* ]]
+  cmp -s "$test_root/original.meta" "$cache_dir/codex-manual.meta"
+  cmp -s "$test_root/original.md" "$cache_dir/codex-manual.md"
+  [ "$(cat "$fake_state/count")" -eq 2 ]
+  [ -z "$(tail -n 1 "$fake_state/requests")" ]
 }
 
 @test 'fails closed on invalid content or an unexpected redirect' {

@@ -168,6 +168,9 @@ case "$mode" in
       write_ok v1 '"v1"' 'Tue, 11 Aug 2026 08:00:00 GMT'
     fi
     ;;
+  unconditional-304)
+    write_not_modified
+    ;;
   slow)
     sleep 1
     write_normal
@@ -281,6 +284,36 @@ age_cache() {
   [[ "$output" == *'fetched openai'* ]]
   grep -Fq 'version=v2' "$cache_dir/openai-prompting.md"
   grep -Fq 'etag="v2"' "$cache_dir/openai.meta"
+}
+
+@test 'forced refresh rejects an unconditional 304 without changing the cache' {
+  run "$helper" openai
+  [ "$status" -eq 0 ]
+  age_cache openai 86401
+  cp "$cache_dir/openai.meta" "$test_root/original.meta"
+  cp "$cache_dir/openai-prompting.md" "$test_root/original.md"
+
+  export FAKE_CURL_MODE=unconditional-304
+  run "$helper" --refresh openai
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'unexpected HTTP status for openai: 304'* ]]
+  cmp -s "$test_root/original.meta" "$cache_dir/openai.meta"
+  cmp -s "$test_root/original.md" "$cache_dir/openai-prompting.md"
+  [ "$(cat "$fake_state/count")" -eq 2 ]
+  [ -z "$(tail -n 1 "$fake_state/requests")" ]
+}
+
+@test 'rejects an unconditional 304 for an older cache with no validators' {
+  run "$helper" anthropic
+  [ "$status" -eq 0 ]
+  age_cache anthropic 86401
+
+  export FAKE_CURL_MODE=unconditional-304
+  run "$helper" anthropic
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'unexpected HTTP status for anthropic: 304'* ]]
+  [ "$(cat "$fake_state/count")" -eq 2 ]
+  [ -z "$(tail -n 1 "$fake_state/requests")" ]
 }
 
 @test 'uses a recently validated cache after retrieval failure' {

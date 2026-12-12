@@ -134,6 +134,9 @@ case "$mode" in
       write_ok v1 '' 'Tue, 11 Aug 2026 08:00:00 GMT'
     fi
     ;;
+  unconditional-304)
+    write_not_modified
+    ;;
   slow)
     sleep 1
     write_normal
@@ -209,6 +212,23 @@ age_cache() {
   [[ "$output" == *'fetched specification'* ]]
   grep -Fq 'version=v2' "$cache_dir/specification.md"
   grep -Fq 'etag="v2"' "$cache_dir/specification.meta"
+}
+
+@test 'forced refresh rejects an unconditional 304 without changing the cache' {
+  run "$helper"
+  [ "$status" -eq 0 ]
+  age_cache 86401
+  cp "$cache_dir/specification.meta" "$test_root/original.meta"
+  cp "$cache_dir/specification.md" "$test_root/original.md"
+
+  export FAKE_CURL_MODE=unconditional-304
+  run "$helper" --refresh
+  [ "$status" -ne 0 ]
+  [[ "$output" == *'unexpected HTTP status for specification: 304'* ]]
+  cmp -s "$test_root/original.meta" "$cache_dir/specification.meta"
+  cmp -s "$test_root/original.md" "$cache_dir/specification.md"
+  [ "$(cat "$fake_state/count")" -eq 2 ]
+  [ -z "$(tail -n 1 "$fake_state/requests")" ]
 }
 
 @test 'uses a recently validated cache after retrieval failure' {

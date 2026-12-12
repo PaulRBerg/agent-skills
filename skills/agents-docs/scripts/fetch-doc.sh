@@ -310,19 +310,19 @@ if ! allowed_effective_url "$effective_url"; then
 fi
 
 if [ "$response_code" = 304 ]; then
-  if [ "$have_valid_cache" != true ]; then
+  if [ "$conditional" = true ]; then
+    validated_epoch=$(date -u +%s)
+    validated_utc=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+    write_metadata "$effective_url" "$current_etag" "$current_last_modified" "$validated_epoch" "$validated_utc"
+    print_success revalidated "$validated_utc" "$effective_url"
+    exit 0
+  elif [ "$have_valid_cache" != true ]; then
     if ! fetch_once false; then
       die "received 304 for unusable $artifact cache and unconditional retrieval failed"
     fi
     if ! allowed_effective_url "$effective_url"; then
       die "refused unexpected final URL for $artifact: $effective_url"
     fi
-  else
-    validated_epoch=$(date -u +%s)
-    validated_utc=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
-    write_metadata "$effective_url" "$current_etag" "$current_last_modified" "$validated_epoch" "$validated_utc"
-    print_success revalidated "$validated_utc" "$effective_url"
-    exit 0
   fi
 fi
 
