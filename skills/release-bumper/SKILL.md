@@ -80,17 +80,23 @@ tag. It does not judge importance, wording, or semantic category.
    repository. Exit `64` means invalid input. Stop on either.
 2. Require `workingTree.clean`. Do not absorb unrelated work.
 3. Resolve unknown or ambiguous package selection. An explicit user version remains single-package only. If a target's
-   `previousTags` version is below its manifest version, that version shipped untagged and the reported base is stale:
-   create the missing annotated tag on its release commit (for example `docs: release <version>`) using the observed tag
-   convention, include it in the push command, and rerun discovery. Ask only when no release commit is identifiable.
-4. Inspect each target's complete `changedFiles` and the net diff from its previous tag. Decide whether the surviving
+   `previousTags` version is below its manifest version, find the untagged version's release commit. For example, look
+   for `docs: release <version>`. Ask only when no release commit is identifiable. Use the observed tag convention for
+   the missing annotated tag.
+   - For a dry run, use the release commit as the comparison base for that target. Report the proposed tag and commit in
+     the preview.
+   - For a release, create the missing annotated tag on the release commit. Include it in the push command and rerun
+     discovery.
+4. Inspect each target's complete `changedFiles` and the net diff from its previous tag. If step 3 selected a release
+   commit as the base, get both the changed files and the net diff from that commit. Decide whether the surviving
    changes warrant a release. Runtime environments, refactors, documentation, tests, and tooling can all be relevant in
    context. Filenames never decide this.
 5. For every relevant stable target without an explicit version, choose patch, minor, or major from the consumer-facing
    change. For beta releases, let the finalizer compute the mechanical transition.
 6. Run the finalizer. Review unsatisfied workspace edges. Accept its suggestion only for a simple dependency range when
-   that policy fits. Choose peer and complex range policy explicitly. Add dependents and their agent-chosen release
-   versions, then rerun until the package set and dependency order are resolved.
+   that policy fits. Choose the policy explicitly for peers, complex ranges and any edge without a suggestion. Add
+   dependents and choose their release versions. Rerun the finalizer until the package set and dependency order are
+   resolved.
 7. For a dry run, report the ordered package/version plan, range edits, changelog/tag/commit actions, and agent-decided
    skips. Stop before writes.
 8. For a stable release, read `references/common-changelog.md` and write consumer-facing entries from the bounded net

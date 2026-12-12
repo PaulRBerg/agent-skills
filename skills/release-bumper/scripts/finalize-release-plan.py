@@ -147,7 +147,8 @@ def suggested_range(range_text: str, version_text: str) -> str | None:
     details = range_details(range_text)
     if not details["supported"] or details["kind"] != "simple":
         return None
-    return f"{details['workspacePrefix']}{details['operator']}{version_text}"
+    candidate = f"{details['workspacePrefix']}{details['operator']}{version_text}"
+    return candidate if satisfies(version_text, candidate) else None
 
 
 def package_index(discovery: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str, set[str]]]:
@@ -329,6 +330,8 @@ def finalize(discovery: dict[str, Any], explicit_args: list[str]) -> dict[str, A
                 item["decision"] = "choose peer dependency range policy"
             elif details["kind"] == "simple":
                 item["suggestedRange"] = suggested_range(declared_range, dependency_version)
+                if item["suggestedRange"] is None:
+                    item["decision"] = "choose dependency range policy"
             else:
                 item["decision"] = "choose complex dependency range policy"
         elif satisfied is None:

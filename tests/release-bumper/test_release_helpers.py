@@ -195,6 +195,16 @@ class FinalizerTests(unittest.TestCase):
         result = finalizer.finalize(payload, ["a=1.3.0", "b=2.1.0"])
         self.assertEqual(result["dependencyCycles"], [["a", "b"]])
 
+    def test_strict_comparators_require_a_range_policy(self) -> None:
+        for declared_range in ["<2.0.0", "workspace:>2.0.0"]:
+            with self.subTest(declared_range=declared_range):
+                payload = discovery()
+                payload["dependencyEdges"][0]["range"] = declared_range
+                edge = finalizer.finalize(payload, ["a=2.0.0"])["unsatisfiedWorkspaceEdges"][0]
+                self.assertFalse(edge["satisfied"])
+                self.assertIsNone(edge["suggestedRange"])
+                self.assertEqual(edge["decision"], "choose dependency range policy")
+
 
 class ChangelogTests(unittest.TestCase):
     def test_validates_structure_and_release_link(self) -> None:
