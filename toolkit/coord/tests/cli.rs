@@ -342,6 +342,31 @@ fn baseline_touched_and_scope_outputs_preserve_machine_contracts() {
 }
 
 #[test]
+fn read_only_inventory_reports_closed_stdout_as_an_operational_error() {
+    let fixture = Fixture::new();
+    fixture.output(&["name", "🦀 Fixture"]).assert().success();
+    let connection = Connection::open(fixture.state.join("state.db")).unwrap();
+    let root = fs::canonicalize(&fixture.root).unwrap();
+    connection
+        .execute(
+            "INSERT INTO touched_paths(client, session_id, repo_root, path, touched_at)
+             VALUES ('codex', 'cli-test', ?1, 'src/app.rs', 1)",
+            [root.to_str().unwrap()],
+        )
+        .unwrap();
+
+    let diagnostic = format!("error: {}\n", std::io::Error::from_raw_os_error(libc::EPIPE));
+    for arguments in [&["status"][..], &["status", "--json"], &["touched"]] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let output = fixture.command().args(arguments).stdout(writer).output().unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{arguments:?}: {stderr}");
+        assert_eq!(stderr, diagnostic, "{arguments:?}");
+    }
+}
+
+#[test]
 fn bundle_cli_lifecycle_is_atomic_and_uses_v8_claims() {
     let fixture = Fixture::new();
     let second = fixture._temporary.path().join("z-repo");

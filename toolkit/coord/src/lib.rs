@@ -12,8 +12,7 @@ mod usage_hint;
 mod work;
 
 use std::{
-    ffi::OsString,
-    io::{self, Read},
+    io::{self, Read, Write},
     path::{Component, Path, PathBuf},
     process::ExitCode,
 };
@@ -24,7 +23,7 @@ use serde_json::{Value, json};
 use crate::{
     cli::{
         BundleCommand, Cli, Command, FindingCommand, FindingKindArg, FindingResolutionArg, FindingStateArg, HookClient,
-        LinkClient,
+        LinkClient, ServeArgs,
     },
     coordinator::Coordinator,
     domain::{
@@ -44,16 +43,26 @@ use crate::{
 const MAX_HOOK_INPUT_BYTES: u64 = 1024 * 1024;
 
 pub async fn run() -> ExitCode {
-    let arguments = std::env::args_os().collect::<Vec<_>>();
-    run_from(arguments).await
+    match dispatch() {
+        Invocation::Complete(code) => code,
+        Invocation::Serve(arguments) => report_exit(serve(arguments).await),
+    }
 }
 
-async fn run_from<I, T>(arguments: I) -> ExitCode
-where
-    I: IntoIterator<Item = T>,
-    T: Into<OsString> + Clone,
-{
-    let arguments = arguments.into_iter().map(Into::into).collect::<Vec<OsString>>();
+pub fn run_cli() -> ExitCode {
+    match dispatch() {
+        Invocation::Complete(code) => code,
+        Invocation::Serve(arguments) => report_exit(serve_blocking(arguments)),
+    }
+}
+
+enum Invocation {
+    Complete(ExitCode),
+    Serve(ServeArgs),
+}
+
+fn dispatch() -> Invocation {
+    let arguments = std::env::args_os().collect::<Vec<_>>();
     let cli = match Cli::try_parse_from(&arguments) {
         Ok(cli) => cli,
         Err(error) => {
@@ -62,10 +71,26 @@ where
             if let Some(hint) = usage_hint::usage_hint(&error, &arguments) {
                 eprintln!("{hint}");
             }
-            return ExitCode::from(code);
+            return Invocation::Complete(ExitCode::from(code));
         }
     };
-    match execute(cli).await {
+    match cli.command {
+        Command::Serve(arguments) => Invocation::Serve(arguments),
+        command => Invocation::Complete(report_exit(execute(command))),
+    }
+}
+
+async fn serve(arguments: ServeArgs) -> Result<u8> {
+    server::serve(Coordinator::open_default()?, &arguments.host, arguments.port).await?;
+    Ok(0)
+}
+
+fn serve_blocking(arguments: ServeArgs) -> Result<u8> {
+    tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(serve(arguments))
+}
+
+fn report_exit(result: Result<u8>) -> ExitCode {
+    match result {
         Ok(code) => ExitCode::from(code),
         Err(error) => {
             if !error.message.is_empty() {
@@ -86,8 +111,8 @@ fn rendered_error(error: &AppError) -> String {
     error.message.clone()
 }
 
-async fn execute(cli: Cli) -> Result<u8> {
-    match cli.command {
+fn execute(command: Command) -> Result<u8> {
+    match command {
         Command::Name(arguments) => {
             let coordinator = Coordinator::open_default()?;
             println!("NAMED\t{}", coordinator.name(&arguments.callsign, &std::env::current_dir()?)?);
@@ -198,42 +223,42 @@ async fn execute(cli: Cli) -> Result<u8> {
             Ok(0)
         }
         Command::Baseline => {
-            for row in Coordinator::open_default()?.baselines()? {
-                println!("{}\t{}", row.path, row.oid);
+            let baselines = Coordinator::open_default()?.baselines()?;
+            let mut stdout = io::stdout().lock();
+            for row in baselines {
+                writeln!(stdout, "{}\t{}", row.path, row.oid)?;
             }
             Ok(0)
         }
         Command::Scope => {
-            for scope in Coordinator::open_default()?.scopes()? {
+            let scopes = Coordinator::open_default()?.scopes()?;
+            let mut stdout = io::stdout().lock();
+            for scope in scopes {
                 let kind = if scope.is_recursive() { "recursive" } else { "exact" };
-                println!("{}\t{kind}", scope.path);
+                writeln!(stdout, "{}\t{kind}", scope.path)?;
             }
             Ok(0)
         }
         Command::Touched => {
             let touched = Coordinator::open_default()?.touched(&std::env::current_dir()?)?;
+            let mut stdout = io::stdout().lock();
             if touched.truncated {
-                println!("!TRUNCATED");
+                writeln!(stdout, "!TRUNCATED")?;
             }
             for path in touched.paths {
-                println!("{path}");
+                writeln!(stdout, "{path}")?;
             }
             Ok(0)
         }
         Command::Status(arguments) => {
             let snapshot =
                 Coordinator::open_default()?.snapshot(arguments.machine_wide, &std::env::current_dir()?, true)?;
-            if arguments.as_json {
-                println!("{}", status::snapshot_json(&snapshot)?);
-            } else {
-                println!("{}", status::render_status(&snapshot));
-            }
+            let text =
+                if arguments.as_json { status::snapshot_json(&snapshot)? } else { status::render_status(&snapshot) };
+            writeln!(io::stdout().lock(), "{text}")?;
             Ok(if snapshot.complete { 0 } else { 2 })
         }
-        Command::Serve(arguments) => {
-            server::serve(Coordinator::open_default()?, &arguments.host, arguments.port).await?;
-            Ok(0)
-        }
+        Command::Serve(_) => unreachable!("serve is dispatched separately"),
         Command::Msg(arguments) => {
             let (ids, recipients) =
                 Coordinator::open_default()?.send(&arguments.target, &arguments.text, &std::env::current_dir()?)?;
