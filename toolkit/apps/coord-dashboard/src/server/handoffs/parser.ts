@@ -104,9 +104,7 @@ function parseLegacy(markdown: string, filename: string): ParsedHandoff {
   };
 }
 
-function splitLeadingFrontmatter(
-  source: string
-): { yaml: string; body: string } | null | undefined {
+function splitLeadingFrontmatter(source: string): { yaml: string; body: string } | undefined {
   const opening = /^---[ \t]*\r?\n/u.exec(source);
   if (!opening) {
     return undefined;
@@ -115,7 +113,7 @@ function splitLeadingFrontmatter(
   const rest = source.slice(opening[0].length);
   const closing = /^---[ \t]*(?:\r?\n|$)/mu.exec(rest);
   if (!closing || closing.index === undefined) {
-    return null;
+    return undefined;
   }
 
   return {
@@ -126,7 +124,7 @@ function splitLeadingFrontmatter(
 
 export function parseHandoff(source: string, filename: string): ParsedHandoff {
   const block = splitLeadingFrontmatter(source);
-  if (block === undefined || block === null) {
+  if (!block) {
     return parseLegacy(source, filename);
   }
 

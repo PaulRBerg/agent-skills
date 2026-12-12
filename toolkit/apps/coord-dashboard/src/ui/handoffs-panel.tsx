@@ -36,18 +36,45 @@ const categoryDot = tv({
   },
 });
 
-const rehypePlugins: ComponentProps<typeof MarkdownHooks>["rehypePlugins"] = [
-  [
-    rehypeShiki,
-    {
-      defaultColor: "light",
-      fallbackLanguage: "text",
-      langs: ["bash", "javascript", "json", "markdown", "shellscript", "tsx", "typescript", "yaml"],
-      onError: () => undefined,
-      themes: { dark: "github-dark", light: "github-light" },
+export const handoffMarkdownOptions = {
+  components: {
+    img({ alt, src, title }) {
+      if (!src || typeof document === "undefined") {
+        return alt;
+      }
+
+      const url = URL.parse(src, document.baseURI);
+      return url?.origin === document.location.origin ? (
+        <img alt={alt} src={url.href} title={title} />
+      ) : (
+        alt
+      );
     },
+  },
+  rehypePlugins: [
+    [
+      rehypeShiki,
+      {
+        defaultColor: "light",
+        fallbackLanguage: "text",
+        langs: [
+          "bash",
+          "javascript",
+          "json",
+          "markdown",
+          "shellscript",
+          "tsx",
+          "typescript",
+          "yaml",
+        ],
+        onError: () => undefined,
+        themes: { dark: "github-dark", light: "github-light" },
+      },
+    ],
   ],
-];
+  remarkPlugins: [remarkGfm],
+  skipHtml: true,
+} satisfies ComponentProps<typeof MarkdownHooks>;
 
 function CategoryDot({ category }: { category: HandoffCategory | null }) {
   return <span aria-hidden="true" className={categoryDot({ category: category ?? "none" })} />;
@@ -165,10 +192,8 @@ function HandoffArticle({ handoff }: { handoff: HandoffRecord }) {
       </header>
       <div className="markdown-body pt-6">
         <MarkdownHooks
+          {...handoffMarkdownOptions}
           fallback={<p className="text-sm text-muted">Preparing document…</p>}
-          rehypePlugins={rehypePlugins}
-          remarkPlugins={[remarkGfm]}
-          skipHtml
         >
           {stripDuplicateTitle(handoff.markdown, handoff.title)}
         </MarkdownHooks>
