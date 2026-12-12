@@ -55,21 +55,28 @@ pub fn run(args: PrepareArgs, store: &Store) -> Result<()> {
     }
     let shared_index_tree = repository.text(["write-tree"], Some(&shared_copy))?;
 
-    let prepared_index = temporary.path().join("prepared-index");
-    if args.staged {
-        if shared_index.is_file() {
-            copy_file(&shared_index, &prepared_index)?;
-        } else {
-            repository.checked(["read-tree", &base_head], Some(&prepared_index))?;
-        }
+    let prepared_tree = if args.staged {
+        shared_index_tree.clone()
     } else {
+        let prepared_index = temporary.path().join("prepared-index");
         repository.checked(["read-tree", &base_head], Some(&prepared_index))?;
         stage_worktree(&repository, &prepared_index, &base_head, args.all, &intended_paths)?;
-    }
-    let worktree_tree = repository.text(["write-tree"], Some(&prepared_index))?;
-    apply_baselines(&repository, temporary.path(), &prepared_index, &base_head, &worktree_tree, &mut baselines)?;
-    let prepared_tree = repository.text(["write-tree"], Some(&prepared_index))?;
-    let paths = changed_paths(&repository, &base_head, &prepared_tree)?;
+        let worktree_tree = repository.text(["write-tree"], Some(&prepared_index))?;
+        if baselines.is_empty() {
+            worktree_tree
+        } else {
+            apply_baselines(
+                &repository,
+                temporary.path(),
+                &prepared_index,
+                &base_head,
+                &worktree_tree,
+                &mut baselines,
+            )?;
+            repository.text(["write-tree"], Some(&prepared_index))?
+        }
+    };
+    let paths = repository.diff_paths(&base_head, &prepared_tree)?;
     if paths.is_empty() {
         return Err(AppError::usage("prepared transaction has no changes"));
     }
@@ -558,24 +565,23 @@ fn apply_baseline(
     worktree_tree: &str,
     baseline: &Baseline,
 ) -> Result<bool> {
-    let Some(baseline_entry) =
-        repository.tree_entry(base_head, &baseline.path)?.or(repository.tree_entry(worktree_tree, &baseline.path)?)
-    else {
+    let head = repository.tree_entry(base_head, &baseline.path)?;
+    let worktree = repository.tree_entry(worktree_tree, &baseline.path)?;
+    let Some(baseline_entry) = head.as_ref().or(worktree.as_ref()) else {
         return Ok(false);
     };
     repository.checked(["read-tree", worktree_tree], Some(baseline_index))?;
     if baseline_entry.kind != "blob" {
         return Err(AppError::usage(format!("baseline path is not a file: {}", baseline.path)));
     }
-    let mode = baseline_entry.mode;
     repository.checked(
-        ["update-index", "--add", "--cacheinfo", &mode, &baseline.oid, &baseline.path],
+        ["update-index", "--add", "--cacheinfo", &baseline_entry.mode, &baseline.oid, &baseline.path],
         Some(baseline_index),
     )?;
     let baseline_tree = repository.text(["write-tree"], Some(baseline_index))?;
 
     repository.checked(["update-index", "--force-remove", "--", &baseline.path], Some(prepared_index))?;
-    if let Some(entry) = repository.tree_entry(base_head, &baseline.path)? {
+    if let Some(entry) = &head {
         repository.checked(
             ["update-index", "--add", "--cacheinfo", &entry.mode, &entry.oid, &baseline.path],
             Some(prepared_index),
@@ -596,9 +602,7 @@ fn apply_baseline(
     }
 
     // Merge blobs directly so attributes cannot invoke custom or conflict-resolving merge drivers.
-    if let (Some(head), Some(worktree)) =
-        (repository.tree_entry(base_head, &baseline.path)?, repository.tree_entry(worktree_tree, &baseline.path)?)
-    {
+    if let (Some(head), Some(worktree)) = (head, worktree) {
         let merged = repository.raw(["merge-file", "--object-id", &head.oid, &baseline.oid, &worktree.oid], None)?;
         if merged.status.success() {
             let oid = output_text(merged)?;
@@ -610,14 +614,6 @@ fn apply_baseline(
         }
     }
     Err(AppError::usage(format!("baseline changes do not apply cleanly to prepared HEAD for path: {}", baseline.path)))
-}
-
-fn changed_paths(repository: &Repository, base_head: &str, prepared_tree: &str) -> Result<Vec<String>> {
-    let bytes = repository.bytes(
-        ["diff", "--no-ext-diff", "--no-textconv", "--name-only", "--no-renames", "-z", base_head, prepared_tree, "--"],
-        None,
-    )?;
-    decode_nul_paths(&bytes)
 }
 
 fn allocate_id(store: &Store) -> Result<String> {

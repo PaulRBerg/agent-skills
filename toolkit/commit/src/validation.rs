@@ -108,24 +108,25 @@ pub(crate) fn build_candidate(
         Some(head) => head.clone(),
         None => repository.empty_tree()?,
     };
-    if base == transaction.base_head {
+    let tree = if base == transaction.base_head {
         repository.checked(["read-tree", &transaction.prepared_tree], Some(candidate_index))?;
+        transaction.prepared_tree.clone()
     } else {
         repository.checked(["read-tree", &base], Some(candidate_index))?;
         apply_prepared_delta(repository, transaction, &base, candidate_index)?;
-    }
-    let tree = repository.text(["write-tree"], Some(candidate_index))?;
+        repository.text(["write-tree"], Some(candidate_index))?
+    };
     Ok(Candidate { parent, base, tree })
 }
 
 pub(crate) fn intended_paths_differ_from_worktree(
     repository: &Repository,
     index: &Path,
+    candidate_tree: &str,
     intended_paths: &[String],
     comparison_index: &Path,
 ) -> Result<bool> {
-    let tree = repository.text(["write-tree"], Some(index))?;
-    let entries = repository.tree_file_entries(&tree, intended_paths)?;
+    let entries = repository.tree_file_entries(candidate_tree, intended_paths)?;
     for path in intended_paths {
         if entries.contains_key(path) {
             continue;
@@ -151,7 +152,7 @@ pub(crate) fn intended_paths_differ_from_worktree(
         }
     }
     let worktree_tree = repository.text(["write-tree"], Some(comparison_index))?;
-    Ok(tree != worktree_tree)
+    Ok(candidate_tree != worktree_tree)
 }
 
 pub(crate) fn run_configured(
@@ -198,7 +199,7 @@ pub(crate) fn snapshot_drift_paths(
         Some(snapshot.validation_index()),
         snapshot.root(),
     )?;
-    let mut paths = diff_paths(repository, candidate_tree, &current_tree)?.into_iter().collect::<BTreeSet<_>>();
+    let mut paths = repository.diff_paths(candidate_tree, &current_tree)?.into_iter().collect::<BTreeSet<_>>();
     paths.extend(worktree_diff_paths(repository, snapshot.validation_index(), snapshot.root())?);
     Ok(paths.into_iter().collect())
 }
@@ -242,12 +243,6 @@ fn snapshot_drift_error(transaction_id: &str, paths: &[String]) -> AppError {
         paths.join(", "),
         snapshot_recovery_guidance(transaction_id, true)
     ))
-}
-
-pub(crate) fn diff_paths(repository: &Repository, old: &str, new: &str) -> Result<Vec<String>> {
-    let bytes = repository
-        .bytes(["diff", "--no-ext-diff", "--no-textconv", "--name-only", "--no-renames", "-z", old, new, "--"], None)?;
-    decode_nul_paths(&bytes)
 }
 
 fn transaction_is_current(repository: &Repository, transaction: &Transaction, parent: Option<&str>) -> Result<bool> {

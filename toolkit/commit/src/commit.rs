@@ -20,7 +20,7 @@ use crate::{
     push::{self, PushOutcome},
     state::{PendingCommit, Store, Transaction, TransactionStatus, now_seconds},
     validation::{
-        Candidate, ValidationSnapshot, build_candidate, diff_paths, ensure_branch, finish_snapshot_hook,
+        Candidate, ValidationSnapshot, build_candidate, ensure_branch, finish_snapshot_hook,
         intended_paths_differ_from_worktree, run_configured, short_oid, snapshot_drift_paths, transaction_repository,
     },
 };
@@ -105,6 +105,7 @@ fn run_transaction(args: &CommitArgs, store: &Store) -> Result<()> {
             let snapshot_mode = intended_paths_differ_from_worktree(
                 &repository,
                 &commit_index,
+                &candidate.tree,
                 &transaction.paths,
                 &temporary.path().join("worktree-comparison-index"),
             )?;
@@ -166,7 +167,7 @@ fn run_transaction(args: &CommitArgs, store: &Store) -> Result<()> {
     if commit_tree == current_base {
         return Err(AppError::operational("hooks left no changes to commit; transaction remains retryable"));
     }
-    let final_paths = diff_paths(&repository, &current_base, &commit_tree)?;
+    let final_paths = repository.diff_paths(&current_base, &commit_tree)?;
     let hook_added = hook_added_paths(&repository, &before_hook_tree, &commit_tree, &transaction.paths)?;
     let commit_oid = create_commit(
         &repository,
@@ -334,7 +335,7 @@ fn recover_after_ref_update(
             Some(parent) => parent.to_owned(),
             None => repository.empty_tree()?,
         };
-        let final_paths = diff_paths(repository, &parent_base, &pending.commit_tree)?;
+        let final_paths = repository.diff_paths(&parent_base, &pending.commit_tree)?;
         let head = head.as_deref().expect("pending commit was restored or is reachable");
         let head_tree = repository.text(["rev-parse", &format!("{head}^{{tree}}")], None)?;
         reconcile_shared_index(repository, transaction, &head_tree, &final_paths, index_lock, temporary).map_err(
@@ -588,7 +589,7 @@ fn hook_added_paths(
     commit_tree: &str,
     intended: &[String],
 ) -> Result<Vec<String>> {
-    let changed = diff_paths(repository, before_hook_tree, commit_tree)?;
+    let changed = repository.diff_paths(before_hook_tree, commit_tree)?;
     Ok(changed.into_iter().filter(|path| !intended.contains(path)).collect())
 }
 

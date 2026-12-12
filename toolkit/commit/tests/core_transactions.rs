@@ -2,7 +2,7 @@ mod common;
 
 use std::fs;
 
-use common::{Harness, configure_validator, exit_code, git_binary, stderr, stdout, write_executable};
+use common::{Harness, configure_validator, exit_code, git_binary, prepared_id, stderr, stdout, write_executable};
 
 #[test]
 fn intended_snapshot_preserves_later_index_and_unrelated_staging() {
@@ -65,6 +65,44 @@ fn intended_snapshot_preserves_later_index_and_unrelated_staging() {
         assert!(harness.git(["ls-tree", "HEAD", "tool.sh"]).starts_with("100755 blob "));
         assert!(harness.git(["ls-tree", "HEAD", "link.txt"]).starts_with("120000 blob "));
     }
+}
+
+#[test]
+fn staged_prepare_pins_one_index_generation_and_preserves_later_staging() {
+    let harness = Harness::new("staged-index-generation");
+    harness.write("intended.txt", "base\n");
+    harness.commit_all("base");
+    harness.write("intended.txt", "first staged\n");
+    harness.git(["add", "intended.txt"]);
+    let first_tree = harness.git(["write-tree"]);
+    harness.write("intended.txt", "later staged\n");
+    // Replace the real index after preparation has written the captured tree.
+    write_executable(
+        &harness.shim.join("git"),
+        r#"#!/bin/sh
+set -eu
+if [ "$3" = write-tree ] && [ "${GIT_INDEX_FILE##*/}" = shared-index ]; then
+    "$REAL_GIT" "$@"
+    unset GIT_INDEX_FILE
+    exec "$REAL_GIT" -C "$2" add -- intended.txt
+fi
+exec "$REAL_GIT" "$@"
+"#,
+    );
+
+    let output =
+        harness.success_with_env(["prepare", "--staged", "--porcelain"], [("REAL_GIT", git_binary().as_os_str())]);
+    let transaction = prepared_id(&stdout(&output));
+    for namespace in ["transactions", "indexes"] {
+        let reference = format!("refs/ai-commit/{namespace}/{transaction}");
+        assert_eq!(harness.git(["rev-parse", &reference]), first_tree);
+    }
+    assert_eq!(harness.git(["show", ":intended.txt"]), "later staged");
+
+    fs::remove_file(harness.shim.join("git")).unwrap();
+    harness.success(["commit", &transaction, "-m", "test: commit the first index snapshot"]);
+    assert_eq!(harness.git(["show", "HEAD:intended.txt"]), "first staged");
+    assert_eq!(harness.git(["show", ":intended.txt"]), "later staged");
 }
 
 #[test]

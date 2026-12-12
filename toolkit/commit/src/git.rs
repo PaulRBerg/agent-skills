@@ -312,6 +312,14 @@ impl Repository {
         Ok(command)
     }
 
+    pub fn diff_paths(&self, old: &str, new: &str) -> Result<Vec<String>> {
+        let bytes = self.bytes(
+            ["diff", "--no-ext-diff", "--no-textconv", "--name-only", "--no-renames", "-z", old, new, "--"],
+            None,
+        )?;
+        decode_nul_paths(&bytes)
+    }
+
     pub fn tree_entry(&self, tree: &str, path: &str) -> Result<Option<TreeEntry>> {
         let pathspec = literal_pathspec(path);
         let output = self.bytes(["ls-tree", "-z", "--full-tree", tree, "--", &pathspec], None)?;

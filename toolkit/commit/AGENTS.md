@@ -23,8 +23,8 @@ repository model.
 
 - `prepare` must never mutate the worktree, shared index, branch ref, or user configuration.
 - Automatic stale-dirt baselines and the unclaimed-path disclosure are advisory. Malformed output or an
-  unavailable/failing `ai-coord` must not fail preparation. Explicit exclusions win by path. Staged capture never
-  consults ambient coordination state.
+  unavailable/failing `ai-coord` must not fail preparation. Explicit exclusions win by path. `--staged` skips baseline
+  and scope discovery. It captures the advisory `Agent-Session:` trailer when available.
 
   Preparation skips and discloses an automatic baseline whose path is in neither HEAD nor the worktree. Any other
   automatic baseline failure names its ai-coord origin and the `--no-auto-baseline`/`--exclude-baseline` overrides.
@@ -138,8 +138,8 @@ IDs live only in the command line, not in the journal, so a replay without `--fi
 
 Preparation rejects repository operation states and detached HEADs. Named unborn branches are supported. For those
 branches, preparation uses Git's empty tree and commit creates a transactional parentless root commit. Default mode
-requires explicit paths. `--all` captures the complete worktree/index result. `--staged` copies the current index
-exactly.
+requires explicit paths. `--all` captures the complete worktree/index result. `--staged` captures the current index
+once. It uses the same tree for the prepared changes and the shared-index reconciliation baseline.
 
 A successful transaction is pinned under `refs/ai-commit/transactions/<id>` and remains retryable until committed or
 discarded. Prepared journals do not age out. ai-commit retains terminal receipts and their refs for seven days. When
