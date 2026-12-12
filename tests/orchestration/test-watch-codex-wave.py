@@ -90,6 +90,47 @@ class WatchCodexWaveTests(unittest.TestCase):
                 self.assertEqual(records[0]["reason"], reason)
                 self.assertEqual(records[-1]["settled"], 1)
 
+    def test_buffers_partial_utf8_until_the_line_is_complete(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            progress = Path(directory) / "split-utf8.progress.jsonl"
+            progress.write_bytes(b'{"type":"item.completed","item":{"type":"agent_message","text":"caf\xc3')
+            with subprocess.Popen(
+                [
+                    "bash",
+                    str(SCRIPT),
+                    "--agent",
+                    "A1",
+                    "10",
+                    str(progress),
+                    "--digest-seconds",
+                    "0.04",
+                    "--poll-seconds",
+                    "0.01",
+                ],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            ) as process:
+                try:
+                    assert process.stdout is not None
+                    ready, _, _ = select.select([process.stdout], [], [], 2)
+                    self.assertTrue(ready, "watcher did not emit a digest for the partial line")
+                    digest = json.loads(process.stdout.readline())
+                    self.assertEqual(digest["type"], "watcher.digest")
+                    self.assertEqual(digest["eventCount"], 0)
+                    with progress.open("ab") as handle:
+                        handle.write(b'\xa9"}}\n{"type":"handoff.completed"}\n')
+                    output, stderr = process.communicate(timeout=5)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.communicate()
+            self.assertEqual(process.returncode, 0, stderr)
+            sentinel = next(
+                record for record in map(json.loads, output.splitlines()) if record["type"] == "watcher.sentinel"
+            )
+            self.assertEqual(sentinel["eventCount"], 1)
+
     def test_no_sentinel_backstop_settles_as_failed(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             progress = Path(directory) / "missing.progress.jsonl"
@@ -305,18 +346,22 @@ class WatchCodexWaveTests(unittest.TestCase):
 
     def test_invariant_exits_emit_watcher_failed(self) -> None:
         cases = {
-            "malformed-progress": "{\n",
-            "non-object-progress": "[]\n",
-            "duplicate-sentinel": '{"type":"handoff.completed"}\n{"type":"handoff.failed"}\n',
+            "malformed-json": (b"{\n", "malformed-progress"),
+            "invalid-utf8": (b'{"text":"\xff"}\n', "malformed-progress"),
+            "non-object": (b"[]\n", "non-object-progress"),
+            "duplicate-sentinel": (
+                b'{"type":"handoff.completed"}\n{"type":"handoff.failed"}\n',
+                "duplicate-sentinel",
+            ),
         }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             unreadable = root / "unreadable"
             unreadable.mkdir()
-            for reason, content in cases.items():
-                with self.subTest(reason=reason):
-                    progress = root / f"{reason}.jsonl"
-                    progress.write_text(content)
+            for name, (content, reason) in cases.items():
+                with self.subTest(name=name):
+                    progress = root / f"{name}.jsonl"
+                    progress.write_bytes(content)
                     result = subprocess.run(
                         ["bash", str(SCRIPT), "--agent", "A1", "2", str(progress), "--poll-seconds", "0.01"],
                         check=False,

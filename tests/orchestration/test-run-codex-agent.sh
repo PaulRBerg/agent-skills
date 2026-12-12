@@ -117,6 +117,8 @@ fi
 
 if [[ "${FAKE_IGNORE_TERM_FOR:-0}" -gt 0 ]]; then
   trap '' TERM
+  printf '%s' '{"type":"item.completed"'
+  printf '%s\n' "$$" >"${FAKE_IGNORE_PID_FILE:?}"
   ignore_started_at=$SECONDS
   while ((SECONDS - ignore_started_at < FAKE_IGNORE_TERM_FOR)); do
     sleep 0.1
@@ -434,27 +436,42 @@ done
     --progress-file "$tmp_dir/missing-dir/progress.jsonl"
 )
 
-# Cancellation (TERM, e.g. the user stopping the background task) still writes a sentinel.
+# Cancellation writes a sentinel only after the producer exits.
 cancel_progress="$tmp_dir/cancel.progress.jsonl"
 ignore_completed="$tmp_dir/ignore-term-completed"
+ignore_pid_file="$tmp_dir/ignore-term.pid"
 (
   cd "$repo"
   printf '%s\n' 'approved implementation' | PATH="$fake_path" FAKE_IGNORE_TERM_FOR=9 \
-    FAKE_IGNORE_COMPLETED_FILE="$ignore_completed" \
+    FAKE_IGNORE_COMPLETED_FILE="$ignore_completed" FAKE_IGNORE_PID_FILE="$ignore_pid_file" \
     "$runner" --model gpt-6.2-sol --effort high --timeout-seconds 30 \
     --progress-file "$cancel_progress" >"$stdout_file" 2>"$stderr_file" &
   runner_pid=$!
-  sleep 1
+  trap 'kill -TERM "$runner_pid" 2>/dev/null || true; wait "$runner_pid" 2>/dev/null || true' EXIT
+  for ((attempt = 0; attempt < 50; attempt++)); do
+    [[ -s "$ignore_pid_file" ]] && break
+    sleep 0.1
+  done
+  [[ -s "$ignore_pid_file" ]] || fail "Codex producer did not start"
+  producer_pid="$(cat "$ignore_pid_file")"
   kill -TERM "$runner_pid"
+  while kill -0 "$runner_pid" 2>/dev/null; do
+    if [[ $(<"$cancel_progress") == *'"type":"handoff.failed"'* ]] && kill -0 "$producer_pid" 2>/dev/null; then
+      fail "cancellation sentinel appeared while the Codex producer was still running"
+    fi
+    sleep 0.05
+  done
   set +e
   wait "$runner_pid"
   cancel_rc=$?
   set -e
+  trap - EXIT
   [[ $cancel_rc -eq 143 ]] || fail "expected exit 143 on TERM, got $cancel_rc"
+  ! kill -0 "$producer_pid" 2>/dev/null || fail "Codex producer survived cancellation"
 )
 [[ ! -e "$ignore_completed" ]] || fail "cleanup waited for a Codex child that ignored TERM instead of killing it"
 assert_file_contains '"type":"handoff.failed","reason":"cancelled"' "$cancel_progress"
-sentinel_count="$(grep -c '"type":"handoff\.' "$cancel_progress")"
+sentinel_count="$(grep -c '^{"type":"handoff\.' "$cancel_progress")"
 [[ "$sentinel_count" == "1" ]] || fail "expected exactly one sentinel after cancel, got $sentinel_count"
 
 echo "orchestration runner tests passed"

@@ -11,6 +11,7 @@ import math
 import signal
 import sys
 import time
+from os import SEEK_END
 from pathlib import Path
 
 
@@ -60,7 +61,7 @@ while index < len(arguments):
                 "budget": budget,
                 "path": Path(raw_path),
                 "offset": 0,
-                "partial": "",
+                "partial": b"",
                 "events": 0,
                 "lastActivity": None,
                 "settled": False,
@@ -129,7 +130,12 @@ signal.signal(signal.SIGTERM, cancel)
 signal.signal(signal.SIGINT, cancel)
 
 
-def process_line(agent: dict, line: str) -> None:
+def process_line(agent: dict, encoded_line: bytes) -> None:
+    try:
+        line = encoded_line.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        emit({"type": "watcher.failed", "agentId": agent["id"], "reason": "malformed-progress", "elapsedSeconds": elapsed()})
+        fail(f"{agent['id']} progress contains invalid UTF-8: {exc}", 65)
     if not line.strip():
         return
     try:
@@ -185,18 +191,22 @@ def read_new(agent: dict) -> None:
     if not path.exists():
         return
     try:
-        with path.open("r", encoding="utf-8") as handle:
+        with path.open("rb") as handle:
+            end = handle.seek(0, SEEK_END)
             handle.seek(agent["offset"])
-            chunk = handle.read()
-            agent["offset"] = handle.tell()
+            while agent["offset"] < end:
+                line = handle.readline(end - agent["offset"])
+                if not line:
+                    break
+                agent["offset"] += len(line)
+                if line.endswith(b"\n"):
+                    process_line(agent, agent["partial"] + line[:-1])
+                    agent["partial"] = b""
+                else:
+                    agent["partial"] += line
     except OSError as exc:
         emit({"type": "watcher.failed", "agentId": agent["id"], "reason": "unreadable-progress", "elapsedSeconds": elapsed()})
         fail(f"cannot read {path}: {exc}", 66)
-    text = agent["partial"] + chunk
-    lines = text.split("\n")
-    agent["partial"] = lines.pop()
-    for line in lines:
-        process_line(agent, line)
 
 
 next_digest = started + digest_seconds

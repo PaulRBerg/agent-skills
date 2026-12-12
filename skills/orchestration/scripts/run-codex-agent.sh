@@ -244,7 +244,11 @@ emit_sentinel() {
     return 0
   fi
   sentinel_done=1
-  printf '%s\n' "$1" >>"$progress_file" 2>/dev/null || true
+  local separator=""
+  if [[ -s "$progress_file" && $(tail -c 1 "$progress_file" | wc -l) -eq 0 ]]; then
+    separator=$'\n'
+  fi
+  printf '%s%s\n' "$separator" "$1" >>"$progress_file" 2>/dev/null || true
 }
 
 elapsed_now() {
@@ -268,24 +272,33 @@ report_last_activity() {
   fi
 }
 
-cleanup() {
-  if [[ -n "$codex_pid" ]] && kill -0 "$codex_pid" >/dev/null 2>&1; then
-    kill -TERM "$codex_pid" >/dev/null 2>&1 || true
-    cleanup_started_at=$SECONDS
-    while kill -0 "$codex_pid" >/dev/null 2>&1 && ((SECONDS - cleanup_started_at < 5)); do
-      sleep 0.2
-    done
+stop_codex() {
+  [[ -n "$codex_pid" ]] || return 0
+
+  kill -TERM "$codex_pid" >/dev/null 2>&1 || true
+  local grace_started_at=$SECONDS
+  while kill -0 "$codex_pid" >/dev/null 2>&1 && ((SECONDS - grace_started_at < 5)); do
+    sleep 0.2
+  done
+  if kill -0 "$codex_pid" >/dev/null 2>&1; then
     kill -KILL "$codex_pid" >/dev/null 2>&1 || true
-    wait "$codex_pid" >/dev/null 2>&1 || true
   fi
+  wait "$codex_pid" >/dev/null 2>&1 || true
+  codex_pid=""
+}
+
+cleanup() {
+  stop_codex
   rm -f "$prompt_file" "$stdout_file" "$stderr_file" "$result_file"
 }
 
 forward_signal() {
-  signal="$1"
-  if [[ -n "$codex_pid" ]]; then
-    kill "-$signal" "$codex_pid" >/dev/null 2>&1 || true
+  local signal=$1
+  trap '' INT TERM
+  if [[ "$signal" == INT && -n "$codex_pid" ]]; then
+    kill -INT "$codex_pid" >/dev/null 2>&1 || true
   fi
+  stop_codex
   if [[ -n "$started_at" ]]; then
     emit_sentinel "{\"type\":\"handoff.failed\",\"reason\":\"cancelled\",\"elapsed_seconds\":$(elapsed_now)}"
     report_elapsed
@@ -349,25 +362,18 @@ timed_out=0
 while kill -0 "$codex_pid" >/dev/null 2>&1; do
   if ((SECONDS - started_at >= timeout_seconds)); then
     timed_out=1
-    kill -TERM "$codex_pid" >/dev/null 2>&1 || true
     break
   fi
   sleep 0.2
 done
 
+codex_rc=0
 if [[ $timed_out -eq 1 ]]; then
-  grace_started_at=$SECONDS
-  while kill -0 "$codex_pid" >/dev/null 2>&1 && ((SECONDS - grace_started_at < 5)); do
-    sleep 0.2
-  done
-  kill -KILL "$codex_pid" >/dev/null 2>&1 || true
+  stop_codex
+else
+  wait "$codex_pid" || codex_rc=$?
+  codex_pid=""
 fi
-
-set +e
-wait "$codex_pid"
-codex_rc=$?
-set -e
-codex_pid=""
 
 elapsed=$(elapsed_now)
 
