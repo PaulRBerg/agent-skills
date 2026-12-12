@@ -5,14 +5,17 @@ import argparse
 import datetime as dt
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 TASK_RE = re.compile(r"^(\s*)([-*+])\s+\[([ xX])\]\s+(.*?)(\r?\n)?$")
 HEADING_RE = re.compile(r"^(#{1,6})\s+\S.*$")
 BLANK_RE = re.compile(r"^\s*$")
+FENCE_RE = re.compile(r"^[ \t]*(`{3,}|~{3,})([^\r\n]*)")
 
 
 @dataclass
@@ -49,7 +52,8 @@ def main() -> int:
     archive_date = normalize_date(args.date)
     archive_path = root / ".ai" / "todos" / archive_date[:7] / f"{archive_date[-2:]}.md"
 
-    source = todo_path.read_text(encoding="utf-8")
+    todo_target = todo_path.resolve()
+    source = todo_target.read_bytes().decode("utf-8")
     tree = parse_document(source.splitlines(keepends=True))
 
     matched = collect_matching_headings(tree, args.hint)
@@ -73,13 +77,15 @@ def main() -> int:
         return 0
 
     new_archive_text = finalize(render(tree, True), fallback_heading="# TODO\n")
-    existing_archive_text = archive_path.read_text(encoding="utf-8") if archive_path.exists() else None
+    archive_target = archive_path.resolve()
+    existing_archive_text = archive_target.read_bytes().decode("utf-8") if archive_target.exists() else None
     archive_text = (
         merge_archive_text(existing_archive_text, new_archive_text)
         if existing_archive_text is not None
         else new_archive_text
     )
-    remaining_text = finalize(render(tree, False), fallback_heading=first_heading(source) or "# TODO\n")
+    first_heading = next(iter_headings(tree), None)
+    remaining_text = finalize(render(tree, False), fallback_heading=first_heading.line if first_heading else "# TODO\n")
 
     if args.dry_run:
         print(f"TODO: {todo_path}")
@@ -96,9 +102,27 @@ def main() -> int:
         print(archive_text, end="")
         return 0
 
-    archive_path.parent.mkdir(parents=True, exist_ok=True)
-    archive_path.write_text(archive_text, encoding="utf-8")
-    todo_path.write_text(remaining_text, encoding="utf-8")
+    try:
+        archive_path.parent.mkdir(parents=True, exist_ok=True)
+        write_atomically(archive_target, archive_text)
+    except OSError as error:
+        print(f"Could not write {archive_path}: {error}", file=sys.stderr)
+        return 1
+
+    try:
+        write_atomically(todo_target, remaining_text)
+    except OSError as error:
+        print(f"Could not rewrite {todo_path}: {error}", file=sys.stderr)
+        try:
+            if archive_target.read_bytes() != archive_text.encode("utf-8"):
+                raise OSError("archive changed after writing")
+            if existing_archive_text is None:
+                archive_target.unlink()
+            else:
+                write_atomically(archive_target, existing_archive_text)
+        except OSError as rollback_error:
+            print(f"Could not restore {archive_path}: {rollback_error}", file=sys.stderr)
+        return 1
 
     print(f"Archived checked tasks: {archive_count}")
     if matched:
@@ -110,6 +134,15 @@ def main() -> int:
     else:
         print(f"Created: {archive_path}")
     return 0
+
+
+def write_atomically(path: pathlib.Path, text: str) -> None:
+    with tempfile.TemporaryDirectory(prefix=".todo-archive-", dir=path.parent, ignore_cleanup_errors=True) as scratch:
+        temporary = pathlib.Path(scratch) / path.name
+        temporary.write_bytes(text.encode("utf-8"))
+        if path.exists():
+            shutil.copymode(path, temporary)
+        temporary.replace(path)
 
 
 def resolve_root(root_arg: str | None) -> pathlib.Path:
@@ -174,11 +207,32 @@ def leading_h1(text: str) -> tuple[str, int] | None:
     return None
 
 
+def markdown_blocks(lines: Iterable[str]) -> Iterable[str]:
+    """Keep each fenced code block together as one literal chunk."""
+    fence = ""
+    block: list[str] = []
+    for line in lines:
+        match = FENCE_RE.match(line)
+        if fence:
+            block.append(line)
+            if match and match[1].startswith(fence) and not match[2].strip(" \t"):
+                yield "".join(block)
+                fence = ""
+                block.clear()
+        elif match and (match[1][0] == "~" or "`" not in match[2]):
+            fence = match[1]
+            block.append(line)
+        else:
+            yield line
+    if block:
+        yield "".join(block)
+
+
 def parse_document(lines: Iterable[str]) -> Node:
     root = Node("root")
     stack: list[Node] = [root]
 
-    for line in lines:
+    for line in markdown_blocks(lines):
         heading_match = HEADING_RE.match(line)
         if heading_match:
             level = len(heading_match.group(1))
@@ -284,11 +338,11 @@ def render(node: Node, archive: bool) -> str:
 
     if node.kind == "heading":
         if not archive:
-            children = "".join(render_child(child, archive, parent_is_rendered=True) for child in node.children)
+            children = "".join(render(child, archive) for child in node.children)
             return node.line + children if children.strip() else ""
         if not has_task(node, archive):
             return ""
-        return node.line + "".join(render_child(child, archive, parent_is_rendered=True) for child in node.children)
+        return node.line + "".join(render(child, archive) for child in node.children)
 
     if node.kind == "task":
         if not has_task(node, archive):
@@ -297,18 +351,12 @@ def render(node: Node, archive: bool) -> str:
             first_line = node.line
         else:
             first_line = context_line(node)
-        return first_line + "".join(render_child(child, archive, parent_is_rendered=True) for child in node.children)
+        return first_line + "".join(render(child, archive) for child in node.children)
 
     if node.kind == "raw":
         return node.line
 
     raise AssertionError(f"unknown node kind: {node.kind}")
-
-
-def render_child(node: Node, archive: bool, parent_is_rendered: bool) -> str:
-    if node.kind == "raw":
-        return node.line if parent_is_rendered else ""
-    return render(node, archive)
 
 
 def context_line(node: Node) -> str:
@@ -317,43 +365,28 @@ def context_line(node: Node) -> str:
 
 
 def finalize(text: str, fallback_heading: str) -> str:
-    lines = text.splitlines(keepends=True)
-
-    while lines and BLANK_RE.match(lines[0]):
-        lines.pop(0)
-    while lines and BLANK_RE.match(lines[-1]):
-        lines.pop()
-
     cleaned: list[str] = []
     blank_count = 0
-    for line in lines:
+    for line in markdown_blocks(text.splitlines(keepends=True)):
         if BLANK_RE.match(line):
             blank_count += 1
-            if blank_count <= 2:
+            if cleaned and blank_count <= 2:
                 cleaned.append(line)
-        else:
-            blank_count = 0
-            cleaned.append(line)
+            continue
 
-    spaced: list[str] = []
-    for line in cleaned:
-        if HEADING_RE.match(line) and spaced and not BLANK_RE.match(spaced[-1]):
-            spaced.append("\n")
-        spaced.append(line)
+        if HEADING_RE.match(line) and cleaned and not BLANK_RE.match(cleaned[-1]):
+            cleaned.append("\n")
+        blank_count = 0
+        cleaned.append(line)
 
-    text = "".join(spaced)
+    while cleaned and BLANK_RE.match(cleaned[-1]):
+        cleaned.pop()
+    text = "".join(cleaned)
     if not text.strip():
         text = fallback_heading
     if not text.endswith("\n"):
         text += "\n"
     return text
-
-
-def first_heading(source: str) -> str | None:
-    for line in source.splitlines(keepends=True):
-        if HEADING_RE.match(line):
-            return line if line.endswith("\n") else line + "\n"
-    return None
 
 
 if __name__ == "__main__":
