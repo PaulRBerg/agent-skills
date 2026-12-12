@@ -59,6 +59,27 @@ def test_peek(tmp: Path) -> None:
     assert any(item["code"] == "ragged_rows" for item in payload["issues"])
 
 
+def test_peek_utf8_sampling_boundary(tmp: Path) -> None:
+    path = tmp / "utf8-boundary.tsv"
+    prefix = b"asset\tnote\nETH\t"
+    prefix += b"a" * (64 * 1024 - 1 - len(prefix))
+    for character in ("é", "€", "\U0001d11e"):
+        path.write_bytes(prefix + f"{character}\nBTC\tcafé\n".encode())
+        _, report = run_json([sys.executable, str(PEEK), str(path), "--strict"])
+        assert report["encoding"] == "utf-8"
+        assert report["sample"][1] == ["BTC", "café"]
+
+    for suffix in (b"\xe2", b"\xe9\nBTC\tcaf\xe9\n"):
+        path.write_bytes(prefix + suffix)
+        _, report = run_json([sys.executable, str(PEEK), str(path)])
+        assert report["encoding"] == "unknown-8bit (decoded as latin-1)"
+
+    path.write_bytes(prefix.replace(b"ETH", b"\xc9TH") + b"\nBTC\tladder\n")
+    _, report = run_json([sys.executable, str(PEEK), str(path)])
+    assert report["encoding"] == "unknown-8bit (decoded as latin-1)"
+    assert report["sample"][0][0] == "ÉTH"
+
+
 def test_profile(tmp: Path) -> None:
     risky = tmp / "risky.tsv"
     risky.write_text("asset\tamount\tnote\nETH\t1.0\t=cmd\nBTC\t-\t+cmd\n", encoding="utf-8")
@@ -117,6 +138,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="spreadsheet-skill-tests-") as tmp_dir:
         tmp = Path(tmp_dir)
         test_peek(tmp)
+        test_peek_utf8_sampling_boundary(tmp)
         test_profile(tmp)
         test_recalc(tmp)
     print("spreadsheet helper tests passed")

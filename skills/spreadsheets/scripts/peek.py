@@ -496,14 +496,21 @@ def inspect_path(
 
     size = path.stat().st_size
     with path.open("rb") as handle:
-        raw = handle.read(SNIFF_BYTES)
+        raw = handle.read(SNIFF_BYTES + 3)
+
+    # Finish a split UTF-8 character without starting another one or hiding an invalid final byte.
+    end = SNIFF_BYTES
+    if not raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        while end < len(raw) and 0x80 <= raw[end] <= 0xBF:
+            end += 1
+    raw = raw[:end]
 
     if path.suffix.lower() in BINARY_SUFFIXES or raw[:4] == b"PK\x03\x04":
         fail(
             f"{path.name} is a binary spreadsheet, not delimited text",
             "follow references/xlsx.md (openpyxl, qsv excel, or DuckDB read_xlsx) instead of peek.py",
         )
-    if b"\x00" in raw[:SNIFF_BYTES] and not raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+    if b"\x00" in raw and not raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         fail(f"{path.name} looks binary (NUL bytes found)")
 
     text, encoding, bom, skip_bytes = decode_sample(raw)

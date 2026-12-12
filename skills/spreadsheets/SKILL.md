@@ -47,7 +47,7 @@ formula-capable consumer. With that flag, formula-prefix cells affect `status`. 
 
 | Need                                        | Tool                                             |
 | ------------------------------------------- | ------------------------------------------------ |
-| Fast structural preview/validation          | `uv run "<skill-dir>/scripts/peek.py" <file>`    |
+| Text table preview and validation           | `uv run "<skill-dir>/scripts/peek.py" <file>`    |
 | Factual local quality profile               | `uv run "<skill-dir>/scripts/profile.py" <file>` |
 | Counts, stats, frequencies, select, dedupe  | `qsv`                                            |
 | Joins, pivots, aggregation, conversion      | DuckDB with `all_varchar = true`                 |
@@ -63,18 +63,22 @@ defaults to CSV.
 
 1. For a new text table or intentional schema change, read `references/text-table-design.md` and record the intended
    table interface plus migration surface.
-2. Inspect with `peek.py`. When cardinality, formula prefixes, metadata, or available tooling matters, add `profile.py`.
-   For a no-shape-change edit, save the peek JSON. For intentional row/schema changes, record the expected width and
-   invariants.
+2. Inspect the input.
+   - For a text table, use `peek.py`. If the edit preserves its shape, save the peek JSON. Use `profile.py` when
+     cardinality, formula prefixes, metadata, or available tools matter.
+   - For a workbook, follow `references/xlsx.md`. Use `profile.py` for workbook metadata.
+   - For intentional row or schema changes, record the expected width and invariants.
 3. Decide whether formula-prefix cells are dangerous from provenance and output context. Decide the smallest tool that
    preserves values and formatting. Avoid pandas unless necessary. If you use it, load every column as strings.
 4. Apply the transformation atomically. For idempotent appends with legitimate duplicate rows, use multiset difference
    rather than set deduplication.
-5. Validate:
-   - unchanged shape: `peek.py --strict --expect-like <before-report>`.
-   - changed shape: `peek.py --strict --expect-columns <n>` plus task-specific counts/keys.
-   - authored house TSV: add `--house`.
-   - formulas: `uv run "<skill-dir>/scripts/recalc.py" <file.xlsx>` and require success.
+5. Validate the output.
+   - For a text table, run `uv run "<skill-dir>/scripts/peek.py" <file> --strict`.
+     - If the shape stays the same, add `--expect-like <before-report>`.
+     - If the shape changes, add `--expect-columns <n>`. Check the task-specific counts and keys.
+     - For an authored house TSV, also add `--house`.
+   - For workbook output, follow the validation in `references/xlsx.md`. Require success from
+     `uv run "<skill-dir>/scripts/recalc.py" <file.xlsx>`.
 6. Report paths, row/column effects, validation, and any workbook features that could not be preserved.
 
 For human output, lead with `### 📊 Spreadsheet — ✅ updated` only after the write and required validation pass, or
