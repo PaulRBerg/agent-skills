@@ -4,6 +4,19 @@ set -euo pipefail
 # Disable Serena's anonymous usage ping (OS/version/backend) for MCP-launched instances.
 export SERENA_USAGE_REPORTING=false
 
+# MCP clients can launch without the interactive Rust environment.
+rust_data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+cargo_home="${CARGO_HOME:-$rust_data_home/cargo}"
+rustup_home="${RUSTUP_HOME:-$rust_data_home/rustup}"
+cargo_bin="$cargo_home/bin"
+if [[ -x "$cargo_bin/rustup" && -f "$rustup_home/settings.toml" ]]; then
+  export CARGO_HOME="$cargo_home" RUSTUP_HOME="$rustup_home"
+  case ":${PATH:-}:" in
+    *":$cargo_bin:"*) ;;
+    *) export PATH="${PATH:+$PATH:}$cargo_bin" ;;
+  esac
+fi
+
 # --project-from-cwd: auto-activate the project so agents never need activate_project.
 # --enable-web-dashboard=false: parallel agent sessions would each spawn an idle
 # dashboard HTTP server (ports 24282+); logs remain available under ~/.serena/logs.
