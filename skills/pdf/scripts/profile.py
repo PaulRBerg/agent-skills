@@ -1,11 +1,9 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 """Emit a compact factual profile for a local PDF."""
-
-from __future__ import annotations
 
 import json
 import re

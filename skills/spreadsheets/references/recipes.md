@@ -7,7 +7,7 @@ Use these as starting points. Keep amounts as strings. Preserve source data. Val
 ```python
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = []
 # ///
 import csv

@@ -1,7 +1,9 @@
 #!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Build a CoinGecko historical-data URL around one ISO date."""
-
-from __future__ import annotations
 
 import argparse
 import re

@@ -1,5 +1,6 @@
 ---
 argument-hint: "[--dry-run] [package ...] [repo-path ...]"
+compatibility: The plan and catalog helpers require uv and Python 3.14+. The direct writer requires Node.js 24+.
 effort: medium
 model: sonnet
 name: node-deps-bumper
@@ -86,8 +87,8 @@ adds shared-target selection, one cross-repository major batch, and per-reposito
 
    This write preserves Bun catalogs and public peer ranges. It checks every accepted transition against a fresh scan
    before writing. If a candidate changed, refresh the plan and review the changed transition before retrying. This
-   writer requires Taze `>=21.3.0 <22`. If the Taze version or the project configuration is unsupported, use
-   [Targeted Manifest Edits](references/conditional-workflows.md#targeted-manifest-edits).
+   writer requires Node.js 24+ and Taze `>=21.3.0 <22`. If the Node.js version, Taze version, or project configuration
+   is unsupported, use [Targeted Manifest Edits](references/conditional-workflows.md#targeted-manifest-edits).
 
 7. Run `ni` so the repository's package manager updates its lockfile.
 

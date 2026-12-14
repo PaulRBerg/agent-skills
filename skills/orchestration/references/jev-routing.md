@@ -77,11 +77,12 @@ contents or the full parent conversation by default.
 ## Request
 
 Route every brief of a wave in one call. Resolve `../scripts/select-model.py` relative to this reference. Run it with
-Python 3 through the host's available shell. Use the target project's Python command convention when present. Supply one
-JSON object on stdin through a single heredoc. Do not write wrapper scripts, loops, or candidate files.
+`uv` and Python 3.14+ through the host's available shell. Follow the target project's command convention if it preserves
+the script metadata. Supply one JSON object on stdin through a single heredoc. Do not write wrapper scripts, loops, or
+candidate files.
 
 ```sh
-python3 <orchestration-skill-dir>/scripts/select-model.py <<'JSON'
+uv run <orchestration-skill-dir>/scripts/select-model.py <<'JSON'
 {
   "route": "native-codex",
   "kind": "implementation",
@@ -156,9 +157,10 @@ measurement, not a calibrated accuracy guarantee. A `low_confidence` result is a
 malfunction. The parent must still reject a selection that conflicts with the task, constraints, or verified runtime
 support.
 
-On any failure, uncertainty, dubious selection, unavailable Python or shell, missing key, malformed output, or nonzero
-helper exit, use the local fallback. Except for the single corrected call after `invalid_input`, do not retry. Do not
-ask for approval, stop the handoff, or substitute a worker family because Jev is unavailable.
+If `uv`, Python 3.14+, the shell, or the key is unavailable, use the local fallback. Use the same fallback for any
+failure, uncertainty, dubious selection, malformed output, or nonzero helper exit. Except for the single corrected call
+after `invalid_input`, do not retry. Do not ask for approval, stop the handoff, or substitute a worker family because
+Jev is unavailable.
 
 The helper returns safe reason codes only. An `invalid_response` result can include a fixed validation `detail` code. A
 `low_confidence` result includes the folded `confidence`. Never expose raw API errors, response bodies, or credentials.

@@ -1,14 +1,13 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
+# dependencies = []
 # ///
 """Report source files over 1000 LOC for large-file refactor planning.
 
 Usage:
   uv run scripts/large-file-refactor.py [path] [--include-generated]
 """
-
-from __future__ import annotations
 
 import argparse
 import json

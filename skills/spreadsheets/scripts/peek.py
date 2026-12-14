@@ -1,6 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
+# dependencies = []
 # ///
 """Inspect or validate a delimited text file (CSV/TSV) and print a JSON report.
 
@@ -11,8 +12,6 @@ Usage:
   uv run scripts/peek.py <file> [--rows N] [--strict] [--expect-like REPORT]
   uv run scripts/peek.py <file> --house --redact-samples
 """
-
-from __future__ import annotations
 
 import argparse
 import csv

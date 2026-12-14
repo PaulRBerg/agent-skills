@@ -1,7 +1,5 @@
 """Shared redaction, pattern, and reader helpers for transcript mining scripts."""
 
-from __future__ import annotations
-
 import datetime as dt
 import functools
 import itertools
@@ -10,11 +8,10 @@ import os
 import re
 from collections import Counter, deque
 from collections.abc import Iterable
+from compression import zstd
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any, Literal
-
-from compression import zstd
 
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 API_KEY_RE = re.compile(r"\b(?:sk|pk|rk|ghp|github_pat|xox[baprs])-[A-Za-z0-9_\-]{16,}\b")

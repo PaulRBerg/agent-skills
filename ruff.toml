@@ -2,6 +2,9 @@ cache-dir = ".cache/ruff"
 line-length = 120
 target-version = "py312"
 
+[per-file-target-version]
+"skills/*/scripts/**/*.py" = "py314"
+
 [lint.per-file-ignores]
 # Rollback must run every restore step and collect each failure for the report, so it catches Exception on purpose.
 "skills/repo-rename/scripts/repo-rename.py" = ["BLE001"]

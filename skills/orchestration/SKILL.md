@@ -2,7 +2,8 @@
 argument-hint: "[task] [agent or model preference]"
 compatibility:
   Requires native subagents in Claude Code or Codex, or shell execution with the selected authenticated CLI. The Codex
-  runner requires Git, /bin/bash, and Python 3. The Claude CLI route requires jq.
+  runner requires Git and /bin/bash. The wave watcher and optional Jev router require uv and Python 3.14+. The Claude
+  CLI route requires jq.
 metadata:
   install-targets: claude-code codex
 name: orchestration

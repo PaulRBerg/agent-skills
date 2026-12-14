@@ -1,7 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Maintain deterministic path coverage for a repository-wide naming refactor."""
-
-from __future__ import annotations
 
 import argparse
 import fcntl

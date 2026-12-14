@@ -1,6 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.14"
+# dependencies = []
 # ///
 """Print Taze arguments for the inherited Bun release-age policy."""
 
@@ -26,7 +27,7 @@ def main() -> None:
                 install = tomllib.load(source).get("install", {})
         except FileNotFoundError:
             continue
-        except (OSError, ValueError):
+        except OSError, ValueError:
             # Configs can contain registry credentials; do not echo parser input.
             raise ValueError(f"cannot read Bun configuration: {config}") from None
         if not isinstance(install, dict):

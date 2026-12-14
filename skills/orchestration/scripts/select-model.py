@@ -1,7 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Ask Jev how demanding each brief is, then map the answer to an allowed worker configuration or a safe fallback."""
-
-from __future__ import annotations
 
 import argparse
 import http.client
@@ -402,7 +404,7 @@ def main():
         if len(raw) > MAX_BYTES:
             raise InvalidData("payload")
         payload = decode(raw)
-    except (ValueError, UnicodeError, RecursionError):
+    except ValueError, UnicodeError, RecursionError:
         results = [with_record(fallback("invalid_input", "payload", INPUT_DETAIL_CODES))]
     else:
         results = route_briefs(payload, os.environ.get("AI_GATEWAY_API_KEY"))

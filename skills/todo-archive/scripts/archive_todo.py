@@ -1,6 +1,8 @@
-#!/usr/bin/env python3
-from __future__ import annotations
-
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 import argparse
 import datetime as dt
 import pathlib
@@ -156,7 +158,7 @@ def resolve_root(root_arg: str | None) -> pathlib.Path:
             capture_output=True,
             text=True,
         )
-    except (OSError, subprocess.CalledProcessError):
+    except OSError, subprocess.CalledProcessError:
         return pathlib.Path.cwd().resolve()
 
     return pathlib.Path(result.stdout.strip()).resolve()

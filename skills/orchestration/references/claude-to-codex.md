@@ -7,9 +7,9 @@ throughout this route.
 On other harnesses, map Bash background tasks to the host's shell execution and task-continuation tools. Use the
 foreground watcher path when Monitor is unavailable. Preserve runner arguments, artifact handling, and settlement rules.
 
-This adapter requires Git, `/bin/bash`, Python 3, and an authenticated Codex CLI with dangerous bypass support. Claude
-Code 2.1.98+ is recommended for live progress through the Monitor tool. Stop with a compatibility error when a required
-runner prerequisite is unavailable.
+This adapter requires Git, `/bin/bash`, and an authenticated Codex CLI with dangerous bypass support. The wave watcher
+requires `uv` and Python 3.14+. Claude Code 2.1.98+ is recommended for live progress through the Monitor tool. Stop with
+a compatibility error when a required runner prerequisite is unavailable.
 
 ## Research Mechanics
 

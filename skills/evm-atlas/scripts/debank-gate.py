@@ -1,11 +1,13 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Host-wide FIFO lease queue for DeBank access by concurrent agents.
 
 DeBank's WAF rate-limits the whole browser, so one agent's burst blocks every other agent. Each agent takes a lease
 here before touching debank.com and releases it afterwards; a reported block pauses the queue for everyone.
 """
-
-from __future__ import annotations
 
 import argparse
 import contextlib
@@ -52,7 +54,7 @@ def locked_state():
         path = directory / "state.json"
         try:
             state = json.loads(path.read_text())
-        except (FileNotFoundError, json.JSONDecodeError):
+        except FileNotFoundError, json.JSONDecodeError:
             state = {"queue": [], "lease": None, "cooldownUntil": 0}
         yield state
         tmp = path.with_suffix(".tmp")

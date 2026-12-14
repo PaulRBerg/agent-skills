@@ -5,8 +5,6 @@
 # ///
 """Preview and apply a constrained GitHub or local-only repository rename."""
 
-from __future__ import annotations
-
 import argparse
 import json
 import os
@@ -15,11 +13,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from compression import zstd
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import UUID
-
-from compression import zstd
 
 EXCLUDED_PARTS = {
     ".git",
@@ -166,7 +163,7 @@ def codex_resume_cwds(sessions: Path, old_root: Path, new_root: Path) -> dict[st
                 continue
             relative = Path(os.path.normpath(cwd)).relative_to(old_root)
             candidates.setdefault(str(UUID(thread_id)), set()).add(str(new_root / relative))
-        except (OSError, EOFError, ValueError, RecursionError, zstd.ZstdError):
+        except OSError, EOFError, ValueError, RecursionError, zstd.ZstdError:
             continue
     return {thread_id: sorted(cwds) for thread_id, cwds in candidates.items()}
 

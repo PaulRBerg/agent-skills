@@ -69,7 +69,8 @@ That run's own usage is its sentinel total minus the prior run's sentinel total.
 
 ## Wave watcher
 
-Use one bundled watcher per wave. Pass repeated agent ID, budget-seconds, and progress-file triples:
+Use one bundled watcher per wave. The Bash wrapper runs `scripts/watch-codex-wave.py` with `uv` and Python 3.14+. Pass
+repeated agent ID, budget-seconds, and progress-file triples:
 
 ```sh
 bash scripts/watch-codex-wave.sh \

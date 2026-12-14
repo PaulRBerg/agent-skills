@@ -1,11 +1,9 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = ["pypdf>=6.15,<7", "reportlab>=5,<6"]
 # ///
 """Inspect, fill, flatten, and overlay local PDF forms."""
-
-from __future__ import annotations
 
 import argparse
 import io

@@ -1,6 +1,11 @@
 {
   "extends": "@tsconfig/bun/tsconfig.json",
   "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "ESNext",
+    "strict": true,
+    "erasableSyntaxOnly": true,
     "types": ["bun"]
   },
   "include": ["scripts/**/*.ts", "skills/*/scripts/**/*.ts"]

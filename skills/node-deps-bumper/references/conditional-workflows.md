@@ -33,7 +33,7 @@ package manager policy.
 Taze v19.13.0+ auto-infers maturity periods from pnpm and Yarn workspace config, but not from Bun `bunfig.toml`. For Bun
 projects, pass `--maturity-period` explicitly.
 
-For Bun lockfile projects, `run-taze.sh` uses Python 3.11+ through `uv` to parse the global `.bunfig.toml` under
+For Bun lockfile projects, `run-taze.sh` uses Python 3.14+ through `uv` to parse the global `.bunfig.toml` under
 `$XDG_CONFIG_HOME` (or `$HOME` when unset), then overlay project `[install]` keys. Multiline exclusion arrays are
 supported. An explicit local `0` or empty array overrides the inherited value. See
 [Bun configuration](https://bun.sh/docs/runtime/bunfig#global-vs-local). Verify the installer actually enforces

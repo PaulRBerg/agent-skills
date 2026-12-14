@@ -1,6 +1,6 @@
 ---
 argument-hint: "[task or use case]"
-compatibility: Requires network access. The optional Gateway helper requires Bun or Node.js 24 or newer.
+compatibility: Requires network access. The optional Gateway helper requires Bun 1.4+ or Node.js 24+.
 coordination: exempt
 disable-model-invocation: true
 name: llm-finder

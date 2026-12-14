@@ -12,6 +12,30 @@ SCRIPT = REPO_ROOT / "skills" / "orchestration" / "scripts" / "watch-codex-wave.
 
 
 class WatchCodexWaveTests(unittest.TestCase):
+    def test_wrapper_forwards_termination_and_cancellation_status(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            progress = Path(directory) / "missing.progress.jsonl"
+            with subprocess.Popen(
+                [str(SCRIPT), "--agent", "A1", "10", str(progress), "--digest-seconds", "0.1"],
+                cwd=directory,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            ) as process:
+                try:
+                    assert process.stdout is not None
+                    ready, _, _ = select.select([process.stdout], [], [], 2)
+                    self.assertTrue(ready, "watcher did not start")
+                    self.assertEqual(json.loads(process.stdout.readline())["type"], "watcher.digest")
+                    process.terminate()
+                    output, stderr = process.communicate(timeout=2)
+                finally:
+                    if process.poll() is None:
+                        process.kill()
+                        process.communicate()
+            self.assertEqual(process.returncode, 143, stderr)
+            self.assertEqual(json.loads(output.splitlines()[-1])["type"], "watcher.cancelled")
+
     def test_multiple_agents_digest_delayed_creation_and_exact_settlement(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

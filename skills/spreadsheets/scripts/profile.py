@@ -1,6 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
+# dependencies = []
 # ///
 """Profile a delimited spreadsheet file and print JSON or Markdown.
 
@@ -11,8 +12,6 @@ Usage:
   uv run scripts/profile.py data.tsv
   uv run scripts/profile.py data.tsv --markdown --redact-samples
 """
-
-from __future__ import annotations
 
 import argparse
 import csv

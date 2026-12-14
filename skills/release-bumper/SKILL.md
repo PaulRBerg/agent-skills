@@ -1,7 +1,8 @@
 ---
 argument-hint: "[packages...] [version] [--beta] [--dry-run]"
 compatibility:
-  Requires Bun, Git, and uv. Staged npm approval requires the shared Chromium browser with the 1Password extension.
+  Requires Bun 1.4+, Git, uv, and Python 3.14+. Staged npm approval requires the shared Chromium browser with the
+  1Password extension.
 disable-model-invocation: true
 effort: high
 model: sonnet

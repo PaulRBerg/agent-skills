@@ -1,7 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Plan, reset, or roll back a one-commit Git branch squash."""
-
-from __future__ import annotations
 
 import argparse
 import json

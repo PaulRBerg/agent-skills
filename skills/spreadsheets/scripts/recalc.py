@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = ["openpyxl>=3.1"]
 # ///
 """Recalculate formulas in an .xlsx/.xlsm with headless LibreOffice, then audit it.
@@ -13,8 +13,6 @@ old report-only behavior for formula errors and incomplete recalculation.
 
 Usage: uv run scripts/recalc.py <workbook> [timeout-seconds] [--soft]
 """
-
-from __future__ import annotations
 
 import argparse
 import json

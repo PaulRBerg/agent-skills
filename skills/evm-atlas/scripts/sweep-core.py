@@ -1,7 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Plan, evaluate, and validate deterministic EVM address-sweep evidence."""
-
-from __future__ import annotations
 
 import argparse
 import datetime as dt

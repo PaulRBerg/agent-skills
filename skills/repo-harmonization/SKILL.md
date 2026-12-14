@@ -1,6 +1,6 @@
 ---
 argument-hint: "<repo-path> <repo-path> [more-repos...]"
-compatibility: Requires git and Bun. just is optional for listing justfile recipes.
+compatibility: Requires git and Bun 1.4+. just is optional for listing justfile recipes.
 disable-model-invocation: true
 metadata:
   install-targets: claude-code codex

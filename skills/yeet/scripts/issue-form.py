@@ -1,11 +1,9 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.14"
 # dependencies = ["pyyaml>=6.0"]
 # ///
 """Inspect a live GitHub issue form or render validated field-ID answers."""
-
-from __future__ import annotations
 
 import argparse
 import base64

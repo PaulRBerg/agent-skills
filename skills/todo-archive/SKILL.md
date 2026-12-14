@@ -39,7 +39,7 @@ case, do not invoke this skill again through a skill tool.
 3. Resolve the skill directory and run its helper:
 
    ```sh
-   uv run python "<skill-dir>/scripts/archive_todo.py" --root "$repo_root"
+   uv run "<skill-dir>/scripts/archive_todo.py" --root "$repo_root"
    ```
 
    Pass through `--hint`, `--date`, or `--dry-run` when the user requested them.

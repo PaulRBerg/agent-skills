@@ -1,7 +1,9 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = []
+# ///
 """Finalize only the mechanical parts of a release discovery record."""
-
-from __future__ import annotations
 
 import argparse
 import json

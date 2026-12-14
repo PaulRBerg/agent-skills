@@ -4,7 +4,7 @@
 
 setup_file() {
   bats_require_minimum_version 1.5.0
-  TAZE_TEST_PYTHON="$(uv python find '>=3.11')"
+  TAZE_TEST_PYTHON="$(uv python find '>=3.14')"
   export TAZE_TEST_PYTHON
 }
 
