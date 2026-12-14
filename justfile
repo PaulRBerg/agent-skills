@@ -21,6 +21,7 @@ publish_skills_test := "scripts/publish-skills.test.ts"
 orchestration_runner_test := "tests/orchestration/test-run-codex-agent.sh"
 orchestration_wave_test := "tests/orchestration/test-watch-codex-wave.py"
 node_deps_bumper_test := "tests/node-deps-bumper/test_taze_direct.mjs"
+seo_overhaul_test := "tests/seo-overhaul/probe-site.test.ts"
 
 # ---------------------------------------------------------------------------- #
 #                                 ENTRYPOINTS                                  #
@@ -130,7 +131,7 @@ alias pw := prettier-write
 
 # Run every test suite, script checks, type checks, and the evm-atlas freshness check
 [group("checks")]
-@test: skill-scripts-check python-check python-test shell-test bats-test node-deps-bumper-test publish-skills-test evm-atlas-test llm-finder-test typescript-check evm-atlas-check
+@test: skill-scripts-check python-check python-test shell-test bats-test node-deps-bumper-test publish-skills-test evm-atlas-test llm-finder-test seo-overhaul-test typescript-check evm-atlas-check
 
 # Exercise the orchestration Codex runner and wave watcher
 [group("checks")]
@@ -160,6 +161,11 @@ alias eat := evm-atlas-test
 [group("checks")]
 @llm-finder-test:
     bun test {{ llm_finder_test }}
+
+# Exercise the seo-overhaul site probe against local fixture sites
+[group("checks")]
+@seo-overhaul-test:
+    bun test {{ seo_overhaul_test }}
 
 # Refresh atlas-overlays.json routeMesh flags through the routemesh CLI (network call)
 [group("checks")]

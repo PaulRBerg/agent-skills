@@ -62,6 +62,7 @@ From a clone, `just toolkit::install-cli` installs the supported CLIs into `~/.l
 | vitest                   | Engineering   | Vitest test writing and debugging                                         |
 | frontend-design          | Frontend      | Distinctive, subject-specific frontend design                             |
 | html-playground          | Frontend      | Interactive single-file HTML playgrounds and task debriefs                |
+| seo-overhaul             | Frontend      | Audit and fix website SEO, AI-search visibility, and agent readiness      |
 | tailwind-css             | Frontend      | Tailwind CSS v4 styling guidance                                          |
 | cli-gh                   | Git & GitHub  | GitHub CLI operations                                                     |
 | commit                   | Git & GitHub  | Semantic commit messages and branch squashes via ai-commit                |

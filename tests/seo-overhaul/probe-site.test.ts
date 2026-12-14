@@ -1,0 +1,249 @@
+import { afterAll, expect, test } from "bun:test";
+import path from "node:path";
+
+const script = path.resolve(import.meta.dir, "../../skills/seo-overhaul/scripts/probe-site.ts");
+
+type Check = { id: string; status: string; detail: string };
+type Report = { summary: Record<string, number>; site: Check[]; pages: { url: string; checks: Check[] }[] };
+
+const text = (body: string, type = "text/plain", headers: Record<string, string> = {}) =>
+  new Response(body, { headers: { "content-type": type, ...headers } });
+const sha256 = (body: string) => `sha256:${new Bun.CryptoHasher("sha256").update(body).digest("hex")}`;
+
+const goodHead = (slug: string) => `
+  <title>Fixture ${slug}</title>
+  <meta name="description" content="Description for ${slug}">
+  <meta name="viewport" content="width=device-width">
+  <link rel="canonical" href="https://fixture.example/${slug}">
+  <link rel="alternate" type="text/markdown" href="https://fixture.example/${slug}.md">
+  <meta property="og:title" content="Fixture ${slug}">
+  <meta property="og:description" content="Description for ${slug}">
+  <meta property="og:image" content="https://fixture.example/og.png">
+  <meta property="og:url" content="https://fixture.example/${slug}">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite"},{"@type":["Article","TechArticle"]}]}</script>`;
+const goodBody = `<h1>Heading</h1><img src="/a.png" alt="A"><p>${"word ".repeat(80)}</p>`;
+const skill = "---\nname: use-fixture\ndescription: Use the fixture site.\n---\n\n# Use Fixture\n";
+
+// A site that serves production URLs in its sitemap and discovery files, as a local production build does.
+const good = Bun.serve({
+  port: 0,
+  fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/robots.txt") {
+      return text(
+        [
+          "User-agent: *",
+          "Content-Signal: search=yes, ai-input=yes",
+          "Allow: /",
+          "",
+          "User-agent: GPTBot",
+          "User-agent: __usage_ai-training",
+          "Disallow: /",
+          "",
+          "Sitemap: https://fixture.example/sitemap.xml",
+        ].join("\n"),
+      );
+    }
+    if (pathname === "/sitemap.xml") {
+      const urls = ["", "blog/post", "docs/intro"].map(
+        (slug) => `<url><loc>https://fixture.example/${slug}</loc><lastmod>2026-01-01</lastmod></url>`,
+      );
+      return text(`<?xml version="1.0"?><urlset>${urls.join("")}</urlset>`, "application/xml");
+    }
+    if (pathname === "/llms.txt") return text("# Fixture\n\n> Summary\n");
+    if (pathname === "/.well-known/agent-skills/use-fixture/SKILL.md") return text(skill, "text/markdown");
+    if (pathname === "/.well-known/agent-skills/index.json") {
+      const url = "https://fixture.example/.well-known/agent-skills/use-fixture/SKILL.md";
+      const entry = { name: "use-fixture", type: "skill-md", description: "Use the site.", url, digest: sha256(skill) };
+      return Response.json({ skills: [entry] });
+    }
+    if (pathname === "/.well-known/api-catalog") {
+      return text(JSON.stringify({ linkset: [{ anchor: "https://fixture.example/api" }] }), "application/linkset+json");
+    }
+    if (!["/", "/blog/post", "/docs/intro"].includes(pathname)) return notFound();
+    if (request.headers.get("accept") === "text/markdown") {
+      return text("# Fixture\n", "text/markdown; charset=utf-8", { vary: "Accept" });
+    }
+    const html = `<!doctype html><html lang="en"><head>${goodHead(pathname.slice(1))}</head><body>${goodBody}</body></html>`;
+    return text(html, "text/html; charset=utf-8", {
+      link: '</llms.txt>; rel="describedby"; type="text/plain", </index.md>; rel="alternate"; type="text/markdown"',
+    });
+  },
+});
+
+function notFound(): Response {
+  return new Response("not found", { status: 404, headers: { "content-type": "text/plain" } });
+}
+
+// A single-page-app shell with hostile crawler rules and stale discovery files.
+const bad = Bun.serve({
+  port: 0,
+  fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/robots.txt") {
+      return text(
+        [
+          "User-agent: *",
+          "Disallow: /private",
+          "Content-Signal: ai-train=maybe",
+          "",
+          "User-agent: Googlebot",
+          "User-agent: OAI-SearchBot",
+          "Disallow: /",
+          "",
+          "Sitemap: /missing.xml",
+          "Sitemap: /sitemap.xml",
+        ].join("\n"),
+      );
+    }
+    if (pathname === "/sitemap.xml") {
+      return text(
+        "<urlset><url><loc><![CDATA[/broken]]></loc></url><url><loc>mailto:nobody</loc></url></urlset>",
+        "text/xml",
+      );
+    }
+    if (pathname === "/skill.md") return text("changed after the index was written", "text/markdown");
+    if (pathname === "/.well-known/agent-skills/index.json") {
+      const stale = { name: "stale", type: "skill-md", description: "Stale.", url: "/skill.md", digest: sha256("old") };
+      return Response.json({ skills: [stale, { name: "partial" }] });
+    }
+    if (pathname === "/.well-known/api-catalog") return Response.json({ linkset: [{ anchor: "/api" }] });
+    if (pathname === "/broken") {
+      return text(
+        `<!doctype html><html><head><title>Broken</title>
+        <link rel="canonical" href="/broken"><link rel="canonical" href="https://other.example/broken">
+        <meta name="robots" content="noindex"><meta property="og:image" content="/og.png">
+        <script type="application/ld+json">{ not json }</script></head>
+        <body><h1>One</h1><h1>Two</h1><img src="/a.png"></body></html>`,
+        "text/html",
+      );
+    }
+    // Every other path returns the same empty shell with status 200.
+    return text(
+      '<!doctype html><html><head><title></title></head><body><div id="root"></div><script>var words = "a b c";</script></body></html>',
+      "text/html",
+      { link: '</style.css>; rel="preload"; as="style"' },
+    );
+  },
+});
+
+afterAll(() => {
+  good.stop(true);
+  bad.stop(true);
+});
+
+async function probe(...args: string[]): Promise<{ code: number; report: Report; stderr: string }> {
+  const child = Bun.spawn(["bun", "run", "--no-install", script, ...args], { stdout: "pipe", stderr: "pipe" });
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ]);
+  return { code, report: stdout.trim().startsWith("{") ? JSON.parse(stdout) : ({} as Report), stderr };
+}
+
+const statuses = (checks: Check[]) => Object.fromEntries(checks.map((check) => [check.id, check.status]));
+const detail = (checks: Check[], id: string) => checks.find((check) => check.id === id)?.detail;
+
+test("a well-formed site passes site and page checks through a local origin", async () => {
+  const { code, report } = await probe(good.url.href);
+  expect(code).toBe(0);
+  expect(statuses(report.site)).toEqual({
+    "robots.present": "pass",
+    "robots.crawlable": "pass",
+    "robots.sitemap": "pass",
+    "robots.ai-rules": "pass",
+    "robots.ai-search-access": "pass",
+    "robots.ai-training-policy": "info",
+    "robots.content-signal": "pass",
+    "sitemap.valid": "pass",
+    "sitemap.origin": "pass",
+    "sitemap.lastmod": "pass",
+    "site.not-found": "pass",
+    "pages.unique-titles": "pass",
+    "pages.unique-descriptions": "pass",
+    "pages.unique-canonicals": "pass",
+    "agent.link-headers": "pass",
+    "agent.markdown-negotiation": "pass",
+    "agent.agent-skills": "pass",
+    "agent.llms-txt": "pass",
+    "agent.api-catalog": "pass",
+    "agent.mcp-server-card": "info",
+    "agent.a2a-agent-card": "info",
+    "agent.ai-catalog": "info",
+    "agent.oauth-protected-resource": "info",
+    "agent.oauth-authorization-server": "info",
+    "agent.openid-configuration": "info",
+    "agent.web-bot-auth": "info",
+  });
+  // A named group replaces the wildcard group for that crawler only.
+  const training = detail(report.site, "robots.ai-training-policy") ?? "";
+  expect(training).toContain("GPTBot=disallow");
+  expect(training).toContain("ClaudeBot=allow");
+  expect(training).toContain("__usage_ai-training=disallow");
+  expect(detail(report.site, "agent.link-headers")).toBe("rel describedby, alternate");
+  // The sitemap and the skills index name the production origin. The probe fetches both from the local origin.
+  expect(report.pages.map((entry) => new URL(entry.url).pathname).sort()).toEqual(["/", "/blog/post", "/docs/intro"]);
+  expect(detail(report.site, "agent.agent-skills")).toBe("1 skill with a matching digest");
+  for (const entry of report.pages) {
+    expect(entry.checks.filter((check) => check.status === "fail" || check.status === "warn")).toEqual([]);
+  }
+  expect(detail(report.pages[0]?.checks ?? [], "page.json-ld")).toBe("Article, TechArticle, WebSite");
+  expect(report.summary.fail).toBe(0);
+});
+
+test("hostile robots rules, an app-shell fallback, and stale discovery files produce findings", async () => {
+  const { code, report } = await probe(bad.url.href, "--page", "/broken", "--page", "/broken?again", "--sample", "0");
+  expect(code).toBe(0);
+  expect(statuses(report.site)).toMatchObject({
+    "robots.present": "pass",
+    "robots.crawlable": "fail",
+    "robots.ai-search-access": "warn",
+    "robots.content-signal": "fail",
+    "sitemap.valid": "warn",
+    "sitemap.origin": "fail",
+    "sitemap.lastmod": "warn",
+    "site.not-found": "fail",
+    "pages.unique-titles": "warn",
+    "pages.unique-canonicals": "warn",
+    "agent.link-headers": "warn",
+    "agent.markdown-negotiation": "warn",
+    "agent.agent-skills": "fail",
+    "agent.api-catalog": "fail",
+    "agent.llms-txt": "info",
+  });
+  // Only the crawler that a group names loses access. The others fall back to the wildcard group.
+  expect(detail(report.site, "robots.ai-search-access")).toBe("AI search or user fetchers disallowed: OAI-SearchBot");
+  expect(detail(report.site, "agent.agent-skills")).toBe(
+    "stale: digest does not match the served artifact; partial: missing type, description, url, digest",
+  );
+  expect(detail(report.site, "agent.api-catalog")).toContain("expected application/linkset+json");
+  // A relative entry and a non-http entry are both invalid, and the missing sitemap file is reported.
+  expect(detail(report.site, "sitemap.valid")).toContain("/missing.xml: status 200, type text/html");
+  expect(detail(report.site, "sitemap.origin")).toBe("entries are relative, invalid, or mixed: 2 relative or invalid");
+  const [home, broken] = report.pages;
+  expect(statuses(home?.checks ?? [])).toMatchObject({
+    "page.title": "fail",
+    "page.raw-text": "warn",
+    "page.json-ld": "warn",
+  });
+  expect(statuses(broken?.checks ?? [])).toMatchObject({
+    "page.canonical": "fail",
+    "page.indexable": "fail",
+    "page.lang": "warn",
+    "page.h1": "warn",
+    "page.open-graph": "fail",
+    "page.json-ld": "fail",
+    "page.image-alt": "warn",
+  });
+});
+
+test("usage errors exit 2 and an unreachable origin exits 1", async () => {
+  expect((await probe()).code).toBe(2);
+  expect((await probe(good.url.href, "--sample", "many")).code).toBe(2);
+  const unreachable = await probe("http://127.0.0.1:1", "--timeout", "500");
+  expect(unreachable.code).toBe(1);
+  expect(unreachable.stderr).toContain("unreachable");
+});
