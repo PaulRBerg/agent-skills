@@ -53,6 +53,7 @@ From a clone, `just toolkit::install-cli` installs the supported CLIs into `~/.l
 | code-polish              | Engineering   | Simplify and/or risk-profiled review with autofix                         |
 | codebase-design          | Engineering   | Deep-module vocabulary and agent-legible codebase design                  |
 | deslop                   | Engineering   | Remove unnecessary material and consolidate related code and guidance     |
+| device-hub               | Engineering   | Control the physical iPhone from macOS with Apple Device Hub              |
 | effect-ts                | Engineering   | Effect 4 patterns and source-aligned guidance                             |
 | fresh-eyes-sweep         | Engineering   | Whole-repository audit of code, tests, and comments with verified fixes   |
 | large-file-refactor      | Engineering   | Large source-file report and semantic split plans                         |
