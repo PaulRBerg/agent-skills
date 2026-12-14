@@ -10,12 +10,12 @@ precedence over this workflow.
 1. Read the selected adapter. Classify each brief with its existing work tiers and retain that configuration as the
    local fallback.
 2. Select the route key that matches the adapter: `native-claude`, `native-codex`, `codex-cli`, or `claude-cli`. The
-   helper owns each route's candidate ladder. Do not write candidate lists or descriptions for a preset route.
+   helper owns each route's candidate ladder. Use presets when filters can express the allowed pairs.
 3. Apply explicit user model and effort constraints with the `models` and `efforts` filters. A filter lists the exact
    model or effort strings that stay allowed. Never offer Jev an override of a fixed dimension.
-4. Preserve research-only restrictions, model ceilings, host permissions, and verified model and effort support. For
-   Claude, drop each pair that the selected tool or CLI and model do not support. Never infer pair support from the flag
-   alone.
+4. Preserve research-only restrictions, model ceilings, host permissions, and verified model and effort support. Check
+   effort support per model. Never infer pair support from a flag alone. If separate filters would admit an unsupported
+   pair, pass only the allowed pairs as `candidates`. Preserve preset order and demand levels.
 
 Native and CLI routes use the same candidates within each worker family. The table lists candidates in preset order.
 When candidates share a level, the helper keeps the last one that passes the filters.
@@ -34,7 +34,7 @@ available when a filter excludes the corresponding Astra pair. For Claude implem
 only when a filter excludes Fable.
 
 When filters remove all candidates at a level, the helper uses the nearest remaining candidate. A tie goes to the
-stronger candidate. For a local Codex fallback, apply the same filters to the tier that matches the work.
+stronger candidate. For a local Codex fallback, apply the same rules to the work tier and the same allowed pairs.
 
 For Native Claude, determine per-call effort support as [the native adapter](native-claude.md#configuration) describes.
 If the tool lacks effort control, set `inherit_effort: true`. The helper then offers one candidate per model with effort
@@ -42,12 +42,11 @@ If the tool lacks effort control, set `inherit_effort: true`. The helper then of
 Claude agent, preserve its configured model and effort unless the user explicitly overrides them. If host-controlled
 settings leave no choice, skip Jev.
 
-An explicit model can expose supported efforts beyond the presets. An example is a user-named model that no preset
-contains. Verify those pairs. Then replace the preset with a `candidates` list of `{id, model, effort, level}` objects.
-Give each candidate the demand level from 0 to 4 that it serves best. No research ladder contains Fable. To add Fable to
-a research ladder, verify its support and need, then pass that ladder as `candidates`. An explicit effort can narrow
-supported models. If the route cannot honor a requested value, report the adapter incompatibility. Do not use Jev to
-replace an incompatible user request.
+An explicit model or effort can require supported pairs beyond the presets. Verify those pairs. Then replace the preset
+with a `candidates` list of `{id, model, effort, level}` objects. Give each candidate the demand level from 0 to 4 that
+it serves best. No research ladder contains Fable. To add Fable to a research ladder, verify its support and need, then
+pass that ladder as `candidates`. An explicit effort can narrow supported models. If the route cannot honor a requested
+value, report the adapter incompatibility. Do not use Jev to replace an incompatible user request.
 
 If only one configuration remains, the helper returns `status: fixed` without a network request. You may also skip the
 helper in that case. Use the configuration directly and record `selection: fixed` in the brief. For the Native Claude
@@ -76,10 +75,10 @@ contents or the full parent conversation by default.
 
 ## Request
 
-Route every brief of a wave in one call. Resolve `../scripts/select-model.py` relative to this reference. Run it with
-`uv` and Python 3.14+ through the host's available shell. Follow the target project's command convention if it preserves
-the script metadata. Supply one JSON object on stdin through a single heredoc. Do not write wrapper scripts, loops, or
-candidate files.
+Group each wave's briefs by route, filters, and candidate overrides. Use one call per group. Resolve
+`../scripts/select-model.py` relative to this reference. Run it with `uv` and Python 3.14+ through the host's available
+shell. Follow the target project's command convention if it preserves the script metadata. Supply one JSON object on
+stdin through a single heredoc. Do not write wrapper scripts, loops, or candidate files.
 
 ```sh
 uv run <orchestration-skill-dir>/scripts/select-model.py <<'JSON'
@@ -169,4 +168,4 @@ For a parent rejection, record `selection: fallback; reason: parent_rejected`. K
 an abstention in user-facing prose. The local fallback is the normal path, not an incident.
 
 Continue through the selected adapter's normal launch mechanics. Reuse the selected configuration for same-agent
-continuation. Route each genuinely new brief again, together with the other new briefs of its wave.
+continuation. Route each new brief with its [group](#request).

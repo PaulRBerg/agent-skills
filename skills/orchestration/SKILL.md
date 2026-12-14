@@ -61,7 +61,7 @@ Adapters specialize runtime mechanics. They cannot weaken the shared contract or
 
 Before launching each new research or implementation brief, follow
 [Jev configuration routing](references/jev-routing.md). Use Jev through Vercel to choose only unconstrained model and
-effort dimensions from the selected adapter's allowed candidates. Route all new briefs of a wave in one helper call.
+effort dimensions from the selected adapter's allowed candidates. Batch each wave's new briefs by allowed candidate set.
 Keep the adapter's existing task tiers as the local fallback. If all dimensions are fixed, skip the network request. Any
 routing failure, uncertainty, or dubious selection uses that fallback without retry, approval, or interruption. Record
 the selection source and a concise confidence or fallback reason in the worker's manifest brief.
@@ -69,8 +69,8 @@ the selection source and a concise confidence or fallback reason in the worker's
 When changing default model and effort pairs, compare result quality, runtime, and cost on the same representative
 tasks. Reserve higher effort for work where it improves the result.
 
-If a requested agent or model cannot run through the available route, report the exact incompatibility. Ask before using
-a different agent or model. Do not change the worker family because a preferred tool is unavailable.
+If the route cannot honor a requested agent, model, or effort, report the exact incompatibility. Ask before substituting
+another value. Do not change the worker family because a preferred tool is unavailable.
 
 ## Contract
 
@@ -82,8 +82,9 @@ a different agent or model. Do not change the worker family because a preferred 
   when the outcome and material constraints are unchanged. Explicit user instructions take precedence over skill
   defaults. Preserve host Plan Mode restrictions and confirmation requirements imposed outside this skill. Ask only when
   required input is missing or an action exceeds existing authorization.
-- The parent owns decisions, the final plan, and orchestration. Delegate investigation to read-only research agents only
-  when task and repository evidence make it useful before planning.
+- The parent owns decisions, the final plan, the manifest, and orchestration. In every research and implementation
+  prompt, forbid further delegation and starting or resuming sibling agents. Delegate investigation to read-only
+  research agents only when task and repository evidence make it useful before planning.
 - Research agents gather evidence and report findings only. They never edit files, make design decisions, or return
   plans.
 - Implementation agents inspect, edit, and validate their assigned part of the finalized plan. They never redesign or
@@ -96,9 +97,12 @@ a different agent or model. Do not change the worker family because a preferred 
 - Use at most three research agents, stable IDs `R1`-`R3`, counted separately from the eight implementation agents.
 - Keep the parent's own implementation work to orchestration, integrity checks, failure handling, and conditional polish
   passes.
-- Treat an explicit user model preference as an orchestration constraint on every research and implementation agent
-  unless scoped narrower. Within that scope, do not substitute the adapter's usual model selection. If the host cannot
-  launch that model, report the incompatibility and ask before falling back.
+- Enforce explicit agent, model, and effort requests for every research and implementation agent unless the user limits
+  their scope. Report requested settings separately from any substitutions the host reports. If a substitution violates
+  an explicit request, stop the affected work and ask before accepting the change.
+- If the user cancels work, stop the affected agents and withhold dependent launches. Never automatically retry, resume,
+  or reassign canceled work. Keep write claims until you confirm the affected writers have stopped and inspect partial
+  changes. Report any unconfirmed stops or partial work.
 - Treat the requested outcome as the authorization boundary, rather than the initial manifest or its write scopes. When
   implementation reveals a related in-repository fix or evidence change required for that outcome, the parent may extend
   the handoff. For that newly discovered scope, the parent may launch follow-on agents without asking again. The worker
@@ -152,7 +156,7 @@ parent alone decides the research count from task and repository evidence. Never
 Either launch the research wave immediately or proceed straight to planning.
 
 When research is triggered, assign up to three agents stable IDs `R1`-`R3`. Launch them immediately through the selected
-adapter's read-only mechanism. Give each agent a self-contained prompt containing:
+adapter's research procedure. Give each agent a self-contained prompt containing:
 
 - the requested outcome and how the parent will use the findings.
 - the open questions and exact investigation scope.
