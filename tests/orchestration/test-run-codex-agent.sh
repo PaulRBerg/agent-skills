@@ -38,6 +38,16 @@ assert_arg() {
   grep -Fxq -- "$needle" "$args_file" || fail "missing argument: $needle"
 }
 
+assert_delegation_disabled() {
+  awk -v after="$1" '
+    $0 == after { check = 1 }
+    check && previous == "--disable" && $0 == "multi_agent_v2" { feature_disabled = 1 }
+    check && previous == "-c" && $0 == "agents.enabled=false" { agents_disabled = 1 }
+    { previous = $0 }
+    END { exit !(feature_disabled && agents_disabled) }
+  ' "$args_file" || fail "missing delegation overrides after $1"
+}
+
 rg -F --quiet '"uniqueItems"' "$schema" "$research_schema" && fail "result schemas use unsupported uniqueItems"
 rg --no-config -F --quiet '"$schema"' "$schema" "$research_schema" && fail "result schemas declare a dialect unsupported by the Claude CLI"
 
@@ -81,7 +91,7 @@ if [[ "${1:-}" == "--help" ]]; then
 fi
 
 if [[ "${1:-}" == "exec" && "${2:-}" == "--help" ]]; then
-  for flag in --color --cd --model --output-schema --output-last-message --json --skip-git-repo-check; do
+  for flag in --color --cd --model --disable --output-schema --output-last-message --json --skip-git-repo-check; do
     print_flag "$flag"
   done
   exit 0
@@ -197,6 +207,7 @@ assert_arg -c
 assert_arg 'model_reasoning_effort="max"'
 assert_arg 'service_tier="default"'
 assert_arg 'notify=[]'
+assert_delegation_disabled exec
 assert_arg --output-schema
 assert_arg "$schema"
 assert_arg --output-last-message
@@ -225,6 +236,7 @@ model_line="$(grep -nFx -- '-m' "$args_file" | cut -d: -f1)"
 [[ $exec_line -lt $color_line && $color_line -lt $resume_line ]] || fail "exec-owned flags must precede resume"
 [[ $session_line -eq $((resume_line + 1)) ]] || fail "resume session ID must immediately follow resume"
 [[ $session_line -lt $model_line ]] || fail "resume-owned flags must follow the session ID"
+assert_delegation_disabled "$resume_session"
 [[ "$(cat "$prompt_file")" == 'approved continuation' ]] || fail "resume prompt was not forwarded exactly"
 
 (
@@ -260,6 +272,7 @@ readonly_result="$(
 assert_arg --sandbox
 assert_arg read-only
 assert_arg exec
+assert_delegation_disabled exec
 assert_arg --output-schema
 assert_arg "$research_schema"
 rg -Fx --quiet -- '--dangerously-bypass-approvals-and-sandbox' "$args_file" &&
@@ -305,6 +318,8 @@ exec_line="$(grep -nFx -- 'exec' "$args_file" | cut -d: -f1)"
     "$runner" --model gpt-6.2-sol --effort high --timeout-seconds 5
   expect_failure 69 'lacks --sandbox' env PATH="$fake_path" FAKE_HELP_MISSING=--sandbox \
     "$runner" --model gpt-6.2-sol --effort high --timeout-seconds 5 --read-only
+  expect_failure 69 'lacks required flag: --disable' env PATH="$fake_path" FAKE_HELP_MISSING=--disable \
+    "$runner" --model gpt-6.2-sol --effort high --timeout-seconds 5
   expect_failure 69 'lacks required flag: --output-schema' env PATH="$fake_path" FAKE_HELP_MISSING=--output-schema \
     "$runner" --model gpt-6.2-sol --effort high --timeout-seconds 5
   expect_failure 64 'must be different paths' env PATH="$fake_path" \

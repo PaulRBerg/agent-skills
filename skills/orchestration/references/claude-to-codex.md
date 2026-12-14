@@ -7,9 +7,10 @@ throughout this route.
 On other harnesses, map Bash background tasks to the host's shell execution and task-continuation tools. Use the
 foreground watcher path when Monitor is unavailable. Preserve runner arguments, artifact handling, and settlement rules.
 
-This adapter requires Git, `/bin/bash`, and an authenticated Codex CLI with dangerous bypass support. The wave watcher
-requires `uv` and Python 3.14+. Claude Code 2.1.98+ is recommended for live progress through the Monitor tool. Stop with
-a compatibility error when a required runner prerequisite is unavailable.
+This adapter requires Git, `/bin/bash`, and an authenticated Codex CLI that supports the launch controls below. Research
+requires the read-only sandbox. Implementation requires dangerous bypass support. The wave watcher requires `uv` and
+Python 3.14+. Claude Code 2.1.98+ is recommended for live progress through the Monitor tool. Stop with a compatibility
+error when a required runner prerequisite is unavailable.
 
 ## Research Mechanics
 
@@ -83,6 +84,11 @@ Keep the highest-tier agent's scope minimal and move deferrable validation to th
 
 Resolve `../scripts/run-codex-agent.sh` to an absolute path relative to this file. Never search for it in the target
 repository. Each invocation is one Codex agent.
+
+The runner disables [subagent tools](https://learn.chatgpt.com/docs/agent-configuration/subagents) on launch and resume
+with `--disable multi_agent_v2` and `-c agents.enabled=false`. Keep both overrides. The
+[Codex configuration schema](https://learn.chatgpt.com/docs/config-schema.json) gives an enabled `multi_agent_v2`
+precedence over `agents.enabled`.
 
 Without `--read-only`, the runner deliberately disables Codex approvals and sandboxing. Agents can read, modify, or
 delete any files accessible to the host account. An implementation request authorizes this runner mode without a
@@ -201,12 +207,16 @@ unrelated identity. Normally the guard rejects the lifecycle attempt with exit 6
 Treat timeouts, nonzero runner exits, and watcher `no-sentinel` settlements as failed settlements, not returned plan
 blockers. For a `handoff.failed` sentinel with reason `error`, inspect stderr first. When stderr shows a transport,
 stream, or API death and no Codex-reported task failure, inspect partial edits with `git status` and `git diff`. For
-that infrastructure failure, extract the session ID from the progress file's `thread.started` event. With that session
-ID, perform the shared one allowed same-agent continuation through `--resume <session-id>` with a fresh budget. For that
-continuation, use a short verify-and-continue prompt naming the partially edited files.
+that infrastructure failure, use the `thread_id` from the progress file's `thread.started` event as the session ID. With
+that exact ID, perform the shared one allowed same-agent continuation through `--resume <session-id>` with a fresh
+budget. Use a short verify-and-continue prompt naming the partially edited files.
 
-For that infrastructure failure, fall back to one fresh relaunch only when no session ID is recoverable. Returned
-`blocked` results and timeouts are never infrastructure failures.
+For that infrastructure failure, fall back to one fresh relaunch only when no session ID is recoverable. For either
+retry, use fresh progress, result, and stderr paths. Returned `blocked` results and timeouts are never infrastructure
+failures.
+
+Classify non-interactive approval rejections as task failures. Preserve approval, sandbox, and trust settings during
+recovery.
 
 ### Commit Delegated Work
 
@@ -263,8 +273,9 @@ rows must expose those failures.
 
 Render `### 🏁 Orchestration [██████████] 100% (<settled>/<total> settled) — <completed|blocked>`. Include strategy,
 agent count, and wave count, then one row per agent with result, requested model and effort, timeout budget versus
-actual elapsed, output tokens when available, and summary. For a resumed retry, report its sentinel's output-token total
-minus the prior run's total as that attempt's usage.
+actual elapsed, output tokens when available, and summary. If the preceding run has a complete total for the same
+thread, subtract it from the resumed retry's sentinel total. Otherwise, report the retry sentinel's total as cumulative.
+A `handoff.failed` sentinel provides no baseline.
 
 Follow the table with `### 📦 Changed`, `### 🧪 Verification`, `### 🧹 Polish` when applicable, automatic
 cross-repository commit hashes when any, and `### Issues and caveats` with the shared contract's `Resolved` and `Open`

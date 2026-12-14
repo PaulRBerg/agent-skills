@@ -222,7 +222,7 @@ fi
   exit 69
 }
 
-required_flags="--color --cd --model --output-schema --output-last-message"
+required_flags="--color --cd --model --disable --output-schema --output-last-message"
 if [[ -z "$repo_root" ]]; then
   required_flags="$required_flags --skip-git-repo-check"
 fi
@@ -361,6 +361,8 @@ codex_args+=(
   -c "model_reasoning_effort=\"$effort\""
   -c 'service_tier="default"'
   -c 'notify=[]'
+  --disable multi_agent_v2
+  -c 'agents.enabled=false'
   --output-schema "$schema_file"
   --output-last-message "$result_file")
 if [[ -z "$repo_root" ]]; then

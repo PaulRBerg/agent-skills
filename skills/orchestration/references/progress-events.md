@@ -65,7 +65,8 @@ wrapper writes the result to stdout for backward compatibility. Token accounting
 the wrapper omits `output_tokens`. `turn.completed` usage is the thread-cumulative total. Thus, a `--resume` run's count
 includes every prior run of that thread.
 
-That run's own usage is its sentinel total minus the prior run's sentinel total.
+If the preceding run has a complete total for the same thread, subtract it from the resumed run's sentinel total.
+Otherwise, report the resumed run's sentinel total as cumulative. A `handoff.failed` sentinel provides no baseline.
 
 ## Wave watcher
 
