@@ -156,4 +156,5 @@ Sitemap: https://example.com/sitemap.xml
   earlier use of `noarchive` and `nocache` for this purpose during 2027.
 - **CDN and firewall rules.** A CDN can block AI crawlers before robots.txt applies. Some CDNs block AI training
   crawlers by default on new sites. The repository does not show these settings. Report them as an `off-site` check, and
-  compare the deployed probe with the local probe for differences.
+  compare the deployed probe with the local probe for differences. A `site.bot-challenge` warning in the deployed probe
+  shows that a firewall challenges non-browser clients.

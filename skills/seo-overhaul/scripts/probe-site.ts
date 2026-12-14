@@ -51,6 +51,9 @@ const AI_AGENTS: Record<string, "search" | "user" | "training"> = {
 /** Link relations that point an agent at machine-readable resources (RFC 8288, RFC 9727). */
 const AGENT_RELS = ["api-catalog", "service-desc", "service-doc", "describedby"];
 
+/** Response headers that mark a challenge page. A firewall serves that page in place of the site. */
+const CHALLENGE_HEADERS = ["cf-mitigated", "x-vercel-mitigated"];
+
 type Status = "pass" | "warn" | "fail" | "info";
 type Check = { id: string; status: Status; detail: string };
 type Fetched = {
@@ -60,6 +63,7 @@ type Fetched = {
   bytes: Uint8Array;
   body: string;
   truncated: boolean;
+  challenged: boolean;
 };
 type Validator = (file: Fetched) => string | null;
 type Options = { target: string; pages: string[]; sample: number; timeout: number };
@@ -85,7 +89,9 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 const isLoopback = (host: string) => /^(localhost$|127\.|\[::1\]$|0\.0\.0\.0$)/.test(host);
 const isHtml = (file: Fetched) => file.type === "text/html" || /^\s*<(!doctype|html)\b/i.test(file.body);
 const describeResponse = (file: Fetched | null) =>
-  file ? `status ${file.status}, type ${file.type || "unknown"}` : "request failed";
+  file
+    ? `status ${file.status}, type ${file.type || "unknown"}${file.challenged ? ", bot challenge" : ""}`
+    : "request failed";
 
 function usage(message: string): never {
   console.error(`error: ${message}\n\n${USAGE}`);
@@ -141,6 +147,9 @@ async function readBounded(response: Response): Promise<{ bytes: Uint8Array; tru
   return { bytes: Buffer.concat(chunks).subarray(0, MAX_BYTES), truncated: true };
 }
 
+/** Paths that a firewall answered with a challenge page. Their responses describe the firewall, not the site. */
+const challengedPaths = new Set<string>();
+
 async function get(url: string | URL, accept = "text/html,application/xhtml+xml,*/*;q=0.8"): Promise<Fetched | null> {
   try {
     const response = await fetch(url, {
@@ -150,6 +159,8 @@ async function get(url: string | URL, accept = "text/html,application/xhtml+xml,
     });
     const type = (response.headers.get("content-type") ?? "").split(";")[0] ?? "";
     const { bytes, truncated } = await readBounded(response);
+    const challenged = CHALLENGE_HEADERS.some((name) => response.headers.get(name)?.toLowerCase() === "challenge");
+    if (challenged) challengedPaths.add(new URL(url).pathname);
     return {
       status: response.status,
       type: type.trim().toLowerCase(),
@@ -157,6 +168,7 @@ async function get(url: string | URL, accept = "text/html,application/xhtml+xml,
       bytes,
       body: new TextDecoder().decode(bytes),
       truncated,
+      challenged,
     };
   } catch {
     return null;
@@ -655,6 +667,7 @@ const AGENT_FILES: [id: string, path: string, valid: Validator][] = [
 
 async function fileCheck(id: string, path: string, valid: Validator): Promise<Check> {
   const file = await get(new URL(path, base), "*/*");
+  if (file?.challenged) return check(id, "info", `${path} unverified (bot challenge)`);
   if (!file || file.status !== 200 || isHtml(file)) return check(id, "info", `${path} absent`);
   const problem = valid(file);
   return problem
@@ -667,6 +680,7 @@ async function skillsCheck(siteOrigin: string | null): Promise<Check> {
   const id = "agent.agent-skills";
   const path = "/.well-known/agent-skills/index.json";
   const file = await get(new URL(path, base), "application/json");
+  if (file?.challenged) return check(id, "info", `${path} unverified (bot challenge)`);
   if (!file || file.status !== 200 || isHtml(file)) return check(id, "info", `${path} absent`);
   const shape = requires([], ["skills"])(file);
   if (shape) return check(id, "fail", `${path}: ${shape}`);
@@ -718,11 +732,16 @@ const sitemap = await loadSitemap(robots?.sitemaps ?? []);
 site.push(...sitemapChecks(sitemap));
 
 const missing = await get(new URL(`/probe-missing-${Date.now().toString(36)}`, base));
-site.push(
-  missing && missing.status >= 400
-    ? check("site.not-found", "pass", `an unknown path returns ${missing.status}`)
-    : check("site.not-found", "fail", `an unknown path returns ${missing?.status ?? "no response"} (soft 404)`),
-);
+if (missing?.challenged) {
+  const detail = `an unknown path returns a bot challenge (status ${missing.status}), so the status of a missing page is unverified`;
+  site.push(check("site.not-found", "warn", detail));
+} else {
+  site.push(
+    missing && missing.status >= 400
+      ? check("site.not-found", "pass", `an unknown path returns ${missing.status}`)
+      : check("site.not-found", "fail", `an unknown path returns ${missing?.status ?? "no response"} (soft 404)`),
+  );
+}
 
 const listed = new Set(sitemap.entries.map((entry) => onBase(entry.loc)?.href ?? ""));
 const requested = options.pages.map((page) => onBase(page)?.href ?? usage(`invalid --page ${page}`));
@@ -740,6 +759,19 @@ if (pages.length > 1) {
 site.push(linkCheck(home.headers.get("link")), await markdownCheck(targets));
 site.push(await skillsCheck(sitemapOrigin(sitemap).origin?.origin ?? null));
 site.push(...(await mapPool(AGENT_FILES, ([id, path, valid]) => fileCheck(id, path, valid))));
+
+// Report challenges first. Every check that read a challenged response is unverified.
+const challengedList = [...challengedPaths];
+const challengedSample = `${challengedList.slice(0, 12).join(", ")}${challengedList.length > 12 ? ", ..." : ""}`;
+site.unshift(
+  challengedList.length > 0
+    ? check(
+        "site.bot-challenge",
+        "warn",
+        `a firewall answered ${plural(challengedList.length, "path")} with a bot challenge, so those results describe the firewall and not the site: ${challengedSample}`,
+      )
+    : check("site.bot-challenge", "pass", "no response carried a bot-challenge header"),
+);
 
 const summary: Record<Status, number> = { pass: 0, warn: 0, fail: 0, info: 0 };
 for (const item of [...site, ...pages.flatMap((page) => page.checks)]) summary[item.status]++;

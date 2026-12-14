@@ -1,7 +1,12 @@
 import { afterAll, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 
 const script = path.resolve(import.meta.dir, "../../skills/seo-overhaul/scripts/probe-site.ts");
+const snippet = readFileSync(
+  path.resolve(import.meta.dir, "../../skills/seo-overhaul/scripts/browser-fetch.js"),
+  "utf8",
+);
 
 type Check = { id: string; status: string; detail: string };
 type Report = { summary: Record<string, number>; site: Check[]; pages: { url: string; checks: Check[] }[] };
@@ -129,9 +134,29 @@ const bad = Bun.serve({
   },
 });
 
+// A deployment whose firewall lets a client read the home page and robots.txt, and challenges every other path.
+const challenged = Bun.serve({
+  port: 0,
+  fetch(request) {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/robots.txt") return text("User-agent: *\nAllow: /\n\nSitemap: /sitemap.xml\n");
+    if (pathname === "/") {
+      return text(
+        `<!doctype html><html lang="en"><head>${goodHead("")}</head><body>${goodBody}</body></html>`,
+        "text/html",
+      );
+    }
+    return new Response("<!doctype html><title>Security Checkpoint</title>", {
+      status: 429,
+      headers: { "content-type": "text/html", "x-vercel-mitigated": "challenge" },
+    });
+  },
+});
+
 afterAll(() => {
   good.stop(true);
   bad.stop(true);
+  challenged.stop(true);
 });
 
 async function probe(...args: string[]): Promise<{ code: number; report: Report; stderr: string }> {
@@ -151,6 +176,7 @@ test("a well-formed site passes site and page checks through a local origin", as
   const { code, report } = await probe(good.url.href);
   expect(code).toBe(0);
   expect(statuses(report.site)).toEqual({
+    "site.bot-challenge": "pass",
     "robots.present": "pass",
     "robots.crawlable": "pass",
     "robots.sitemap": "pass",
@@ -238,6 +264,81 @@ test("hostile robots rules, an app-shell fallback, and stale discovery files pro
     "page.json-ld": "fail",
     "page.image-alt": "warn",
   });
+});
+
+test("a bot challenge is reported, and the checks that read it are not judged as site state", async () => {
+  const { code, report } = await probe(challenged.url.href, "--page", "/docs/intro");
+  expect(code).toBe(0);
+  expect(report.site[0]?.id).toBe("site.bot-challenge");
+  expect(statuses(report.site)).toMatchObject({
+    "site.bot-challenge": "warn",
+    "robots.present": "pass",
+    "sitemap.valid": "fail",
+    "site.not-found": "warn",
+    "agent.llms-txt": "info",
+    "agent.agent-skills": "info",
+  });
+  const challenge = detail(report.site, "site.bot-challenge") ?? "";
+  expect(challenge).toContain("/sitemap.xml");
+  expect(challenge).toContain("/docs/intro");
+  expect(challenge).not.toContain("/robots.txt");
+  // A challenge status is not evidence that the site returns an error for a missing page.
+  expect(detail(report.site, "site.not-found")).toContain("unverified");
+  expect(detail(report.site, "sitemap.valid")).toBe("/sitemap.xml: status 429, type text/html, bot challenge");
+  expect(detail(report.site, "agent.llms-txt")).toBe("/llms.txt unverified (bot challenge)");
+  const page = report.pages.find((entry) => new URL(entry.url).pathname === "/docs/intro");
+  expect(detail(page?.checks ?? [], "page.status")).toBe("status 429, type text/html, bot challenge");
+});
+
+test("the browser snippet reads the challenged paths through the page's own fetch", async () => {
+  // In a browser that passed the challenge, the same deployment answers every unknown path with the home document.
+  const shell = "<!doctype html><html><head><title>Shell</title></head><body></body></html>";
+  const requests: { path: string; accept: string | undefined }[] = [];
+  const pageFetch = async (input: string, init: { headers?: Record<string, string> } = {}) => {
+    requests.push({ path: input, accept: init.headers?.accept });
+    if (input === "/robots.txt") return text("User-agent: *\nAllow: /\nSitemap: https://fixture.example/map.xml\n");
+    if (input === "/map.xml") {
+      return text(
+        "<urlset><url><loc>https://fixture.example/</loc></url><url><loc>https://fixture.example/docs</loc></url></urlset>",
+        "application/xml",
+      );
+    }
+    if (input === "/llms.txt") return text("# Fixture\n");
+    if (input === "/docs" && init.headers?.accept === "text/markdown") {
+      return text("# Docs\n", "text/markdown; charset=utf-8", { vary: "Accept" });
+    }
+    if (input === "/docs") return text(shell.replace("Shell", "Docs"), "text/html; charset=utf-8");
+    return text(shell, "text/html; charset=utf-8", { link: '</llms.txt>; rel="describedby"' });
+  };
+  const run = new Function("fetch", "location", `return (${snippet})();`);
+  const result = await run(pageFetch, { origin: "https://fixture.example" });
+  const row = (wanted: string) => result.responses.find((entry: { path: string }) => entry.path === wanted);
+
+  expect(result.origin).toBe("https://fixture.example");
+  expect(row("/")).toMatchObject({
+    status: 200,
+    type: "text/html",
+    title: "Shell",
+    link: '</llms.txt>; rel="describedby"',
+  });
+  expect(row("/").sameAsHome).toBeUndefined();
+  expect(row("/robots.txt").start).toContain("Sitemap: https://fixture.example/map.xml");
+  // The sitemap that robots.txt declares is read from the audited origin, and its pages are sampled.
+  expect(row("/map.xml")).toMatchObject({ status: 200, type: "application/xml" });
+  expect(row("/docs")).toMatchObject({ status: 200, title: "Docs" });
+  expect(row("/docs").sameAsHome).toBeUndefined();
+  // An app-shell fallback returns the home document for a missing file and for an unknown path.
+  expect(row("/sitemap.xml")).toMatchObject({ status: 200, type: "text/html", sameAsHome: true });
+  expect(row(result.missingPath)).toMatchObject({ status: 200, sameAsHome: true });
+  expect(row("/llms.txt")).toMatchObject({ type: "text/plain", start: "# Fixture\n" });
+  expect(result.markdown).toEqual([
+    { path: "/", status: 200, type: "text/html", vary: undefined, error: undefined },
+    { path: "/docs", status: 200, type: "text/markdown", vary: "Accept", error: undefined },
+  ]);
+  expect(requests.filter((request) => request.accept === "text/markdown").map((request) => request.path)).toEqual([
+    "/",
+    "/docs",
+  ]);
 });
 
 test("usage errors exit 2 and an unreachable origin exits 1", async () => {

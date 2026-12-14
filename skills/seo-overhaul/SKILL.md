@@ -2,6 +2,8 @@
 argument-hint: "[production-url] [--audit-only]"
 compatibility: Requires Git, local command and edit access, and Bun 1.4+ for the bundled site probe.
 name: seo-overhaul
+skill-dependencies:
+  - chromium-browser
 description:
   Use to audit and improve a website's visibility in search engines, AI answer engines, and AI agents from its source
   repository. Covers technical SEO, metadata, structured data, performance, AEO/GEO content structure, AI crawler rules,
@@ -81,6 +83,8 @@ interpret the report.
 
 - When the production URL is public, probe it too. Keep the two reports separate. The deployed report describes the last
   deployment, not the working tree.
+- When the deployed report has a `site.bot-challenge` warning, a firewall answered the probe in place of the site.
+  Follow [Bot challenges](#bot-challenges) before you interpret that report.
 - A plain static server does not apply host header rules. When the host has a local emulator, use it. Otherwise record
   the header checks as `unverified` until a deployment exists.
 - When the production URL is public, you may also record an external agent-readiness scan. Send only the public URL. See
@@ -174,7 +178,8 @@ Then include only the sections that have content:
 - `Issues and caveats`, grouped as `Resolved` and `Open`. Put each `owner` and `off-site` finding under `Open` with its
   next step. Report each item once.
 - `After deployment`: the probe command for the production URL, the external scans, and the submissions that need the
-  user's accounts.
+  user's accounts. When the deployment challenges the probe, add the browser check from
+  [Bot challenges](#bot-challenges).
 
 The report must stand alone. Do not refer to earlier progress updates.
 
@@ -201,3 +206,46 @@ bun run <skill-dir>/scripts/probe-site.ts <url> [--page <path-or-url>]... [--sam
 
 The probe does not measure performance, rendered layout, link quality, or content quality. Audit those layers from the
 source and with the tools that the host provides.
+
+## Bot Challenges
+
+A firewall can answer a non-browser client with a challenge page in place of the site. The probe is a non-browser
+client. For each challenged URL, its report describes the firewall, not the site.
+
+- The probe reports the `site.bot-challenge` check first. A `warn` status lists the challenged paths. The detail of each
+  affected check contains `bot challenge`.
+- Record each affected check as `unverified`. A challenge status does not show a 404 response, a missing file, or a
+  blocked crawler.
+- A local production build has no firewall. Use the local report for the working tree. Use the deployed report only for
+  the paths that the firewall did not challenge.
+
+Read the challenged paths of the deployed site through Chromium:
+
+1. Load the `chromium-browser` skill and follow its page ownership rules. Open the production origin in a new page. A
+   browser usually passes an automatic challenge without input. When the challenge needs a person, follow the human gate
+   rules of that skill.
+2. Run `scripts/browser-fetch.js` in that page. Pass the file as the `sourcePath` of the evaluate tool, or pass the
+   function verbatim. To read more paths, add them to `PATHS` in the copy that you pass.
+3. Judge each returned row with the rule of the matching probe check. Record the result as browser evidence for the
+   deployment, separate from the probe report.
+
+The snippet sends its requests through the browser session. It needs no dependencies.
+
+- It requests the home page, `robots.txt`, the sitemaps, an unknown path, the discovery files, and at most 10 pages from
+  the sitemap.
+- Each row in `responses` has the status, the content type, the redirect target, the title, and the `Link`, `Vary`, and
+  `X-Robots-Tag` headers.
+- `sameAsHome` marks a path that returns the home document. For the unknown path or a missing file, that result is an
+  application shell fallback with status 200.
+- `markdown` has the result of an `Accept: text/markdown` request for the home page and each sampled page.
+
+Limits and follow-up:
+
+- When no browser tool is available, keep the affected checks `unverified`. Give the user the paths to check.
+- Do not send the user agent of a crawler from a script. Do not copy cookies from the browser. Do not try other methods
+  to pass the challenge without a browser.
+- An external scanner is also a non-browser client. For a challenged site, its result describes the firewall.
+- Report the challenge as an `off-site` finding. A crawler or an agent that the firewall does not verify receives the
+  same challenge. Name the challenged paths that crawlers and agents need: `robots.txt`, the sitemap, the pages, their
+  Markdown versions, the discovery files, and the assets that rendering needs. The fix is an allow rule for those paths
+  in the host firewall, which needs the user's approval.
