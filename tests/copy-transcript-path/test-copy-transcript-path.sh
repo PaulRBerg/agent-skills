@@ -25,7 +25,7 @@ assert_equal() {
 }
 
 assert_contains() {
-  printf '%s\n' "$2" | grep -Fq -- "$1" || fail "$3: missing '$1'"
+  grep -Fq -- "$1" <<<"$2" || fail "$3: missing '$1'"
 }
 
 run_helper() {
