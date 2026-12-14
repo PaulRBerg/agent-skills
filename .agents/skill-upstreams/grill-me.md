@@ -7,11 +7,13 @@
   another repository does not override the confirmed source.
 - **Recovered content base:** `694fa30311e02c2639942308513555e61ee84a6f`, upstream
   `skills/productivity/grill-me/SKILL.md`, blob `bd04394c675ee54173a093c50eb74da01a2940fa`.
-- **Last reconciled upstream target:** `4ae2317ddb22b046e26455e4f9c9b3aaaf62212d`, reviewed on 2026-11-02.
-  Implementation: `skills/productivity/grilling/SKILL.md`, blob `d2f09a18e6a6c65c55f1271ba08dfeaf06f0bed3`. Alias:
+- **Last reconciled upstream target:** `dc4eb4d7e5e8c7a6720fb10d7823984ad11b49bf`, reviewed on 2026-12-14.
+  Implementation: `skills/productivity/grilling/SKILL.md`, blob `bfbc297f16d840487f8682b91d40cd8004b1f8ce`. Alias:
   `skills/productivity/grill-me/SKILL.md`, blob `3947ff9c4ad980d14fc07fccbf659d47c114e81d`.
-- **Previous reconciled target:** `5beb35b040e3de97e54fa9e386d7e42d15c295c2`, reviewed on 2026-10-24. Implementation
-  blob `df69d9936880cd3314c28858c6c52f48db23b856`.
+- **Previous reconciled target:** `4ae2317ddb22b046e26455e4f9c9b3aaaf62212d`, reviewed on 2026-11-02. Implementation
+  blob `d2f09a18e6a6c65c55f1271ba08dfeaf06f0bed3`.
+- **Earlier reconciled target:** `5beb35b040e3de97e54fa9e386d7e42d15c295c2`, reviewed on 2026-10-24. Implementation blob
+  `df69d9936880cd3314c28858c6c52f48db23b856`.
 
 ## Base Recovery Evidence
 
@@ -69,6 +71,17 @@ upstream `agents/openai.yaml` files did not change.
 
 Pause all interview questions until every investigating subagent reports back. This supersedes the independent-question
 rule recorded on 2026-10-24.
+
+## Reconciliation on 2026-12-14
+
+Only `skills/productivity/grilling/SKILL.md` changed across the two upstream paths. The local skill already covers both
+changes.
+
+- Upstream removed the instruction to ask independent questions during delegated investigations. The local rule from
+  2026-12-07 already pauses all questions until every investigating subagent reports back.
+- Upstream now requires all fact-finding to finish before completion. The local skill already waits for all required
+  investigations before the final report. The user can still explicitly accept an unknown with an owner and a resolution
+  point.
 
 ## Safe Update Boundary
 
