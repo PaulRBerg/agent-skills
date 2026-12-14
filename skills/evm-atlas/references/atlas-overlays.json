@@ -23,7 +23,7 @@
       "routeMesh": true,
       "etherscan": {
         "support": "free",
-        "notes": "Shared community Free quota effective 2026-11-01; honor the reset time on quota exhaustion"
+        "notes": "From 2026-11-01, all Free API keys share one chain quota. On exhaustion, wait until the error's reset time."
       },
       "blockscout": {
         "status": "observed",

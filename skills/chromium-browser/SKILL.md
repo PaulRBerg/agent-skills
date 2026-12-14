@@ -40,7 +40,7 @@ selects another available browser integration, follow its tool contract.
   authorization.
 
 For released tool behavior, consult the
-[upstream tool reference](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/chrome-devtools-mcp-v1.15.0/docs/tool-reference.md).
+[upstream tool reference](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/chrome-devtools-mcp-v1.16.0/docs/tool-reference.md).
 The current session's schemas determine which tools and parameters are available.
 
 ## Reference Routing
@@ -59,12 +59,12 @@ Every browser call costs a round trip, and every response costs context. Spend b
 - Every response from `list_pages`, `new_page`, `select_page`, `close_page`, and `navigate_page` lists all open pages.
   Do not call `list_pages` to confirm what one of those responses already shows.
 - Choose the cheapest evidence that answers the question. `evaluate_script` returns only the values you select.
-  `take_snapshot` returns the whole accessibility tree. `take_screenshot` returns an image, which costs more context and
-  more model time than either.
+  `take_snapshot` returns the whole accessibility tree by default. `take_screenshot` returns an image, which costs more
+  context and more model time than either.
 - An inline snapshot is typically about 8 KB, and one in ten exceeds 20 KB. A long article, repository page, or feed can
-  produce hundreds of kilobytes, which exceeds the host's result limit and returns an error instead of the snapshot. For
-  such a page, extract the needed data with `evaluate_script`, or save the snapshot with `filePath` and search the file
-  with `rg`.
+  produce hundreds of kilobytes and exceed the host's result limit. If one region suffices and the schema exposes
+  `selector`, pass a CSS selector to `take_snapshot` for that region's accessibility subtree. Otherwise, extract the
+  needed data with `evaluate_script`, or save the snapshot with `filePath` and search the file with `rg`.
 - `evaluate_script` is exclusive. While it runs, every other call on this server waits, including calls on other pages.
   Keep scripts short and batch several reads into one script.
 

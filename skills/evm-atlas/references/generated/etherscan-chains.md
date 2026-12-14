@@ -16,7 +16,7 @@ establish plan access or an active explorer UI. Free availability may depend on 
 
 | Chain           | Chain ID | Notes                                                                                                                       |
 | --------------- | -------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Arbitrum        | `42161`  | Shared community Free quota effective 2026-11-01; honor the reset time on quota exhaustion                                  |
+| Arbitrum        | `42161`  | From 2026-11-01, all Free API keys share one chain quota. On exhaustion, wait until the error's reset time.                 |
 | Berachain       | `80094`  |                                                                                                                             |
 | Celo            | `42220`  | Shared community Free quota since 2026-07-16; honor the reset time on quota exhaustion                                      |
 | Ethereum        | `1`      | Default chain                                                                                                               |

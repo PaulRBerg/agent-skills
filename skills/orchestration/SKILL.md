@@ -65,6 +65,9 @@ Keep the adapter's existing task tiers as the local fallback. If all dimensions 
 routing failure, uncertainty, or dubious selection uses that fallback without retry, approval, or interruption. Record
 the selection source and a concise confidence or fallback reason in the worker's manifest brief.
 
+When changing default model and effort pairs, compare result quality, runtime, and cost on the same representative
+tasks. Reserve higher effort for work where it improves the result.
+
 If a requested agent or model cannot run through the available route, report the exact incompatibility. Ask before using
 a different agent or model. Do not change the worker family because a preferred tool is unavailable.
 
