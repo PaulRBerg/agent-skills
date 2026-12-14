@@ -71,7 +71,7 @@ Treat visual structure as information architecture, not decoration.
 
 - `skills/<name>/SKILL.md` is the skill entrypoint.
 - `skills/<name>/references/` contains skill-local reference docs.
-- `skills/<name>/scripts/` contains executable helpers.
+- `skills/<name>/scripts/` contains CLI helpers, imported Python modules, and browser snippets.
 - `skills/<name>/agents/openai.yaml` contains Codex-specific metadata, including for skills not installed into Codex.
 - `skills/<name>/examples/` contains sample files.
 - `skills/<name>/assets/` contains bundled media or other static assets.
@@ -94,10 +94,12 @@ obvious:
 - After editing Markdown, run `just prettier-write <changed files>` then `just prettier-check <changed files>`, in that
   order. If `prettier-check` fails, fix only the files you changed.
 - After editing Python, run `just python-fix <changed files>` then `just python-check <changed files>`, in that order.
-  Both run ruff through `uvx`, so no global install is needed, and `ruff.toml` is the only configuration. Without paths,
-  they cover every Python file in the repository. Fix remaining findings by hand or narrow the code. For a known false
-  positive, add the narrowest `per-file-ignores` entry in `ruff.toml` with a comment. Use an inline suppression only for
-  a one-off, with a reason.
+  Both run Ruff through `uvx` with `ruff.toml`. Without paths, they cover every Python file in the repository. Fix
+  remaining findings by hand or narrow the code. For a known false positive, add the narrowest `per-file-ignores` entry
+  in `ruff.toml` with a comment. Use an inline suppression only for a one-off, with a reason.
+- Format changed Bash skill helpers with `shfmt -ln bash -i 2 -ci -bn -w <changed files>`.
+- For skill scripts, `just skill-scripts-check <changed files>` runs the portable checker with the local Prettier.
+  Without paths, it checks all catalog script directories. `just test` includes this full check.
 - The root `package.json` exists only for local formatting, type-checking, and hook wiring. There is no build step.
 - CLI changes go live only via `just toolkit::install-cli`, under the install-authorization rules in
   `toolkit/AGENTS.md`.
@@ -122,8 +124,10 @@ All checks run locally. Do not add CI workflows or rely on remote checks for com
 | Change scope                               | Required local verification                                                                                              |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | Skill metadata, dependencies, README table | Run `just skill-check`. Verify referenced files and documented commands for changed skills.                              |
+| New, changed, or moved skill scripts       | Run `just skill-scripts-check <changed files>` and the affected tests. Apply the language checks below.                  |
+| Bun TypeScript skill scripts               | Run `just typescript-check`.                                                                                             |
 | Shell helpers or tests                     | Run `just shell-check <changed files>` and the affected shell tests. Use `just bats-test tests/<skill>` for Bats suites. |
-| Python helpers or tests                    | Run `just python-check <changed files>` and the affected `tests/<skill>/test*.py` scripts with `uv run`.                 |
+| Python helpers or tests                    | Run `just python-check <changed files>` and the affected `tests/<skill>/test*.py` scripts with `uv run --python 3.14`.   |
 | Root Bun TypeScript helpers                | `just typescript-check` and the affected tests (`just publish-skills-test` or `just evm-atlas-test`).                    |
 | evm-atlas generated inputs or references   | Run `just evm-atlas-check`. Change canonical inputs and regenerate derivatives rather than editing generated files.      |
 | Shared catalog tooling or test wiring      | `just test` and `just skill-check`, plus shell linting for changed shell files.                                          |
@@ -193,6 +197,9 @@ the instructions change how a helper is used. Markdown changes always follow the
   (e.g. `just prettier-write`, `just skill-check`) is present elsewhere. Have skills detect and use whatever the target
   repo provides instead of naming this repo's recipes.
 - Resolve `references/`, `scripts/`, `examples/`, and `assets/` paths relative to the owning skill directory.
+- Before adding, changing, or moving a bundled script, follow the
+  [skill script standards](skills/agents-brain/references/script-standards.md). Use the local recipes above for
+  equivalent checks.
 - Bash scripts must be compatible with Bash v3.2 (`/bin/bash`) because macOS ships that system version and skills may
   run in Bash-based environments.
 - Run `just bats-test tests/shell-compat.bats` to check production helpers with system Bash syntax parsing. This does

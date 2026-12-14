@@ -4,7 +4,8 @@ argument-hint:
   create-skill [skill-name] | create-agents-md [path] [--root-only] [--dry-run] [--force]
 compatibility:
   Requires curl and a writable user cache directory. Network access populates or refreshes the official Anthropic and
-  OpenAI prompting guides and the agentskills.io specification.
+  OpenAI prompting guides and the agentskills.io specification. Script authoring also requires uv and the relevant
+  language tools listed in references/script-standards.md.
 name: agents-brain
 description:
   Maintain README.md, AGENTS.md/CLAUDE.md, skills, and repo context. Create, scaffold, or initialize AGENTS.md files and
@@ -318,3 +319,6 @@ detail. Stop once the selected targets meet the completion bar.
   nested-file decisions, and the report.
 - Before choosing a new skill's contract or layout: read
   [references/writing-great-skills.md](references/writing-great-skills.md) for authoring, routing, and execution rules.
+- Before adding, changing, or moving bundled scripts, follow
+  [references/script-standards.md](references/script-standards.md). Require `scripts/check-scripts.py` to pass on those
+  files.

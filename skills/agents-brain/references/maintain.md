@@ -168,6 +168,8 @@ For each selected skill:
 - Read only the bundled files needed to verify paths, commands, flags, environment variables, versions, symbols,
   ownership, and repository conventions.
 - Preserve structure and voice. Use the smallest factual edit span.
+- If an authorized update adds, changes, or moves a bundled script, follow [script-standards.md](script-standards.md)
+  before editing and complete its checks afterward.
 - Leave third-party behavior and paths outside the repository unchanged unless current repository evidence
   authoritatively establishes the correction.
 - Record evidence for an obsolete or redundant skill or a useful merge. Apply authorized lifecycle changes with

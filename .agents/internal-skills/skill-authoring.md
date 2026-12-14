@@ -21,6 +21,13 @@ content.
 This requirement also applies when the repository catalog guard replaces the project-local `agents-brain create-skill`
 workflow. The profile does not establish official ASD dictionary compliance.
 
+## Bundled Scripts
+
+Before adding, changing, or moving scripts in a catalog skill, follow the
+[skill script standards](../../skills/agents-brain/references/script-standards.md). Use the
+[local verification commands](../../AGENTS.md#local-verification) for the affected files. The catalog guard in
+`agents-brain create-skill` changes the creation workflow. The same script standards apply.
+
 ## Portable Specification Cache
 
 Before relying on portable Agent Skills rules, resolve the repository root. Then run the catalog's cache helper:

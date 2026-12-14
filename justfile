@@ -82,20 +82,22 @@ alias pw := prettier-write
 
 # Lint and check formatting of Python files; pass paths to scope
 [group("checks")]
+[positional-arguments]
 @python-check *paths:
-    {{ ruff }} check {{ paths }}
-    {{ ruff }} format --check {{ paths }}
+    {{ ruff }} check "$@"
+    {{ ruff }} format --check "$@"
 
 # Apply safe lint fixes and format Python files; pass paths to scope
 [group("checks")]
+[positional-arguments]
 @python-fix *paths:
-    {{ ruff }} check --fix {{ paths }}
-    {{ ruff }} format {{ paths }}
+    {{ ruff }} check --fix "$@"
+    {{ ruff }} format "$@"
 
-# Run every Python test script
+# Run Python tests on the minimum supported skill interpreter
 [group("checks")]
 @python-test:
-    for test_file in tests/*/test*.py; do uv run "$test_file"; done
+    for test_file in tests/*/test*.py; do uv run --python 3.14 "$test_file"; done
 
 # Run every legacy shell test script
 [group("checks")]
@@ -119,15 +121,22 @@ alias pw := prettier-write
 @shell-check *paths:
     if [ "$#" -eq 0 ]; then shellcheck mcp/*.sh scripts/*.sh skills/*/scripts/*.sh tests/*.bats tests/*/*.sh tests/*/*.bats; else shellcheck "$@"; fi
 
-# Run every test suite, the Python and TypeScript checks, and the evm-atlas freshness check
+# Check all skill helpers or the specified files and directories
 [group("checks")]
-@test: python-check python-test shell-test bats-test node-deps-bumper-test publish-skills-test evm-atlas-test llm-finder-test typescript-check evm-atlas-check
+[positional-arguments]
+@skill-scripts-check *paths:
+    if [ "$#" -eq 0 ]; then set -- skills/*/scripts; fi; \
+    PATH="$PWD/node_modules/.bin:$PATH" uv run skills/agents-brain/scripts/check-scripts.py -- "$@"
+
+# Run every test suite, script checks, type checks, and the evm-atlas freshness check
+[group("checks")]
+@test: skill-scripts-check python-check python-test shell-test bats-test node-deps-bumper-test publish-skills-test evm-atlas-test llm-finder-test typescript-check evm-atlas-check
 
 # Exercise the orchestration Codex runner and wave watcher
 [group("checks")]
 @orchestration-test:
     bash {{ orchestration_runner_test }}
-    uv run python {{ orchestration_wave_test }}
+    uv run --python 3.14 {{ orchestration_wave_test }}
 
 # Regenerate evm-atlas references from crypto-registry's canonical chain JSON + atlas overlays
 [group("checks")]

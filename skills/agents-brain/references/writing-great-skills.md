@@ -131,9 +131,8 @@ prose. Document the CLI and compact result. Leave the implementation algorithm i
 logic is repeated, deterministic, exact, or recovery-heavy. A shell pipeline past roughly five lines, real error
 handling, or a recurring long heredoc is a strong signal.
 
-Use TypeScript through `bun run scripts/<name>.ts` by default. Use Python through `uv run scripts/<name>.py` when it
-better fits data, text, or file processing. Keep Bash compatible with macOS `/bin/bash` 3.2. Scripts save context only
-when normal runs do not require reading their source and stdout stays compact.
+Before selecting a runtime or writing a helper, follow [script-standards.md](script-standards.md). Keep stdout compact.
+Normal runs should not require reading the source.
 
 Aim for `SKILL.md` under 500 lines. Move sections past roughly 50 lines when they are not core workflow. Move prose,
 examples, or schema documentation past roughly 100 lines into a reference when not core to every branch. Link references

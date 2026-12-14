@@ -49,6 +49,9 @@ precedence over the mechanics below, but this workflow never authorizes writes o
 requires external installation or publication, finish the local work and report the excluded step for a separately
 authorized workflow.
 
+Before adding, changing, or moving a bundled script, follow [script-standards.md](script-standards.md). Include scripts
+that a merge transfers unchanged to the survivor.
+
 - **Delete:** Inspect the complete skill and its inbound references first. Preserve still-useful unique guidance in the
   appropriate surviving local skill or context file. Then remove the obsolete skill and its exclusively owned bundled
   files. Remove local discovery links and wrappers. Update local dependency declarations, indexes, and instructions.
@@ -81,8 +84,9 @@ path. Confirm affected surviving skills resolve within the allowed boundary. Sea
 and paths. Classify legitimate historical mentions instead of replacing them indiscriminately. For a merge, account for
 every previously supported outcome.
 
-When helpers or their usage changed, run affected helper tests. For a new skill, use the completion checks in this
-skill's `references/create-skill.md`.
+Complete the [script checks](script-standards.md#verification) on affected scripts at their final paths. When helpers or
+their usage changed, run affected helper tests. For a new skill, use the completion checks in this skill's
+`references/create-skill.md`.
 
 Commit through the repository's authorized workflow. Report deleted names, merge mappings, created names, the evidence
 for each decision, exact checks and outcomes, and any concrete blocker. When this is a pass within another task, fold

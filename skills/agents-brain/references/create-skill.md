@@ -37,7 +37,8 @@ supported scope.
 
 Before resolving project-local paths, read the repository instructions applicable to the invocation working directory.
 If they define a skill source catalog and lifecycle, stop this workflow. Follow that repository-owned workflow. Do not
-create `.agents/skills/` or `.claude/skills/` paths there.
+create `.agents/skills/` or `.claude/skills/` paths there. For bundled scripts, apply
+[script-standards.md](script-standards.md) within that lifecycle.
 
 ### 2. Resolve and Validate the Local Scope
 
@@ -81,7 +82,8 @@ Code reserves that name in those sessions starting with v2.1.332.
 ### 4. Define the Contract and Layout
 
 Read [writing-great-skills.md](writing-great-skills.md) completely before choosing the contract or layout. It defines
-the authoring principles, content-routing thresholds, helper runtime defaults, and communication contract.
+the authoring principles, content-routing thresholds, and communication contract. If the skill needs scripts, read
+[script-standards.md](script-standards.md) before choosing a runtime.
 
 Define the contract. Identify every skill the workflow requires, invokes, or transfers work to on any supported branch.
 Suggestions, examples, related-skill references, and underlying tool capabilities are not dependencies. Create only the
@@ -152,9 +154,10 @@ ln -s "../../.agents/skills/<name>" "<scope>/.claude/skills/<name>"
 
 ### 7. Verify and Report
 
-- Patch tooling creates files at mode 0644. Before the first verification run, `chmod 755` every executable under
-  `scripts/` and `tests/`. A scaffolded test that fails its first run with `Permission denied (os error 13)` has this
-  mode issue.
+- Before verification, use `chmod 755` for executable scripts and tests. Leave modules and browser snippets
+  nonexecutable.
+- For a new `scripts/` directory, complete the [script checks](script-standards.md#verification) on the entire
+  directory.
 - `test -f "<scope>/.agents/skills/<name>/SKILL.md"`
 - `test -f "<scope>/.agents/skills/<name>/agents/openai.yaml"`
 - `readlink "<scope>/.claude/skills/<name>"` equals `../../.agents/skills/<name>`, and the link resolves to the source
