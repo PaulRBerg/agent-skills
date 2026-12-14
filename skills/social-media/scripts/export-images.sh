@@ -36,13 +36,21 @@ Use --format png --background none for transparent padding.
 USAGE
 }
 
-fail() { printf 'error: %s\n' "$*" >&2; exit 1; }
+fail() {
+  printf 'error: %s\n' "$*" >&2; exit 1
+}
 
 case "${1:-}" in
-  --help|-h) usage; exit 0 ;;
-  --list) presets; exit 0 ;;
+  --help | -h)
+    usage; exit 0
+    ;;
+  --list)
+    presets; exit 0
+    ;;
 esac
-[[ $# -ge 2 ]] || { usage >&2; exit 1; }
+[[ $# -ge 2 ]] || {
+  usage >&2; exit 1
+}
 source_image=$1
 output_dir=$2
 shift 2
@@ -55,7 +63,7 @@ selected=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --fit|--gravity|--background|--format|--quality)
+    --fit | --gravity | --background | --format | --quality)
       [[ $# -ge 2 ]] || fail "Missing value for $1"
       case "$1" in
         --fit) fit=$2 ;;
@@ -64,16 +72,19 @@ while [[ $# -gt 0 ]]; do
         --format) format=$2 ;;
         --quality) quality=$2 ;;
       esac
-      shift 2 ;;
+      shift 2
+      ;;
     -*) fail "Unknown option: $1" ;;
-    *) selected+=("$1"); shift ;;
+    *)
+      selected+=("$1"); shift
+      ;;
   esac
 done
 
-case "$fit" in pad|crop) ;; *) fail 'Fit must be pad or crop' ;; esac
-case "$format" in jpg|png) ;; *) fail 'Format must be jpg or png' ;; esac
+case "$fit" in pad | crop) ;; *) fail 'Fit must be pad or crop' ;; esac
+case "$format" in jpg | png) ;; *) fail 'Format must be jpg or png' ;; esac
 case "$gravity" in
-  Center|North|NorthEast|East|SouthEast|South|SouthWest|West|NorthWest) ;;
+  Center | North | NorthEast | East | SouthEast | South | SouthWest | West | NorthWest) ;;
   *) fail 'Use an ImageMagick compass gravity, such as Center or SouthEast' ;;
 esac
 [[ "$quality" =~ ^([1-9][0-9]?|100)$ ]] || fail 'Quality must be 1..100'
@@ -100,7 +111,7 @@ done
 [[ "$output_dir" = /* ]] || output_dir="$PWD/$output_dir"
 source_format=$(magick identify -ping -format '%m' "${source_image}[0]")
 case "$source_format" in
-  PNG|JPEG|WEBP|AVIF|HEIC|GIF|TIFF) ;;
+  PNG | JPEG | WEBP | AVIF | HEIC | GIF | TIFF) ;;
   *) fail "Use a raster source (PNG, JPEG, WebP, AVIF, HEIC, GIF, or TIFF), got: $source_format" ;;
 esac
 mkdir -p "$(dirname "$output_dir")"
@@ -114,7 +125,7 @@ destinations=()
 stop_jobs() { if [[ ${#pids[@]} -gt 0 ]]; then kill "${pids[@]}" 2>/dev/null || true; fi; }
 trap 'stop_jobs; exit 130' INT
 trap 'stop_jobs; exit 143' TERM
-for ((i=0; i<${#selected[@]}; i++)); do
+for ((i = 0; i < ${#selected[@]}; i++)); do
   dimensions=${sizes[$i]}
   resize=$dimensions
   [[ "$fit" != crop ]] || resize="${dimensions}^"
@@ -129,11 +140,11 @@ for ((i=0; i<${#selected[@]}; i++)); do
   destinations+=("$destination")
 done
 
-for ((i=0; i<${#pids[@]}; i++)); do
+for ((i = 0; i < ${#pids[@]}; i++)); do
   rc=0
   wait "${pids[$i]}" || rc=$?
   if [[ $rc -ne 0 ]]; then
-    if (( i + 1 < ${#pids[@]} )); then kill "${pids[@]:$((i + 1))}" 2>/dev/null || true; fi
+    if ((i + 1 < ${#pids[@]})); then kill "${pids[@]:$((i + 1))}" 2>/dev/null || true; fi
     exit "$rc"
   fi
   magick identify -format '%f %wx%h %b\n' "${destinations[$i]}"

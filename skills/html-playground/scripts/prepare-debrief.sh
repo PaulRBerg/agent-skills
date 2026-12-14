@@ -36,7 +36,7 @@ if [ -z "$SLUG" ]; then
 fi
 
 case "$SLUG" in
-  *[!a-z0-9-]*|-*|*-)
+  *[!a-z0-9-]* | -* | *-)
     echo "Error: slug must be kebab-case (lowercase letters, digits, dashes; no leading/trailing dash): $SLUG" >&2
     exit 3
     ;;
@@ -54,4 +54,4 @@ fi
 
 printf 'DEBRIEFS_DIR=%s\n' "$DEBRIEFS_DIR"
 printf 'DEBRIEF_PATH=%s\n' "$DEBRIEF_PATH"
-printf 'EXISTS=%s\n'       "$EXISTS"
+printf 'EXISTS=%s\n' "$EXISTS"

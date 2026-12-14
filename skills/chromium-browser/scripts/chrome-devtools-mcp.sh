@@ -1,5 +1,5 @@
-#!/usr/bin/env bash
-set -eu
+#!/bin/bash
+set -euo pipefail
 
 # Launched by Codex and Claude from ~/.codex/config.toml and ~/.claude.json.
 # Upstream: https://github.com/ChromeDevTools/chrome-devtools-mcp

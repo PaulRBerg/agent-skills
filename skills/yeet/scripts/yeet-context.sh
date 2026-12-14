@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 set -euo pipefail
 
 usage() {
@@ -58,11 +58,11 @@ split_repo() {
   NAME="${repo#*/}"
 
   case "$OWNER" in
-    ''|*[!A-Za-z0-9_.-]*) die "invalid owner in '$repo'" ;;
+    '' | *[!A-Za-z0-9_.-]*) die "invalid owner in '$repo'" ;;
   esac
 
   case "$NAME" in
-    ''|*/*|*[!A-Za-z0-9_.-]*) die "invalid repo name in '$repo'" ;;
+    '' | */* | *[!A-Za-z0-9_.-]*) die "invalid repo name in '$repo'" ;;
   esac
 
   REPO="$OWNER/$NAME"
@@ -181,7 +181,7 @@ issue_context() {
   esac
 
   case "$number" in
-    ''|*[!0-9]*) die "expected numeric issue or PR number, got '$number'" ;;
+    '' | *[!0-9]*) die "expected numeric issue or PR number, got '$number'" ;;
   esac
 
   # GraphQL variables must remain literal here.
@@ -267,7 +267,7 @@ main() {
       shift
       labels_context "$@"
       ;;
-    -h|--help|help)
+    -h | --help | help)
       usage
       ;;
     *)

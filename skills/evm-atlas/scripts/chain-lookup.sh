@@ -27,8 +27,7 @@
 #   ../references/generated/chain-aliases.json
 #     {"aliases":[{"alias":"bsc","chainName":"BNB Chain","chainId":56}]}
 
-set -eu
-set -o pipefail
+set -euo pipefail
 
 usage() {
   echo "Usage: chain-lookup.sh <name|alias|slug|chain_id> [--json]" >&2

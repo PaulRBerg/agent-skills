@@ -1,5 +1,5 @@
-#!/usr/bin/env bash
-set -eu
+#!/bin/bash
+set -euo pipefail
 
 # Start the shared agent Chromium when its debugging endpoint is down.
 # Use the same port as chrome-devtools-mcp.sh and the fixed shared profile.

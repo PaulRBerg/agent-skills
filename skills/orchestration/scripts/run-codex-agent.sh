@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 
 set -euo pipefail
 
@@ -41,103 +41,125 @@ read_only=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-  --model)
-    [[ $# -ge 2 ]] || { echo "ERROR: --model requires a value" >&2; exit 64; }
-    model="$2"
-    shift 2
-    ;;
-  --model=*)
-    model="${1#*=}"
-    shift
-    ;;
-  --effort)
-    [[ $# -ge 2 ]] || { echo "ERROR: --effort requires a value" >&2; exit 64; }
-    effort="$2"
-    shift 2
-    ;;
-  --effort=*)
-    effort="${1#*=}"
-    shift
-    ;;
-  --timeout-seconds)
-    [[ $# -ge 2 ]] || { echo "ERROR: --timeout-seconds requires a value" >&2; exit 64; }
-    timeout_seconds="$2"
-    shift 2
-    ;;
-  --timeout-seconds=*)
-    timeout_seconds="${1#*=}"
-    shift
-    ;;
-  --resume)
-    [[ $# -ge 2 ]] || { echo "ERROR: --resume requires a value" >&2; exit 64; }
-    [[ -n "$2" ]] || { echo "ERROR: --resume session ID must be non-empty" >&2; exit 64; }
-    resume_session="$2"
-    shift 2
-    ;;
-  --resume=*)
-    resume_session="${1#*=}"
-    [[ -n "$resume_session" ]] || { echo "ERROR: --resume session ID must be non-empty" >&2; exit 64; }
-    shift
-    ;;
-  --coord-identity)
-    [[ $# -ge 2 ]] || { echo "ERROR: --coord-identity requires a value" >&2; exit 64; }
-    [[ -n "$2" ]] || { echo "ERROR: --coord-identity must be CLIENT/SESSION_ID" >&2; exit 64; }
-    coord_identity="$2"
-    shift 2
-    ;;
-  --coord-identity=*)
-    coord_identity="${1#*=}"
-    [[ -n "$coord_identity" ]] || { echo "ERROR: --coord-identity must be CLIENT/SESSION_ID" >&2; exit 64; }
-    shift
-    ;;
-  --progress-file)
-    [[ $# -ge 2 ]] || { echo "ERROR: --progress-file requires a value" >&2; exit 64; }
-    progress_file="$2"
-    shift 2
-    ;;
-  --progress-file=*)
-    progress_file="${1#*=}"
-    shift
-    ;;
-  --result-file)
-    [[ $# -ge 2 ]] || { echo "ERROR: --result-file requires a value" >&2; exit 64; }
-    result_output_file="$2"
-    shift 2
-    ;;
-  --result-file=*)
-    result_output_file="${1#*=}"
-    shift
-    ;;
-  --read-only)
-    read_only=1
-    shift
-    ;;
-  -h | --help)
-    usage
-    exit 0
-    ;;
-  *)
-    echo "ERROR: unknown argument: $1" >&2
-    usage >&2
-    exit 64
-    ;;
+    --model)
+      [[ $# -ge 2 ]] || {
+        echo "ERROR: --model requires a value" >&2; exit 64
+      }
+      model="$2"
+      shift 2
+      ;;
+    --model=*)
+      model="${1#*=}"
+      shift
+      ;;
+    --effort)
+      [[ $# -ge 2 ]] || {
+        echo "ERROR: --effort requires a value" >&2; exit 64
+      }
+      effort="$2"
+      shift 2
+      ;;
+    --effort=*)
+      effort="${1#*=}"
+      shift
+      ;;
+    --timeout-seconds)
+      [[ $# -ge 2 ]] || {
+        echo "ERROR: --timeout-seconds requires a value" >&2; exit 64
+      }
+      timeout_seconds="$2"
+      shift 2
+      ;;
+    --timeout-seconds=*)
+      timeout_seconds="${1#*=}"
+      shift
+      ;;
+    --resume)
+      [[ $# -ge 2 ]] || {
+        echo "ERROR: --resume requires a value" >&2; exit 64
+      }
+      [[ -n "$2" ]] || {
+        echo "ERROR: --resume session ID must be non-empty" >&2; exit 64
+      }
+      resume_session="$2"
+      shift 2
+      ;;
+    --resume=*)
+      resume_session="${1#*=}"
+      [[ -n "$resume_session" ]] || {
+        echo "ERROR: --resume session ID must be non-empty" >&2; exit 64
+      }
+      shift
+      ;;
+    --coord-identity)
+      [[ $# -ge 2 ]] || {
+        echo "ERROR: --coord-identity requires a value" >&2; exit 64
+      }
+      [[ -n "$2" ]] || {
+        echo "ERROR: --coord-identity must be CLIENT/SESSION_ID" >&2; exit 64
+      }
+      coord_identity="$2"
+      shift 2
+      ;;
+    --coord-identity=*)
+      coord_identity="${1#*=}"
+      [[ -n "$coord_identity" ]] || {
+        echo "ERROR: --coord-identity must be CLIENT/SESSION_ID" >&2; exit 64
+      }
+      shift
+      ;;
+    --progress-file)
+      [[ $# -ge 2 ]] || {
+        echo "ERROR: --progress-file requires a value" >&2; exit 64
+      }
+      progress_file="$2"
+      shift 2
+      ;;
+    --progress-file=*)
+      progress_file="${1#*=}"
+      shift
+      ;;
+    --result-file)
+      [[ $# -ge 2 ]] || {
+        echo "ERROR: --result-file requires a value" >&2; exit 64
+      }
+      result_output_file="$2"
+      shift 2
+      ;;
+    --result-file=*)
+      result_output_file="${1#*=}"
+      shift
+      ;;
+    --read-only)
+      read_only=1
+      shift
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "ERROR: unknown argument: $1" >&2
+      usage >&2
+      exit 64
+      ;;
   esac
 done
 
 case "$model" in
-gpt-6.3-astra | gpt-6.2-sol | gpt-6.1-terra | gpt-6-luna) ;;
-*)
-  echo "ERROR: --model must be gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, or gpt-6-luna" >&2
-  exit 64
-  ;;
+  gpt-6.3-astra | gpt-6.2-sol | gpt-6.1-terra | gpt-6-luna) ;;
+  *)
+    echo "ERROR: --model must be gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, or gpt-6-luna" >&2
+    exit 64
+    ;;
 esac
 
 case "$effort" in
-medium | high | xhigh | max) ;;
-*)
-  echo "ERROR: --effort must be medium, high, xhigh, or max" >&2
-  exit 64
-  ;;
+  medium | high | xhigh | max) ;;
+  *)
+    echo "ERROR: --effort must be medium, high, xhigh, or max" >&2
+    exit 64
+    ;;
 esac
 
 if [[ ! "$timeout_seconds" =~ ^[1-9][0-9]*$ ]]; then
@@ -153,11 +175,11 @@ if [[ -n "$coord_identity" ]]; then
   coord_client="${coord_identity%%/*}"
   coord_session="${coord_identity#*/}"
   case "$coord_client" in
-  claude | codex) ;;
-  *)
-    echo "ERROR: --coord-identity client must be claude or codex" >&2
-    exit 64
-    ;;
+    claude | codex) ;;
+    *)
+      echo "ERROR: --coord-identity client must be claude or codex" >&2
+      exit 64
+      ;;
   esac
   if [[ -z "$coord_session" ]]; then
     echo "ERROR: --coord-identity session ID must be non-empty" >&2
@@ -170,14 +192,18 @@ schema_file="$script_dir/../references/result.schema.json"
 if [[ $read_only -eq 1 ]]; then
   schema_file="$script_dir/../references/research-result.schema.json"
 fi
-[[ -f "$schema_file" ]] || { echo "ERROR: missing result schema: $schema_file" >&2; exit 66; }
+[[ -f "$schema_file" ]] || {
+  echo "ERROR: missing result schema: $schema_file" >&2; exit 66
+}
 
 # Outside a Git worktree, Codex runs in the current directory and must skip its Git repository check.
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 work_dir="${repo_root:-$(pwd -P)}"
 
 codex_bin="$(command -v codex || true)"
-[[ -n "$codex_bin" ]] || { echo "ERROR: codex not found in PATH" >&2; exit 69; }
+[[ -n "$codex_bin" ]] || {
+  echo "ERROR: codex not found in PATH" >&2; exit 69
+}
 
 if ! "$codex_bin" login status >/dev/null 2>&1; then
   echo "ERROR: Codex CLI is not authenticated; run 'codex login'" >&2
@@ -304,8 +330,8 @@ forward_signal() {
     report_elapsed
   fi
   case "$signal" in
-  INT) exit 130 ;;
-  TERM) exit 143 ;;
+    INT) exit 130 ;;
+    TERM) exit 143 ;;
   esac
 }
 
@@ -429,9 +455,9 @@ fi
 # run's final count; for resumed sessions it also includes prior runs.
 output_tokens=""
 if [[ -n "$progress_file" ]]; then
-  output_tokens="$(grep -F '"type":"turn.completed"' "$progress_file" 2>/dev/null |
-    grep -o '"output_tokens":[0-9]*' |
-    tail -n 1 | cut -d: -f2 || true)"
+  output_tokens="$(grep -F '"type":"turn.completed"' "$progress_file" 2>/dev/null \
+    | grep -o '"output_tokens":[0-9]*' \
+    | tail -n 1 | cut -d: -f2 || true)"
 fi
 if [[ -n "$output_tokens" ]]; then
   emit_sentinel "{\"type\":\"handoff.completed\",\"elapsed_seconds\":$elapsed,\"output_tokens\":$output_tokens}"

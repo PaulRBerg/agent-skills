@@ -30,3 +30,18 @@ EOF
   [ "$status" -eq 0 ]
   [ "$output" = "macOS Big Sur v26.0" ]
 }
+
+@test "uses the version alone when the license file is missing" {
+  run env PATH="$MOCK_BIN:/usr/bin:/bin" MACOS_LICENSE_FILE="$LICENSE_FILE.missing" "$SCRIPT"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "macOS v26.0" ]
+}
+
+@test "reports an unknown version when sw_vers fails" {
+  printf '%s\n' '#!/bin/sh' 'exit 1' > "$MOCK_BIN/sw_vers"
+  run env PATH="$MOCK_BIN:/usr/bin:/bin" MACOS_LICENSE_FILE="$LICENSE_FILE" "$SCRIPT"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "macOS unknown" ]
+}

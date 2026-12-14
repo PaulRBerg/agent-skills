@@ -23,7 +23,7 @@ if [ "$#" -ne 1 ]; then
 fi
 
 case "$1" in
-  anthropic|openai)
+  anthropic | openai)
     exec /bin/bash "$(dirname "${BASH_SOURCE[0]}")/fetch-cache.sh" "$refresh" "$1"
     ;;
   *)

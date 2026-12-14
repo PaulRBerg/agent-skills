@@ -102,7 +102,7 @@ while ! mkdir "$lock_dir" 2>/dev/null; do
   now_epoch=$(date -u +%s)
   lock_epoch=$(stat -f '%m' "$lock_dir" 2>/dev/null || stat -c '%Y' "$lock_dir" 2>/dev/null || printf '0\n')
   case "$lock_epoch" in
-    ''|*[!0-9]*) lock_epoch=0 ;;
+    '' | *[!0-9]*) lock_epoch=0 ;;
   esac
 
   if [ "$lock_epoch" -gt 0 ] && [ $((now_epoch - lock_epoch)) -gt "$stale_lock_seconds" ]; then
@@ -134,7 +134,7 @@ validate_body() {
   [ -f "$file" ] || return 1
   byte_count=$(wc -c <"$file" | tr -d '[:space:]')
   case "$byte_count" in
-    ''|*[!0-9]*) return 1 ;;
+    '' | *[!0-9]*) return 1 ;;
   esac
   [ "$byte_count" -ge 1024 ] || return 1
   grep -Fq -- "$content_marker" "$file"
@@ -191,10 +191,10 @@ current_validated_epoch=$(metadata_value validated_at_epoch "$metadata_file" 2>/
 current_validated_utc=$(metadata_value validated_at_utc "$metadata_file" 2>/dev/null || true)
 
 have_valid_cache=false
-if [ "$current_format" = 1 ] && [ -n "$current_validated_utc" ] && \
-  allowed_effective_url "$current_effective_url" && validate_body "$body_file"; then
+if [ "$current_format" = 1 ] && [ -n "$current_validated_utc" ] \
+  && allowed_effective_url "$current_effective_url" && validate_body "$body_file"; then
   case "$current_validated_epoch" in
-    ''|*[!0-9]*) ;;
+    '' | *[!0-9]*) ;;
     *) have_valid_cache=true ;;
   esac
 fi
@@ -205,8 +205,8 @@ if [ "$have_valid_cache" = true ]; then
   cache_age=$((now_epoch - current_validated_epoch))
 fi
 
-if [ "$refresh" = false ] && [ "$have_valid_cache" = true ] && \
-  [ "$cache_age" -ge 0 ] && [ "$cache_age" -le "$fresh_limit_seconds" ]; then
+if [ "$refresh" = false ] && [ "$have_valid_cache" = true ] \
+  && [ "$cache_age" -ge 0 ] && [ "$cache_age" -le "$fresh_limit_seconds" ]; then
   printf 'agents-docs: cached %s last validated at %s (%s)\n' \
     "$artifact" "$current_validated_utc" "$current_effective_url" >&2
   printf '%s\n' "$body_file"

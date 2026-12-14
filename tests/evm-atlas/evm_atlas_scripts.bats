@@ -259,6 +259,15 @@ EOF
   [ "$output" = $'chain_id=1\nname=Ethereum Mainnet\nnative_currency=ETH\ninstance_url=https://eth.blockscout.com/\napi_url=https://eth.blockscout.com/api\nhosted_by=blockscout\nis_testnet=false\nlayer=1\nrollup_type=' ]
 }
 
+@test "resolve-chain selects the first explorer and leaves absent optional fields empty" {
+  export MOCK_CHAIN_RESPONSE='{"name":"Ethereum","explorers":[{"url":"https://first.example/"},{"url":"https://second.example/"}]}'
+
+  run "$RESOLVE_CHAIN" 1
+
+  [ "$status" -eq 0 ]
+  [ "$output" = $'chain_id=1\nname=Ethereum\nnative_currency=\ninstance_url=https://first.example/\napi_url=https://first.example/api\nhosted_by=\nis_testnet=\nlayer=\nrollup_type=' ]
+}
+
 @test "resolve-chain overrides Morph's stale Chainscout UI and API hosts" {
   export MOCK_CHAIN_RESPONSE='{"name":"Morph","native_currency":"ETH","explorers":[{"url":"https://explorer.morphl2.io/"}],"hostedBy":"self","isTestnet":false,"layer":2,"rollupType":"optimistic"}'
 

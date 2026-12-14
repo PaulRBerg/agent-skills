@@ -14,7 +14,7 @@
 #
 # Costs ~20 credits (one address call). Cache the result for the session.
 
-set -eu
+set -euo pipefail
 
 if [ -z "${BLOCKSCOUT_API_KEY:-}" ]; then
   echo "Error: BLOCKSCOUT_API_KEY is not set" >&2
@@ -29,14 +29,18 @@ url="https://api.blockscout.com/1/api/v2/addresses/$addr"
 # Pass the key on stdin so it never appears in the process list.
 headers=$(printf 'authorization: Bearer %s\n' "$BLOCKSCOUT_API_KEY" \
   | curl -fsS -D - -o /dev/null -H @- "$url" 2>/dev/null) || {
-  echo "Error: request failed — invalid key or network issue (PRO host returns 401 for a bad key)." >&2
-  exit 1
-}
+    echo "Error: request failed — invalid key or network issue (PRO host returns 401 for a bad key)." >&2
+    exit 1
+  }
 
 # Case-insensitive header lookup; strip trailing CR.
 hval() {
-  printf '%s' "$headers" | grep -i "^$1:" | head -1 \
-    | sed 's/^[^:]*:[[:space:]]*//' | tr -d '\r'
+  awk -v key="$1:" 'index(tolower($0), key) == 1 {
+    sub(/^[^:]*:[[:space:]]*/, "")
+    sub(/\r$/, "")
+    print
+    exit
+  }' <<<"$headers"
 }
 
 rps=$(hval "x-ratelimit-limit")
@@ -45,11 +49,11 @@ reset=$(hval "x-ratelimit-reset")
 credits=$(hval "x-credits-remaining")
 
 case "$rps" in
-  5)  plan="free" ;;
+  5) plan="free" ;;
   15) plan="builder" ;;
   30) plan="pro" ;;
   50) plan="business" ;;
-  *)  plan="unknown" ;;
+  *) plan="unknown" ;;
 esac
 
 cat <<EOF

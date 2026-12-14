@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # run-taze.sh - Run taze in non-interactive mode
 #
 # Usage: run-taze.sh [--include pkg1,pkg2] [--concurrency n]
@@ -30,50 +30,50 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-  --include)
-    include="${2:?ERROR: --include requires a value}"
-    shift 2
-    ;;
-  --include=*)
-    include="${1#*=}"
-    shift
-    ;;
-  --concurrency)
-    concurrency="${2:?ERROR: --concurrency requires a value}"
-    shift 2
-    ;;
-  --concurrency=*)
-    concurrency="${1#*=}"
-    shift
-    ;;
-  --write)
-    write=true
-    shift
-    ;;
-  --direct-only)
-    direct_only=true
-    shift
-    ;;
-  --plan)
-    plan=true
-    shift
-    ;;
-  --accepted-plan)
-    accepted_plan="${2:?ERROR: --accepted-plan requires a value}"
-    shift 2
-    ;;
-  -*)
-    echo "ERROR: Unknown option: $1" >&2
-    exit 64
-    ;;
-  *)
-    if [[ "$target_dir" != "." ]]; then
-      echo "ERROR: Only one target path is supported" >&2
+    --include)
+      include="${2:?ERROR: --include requires a value}"
+      shift 2
+      ;;
+    --include=*)
+      include="${1#*=}"
+      shift
+      ;;
+    --concurrency)
+      concurrency="${2:?ERROR: --concurrency requires a value}"
+      shift 2
+      ;;
+    --concurrency=*)
+      concurrency="${1#*=}"
+      shift
+      ;;
+    --write)
+      write=true
+      shift
+      ;;
+    --direct-only)
+      direct_only=true
+      shift
+      ;;
+    --plan)
+      plan=true
+      shift
+      ;;
+    --accepted-plan)
+      accepted_plan="${2:?ERROR: --accepted-plan requires a value}"
+      shift 2
+      ;;
+    -*)
+      echo "ERROR: Unknown option: $1" >&2
       exit 64
-    fi
-    target_dir="$1"
-    shift
-    ;;
+      ;;
+    *)
+      if [[ "$target_dir" != "." ]]; then
+        echo "ERROR: Only one target path is supported" >&2
+        exit 64
+      fi
+      target_dir="$1"
+      shift
+      ;;
   esac
 done
 
@@ -93,8 +93,8 @@ cd "$target_dir"
 taze_args=(major --force --no-github-actions --no-node-version)
 
 # Auto-detect monorepo
-if grep -q '"workspaces"' package.json 2>/dev/null ||
-  [[ -f pnpm-workspace.yaml ]]; then
+if grep -q '"workspaces"' package.json 2>/dev/null \
+  || [[ -f pnpm-workspace.yaml ]]; then
   taze_args+=("-r")
 fi
 

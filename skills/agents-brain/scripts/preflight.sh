@@ -17,23 +17,25 @@ repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || die 'not inside a git 
 home=${HOME:-}
 managed_skill_root=''
 case "$repo_root" in
-  /|"$home") die "unsupported repo root: $repo_root" ;;
-  "$home/.agents"|"$home/.codex"|"$home/.claude") managed_skill_root=$repo_root/skills ;;
-  "$home/.agents/"*|"$home/.codex/"*|"$home/.claude/"*)
-    die "repo root is nested under an agent configuration repository: $repo_root" ;;
+  / | "$home") die "unsupported repo root: $repo_root" ;;
+  "$home/.agents" | "$home/.codex" | "$home/.claude") managed_skill_root=$repo_root/skills ;;
+  "$home/.agents/"* | "$home/.codex/"* | "$home/.claude/"*)
+    die "repo root is nested under an agent configuration repository: $repo_root"
+    ;;
 esac
 
 if [ -n "$managed_skill_root" ]; then
   case "$cwd" in
-    "$managed_skill_root"|"$managed_skill_root/"*)
-      die "installed skills must be edited in their source catalog: $cwd" ;;
+    "$managed_skill_root" | "$managed_skill_root/"*)
+      die "installed skills must be edited in their source catalog: $cwd"
+      ;;
   esac
 fi
 
 claude_version=$(claude --version 2>/dev/null | head -n 1 | cut -d ' ' -f 1 || true)
 agents_md_native=false
-if [ -n "$claude_version" ] &&
-  [ "$(printf '%s\n' 2.1.277 "$claude_version" | sort -V | head -n 1)" = 2.1.277 ]; then
+if [ -n "$claude_version" ] \
+  && [ "$(printf '%s\n' 2.1.277 "$claude_version" | sort -V | head -n 1)" = 2.1.277 ]; then
   agents_md_native=true
 fi
 

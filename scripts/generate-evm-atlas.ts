@@ -529,7 +529,13 @@ function resolveChainScript(registryChains: RegistryChain[], data: AtlasOverlay)
     const [instance, api] = blockscout.apiUrl
       ? [blockscout.instanceUrl ?? "", blockscout.apiUrl]
       : [`${explorerBaseUrl(chain)}/`, chain.explorer.apiUrl];
-    return api ? [`  ${chain.chainId}) instance='${singleQuote(instance)}'; api='${singleQuote(api)}' ;;`] : [];
+    if (!api) return [];
+    return [
+      `  ${chain.chainId})`,
+      `    instance='${singleQuote(instance)}'`,
+      `    api='${singleQuote(api)}'`,
+      "    ;;",
+    ];
   });
   const unsafeCases = registryChains
     .filter((chain) => overlayRow(data, chain).blockscout.status === "unsafe")
@@ -567,7 +573,7 @@ function resolveChainScript(registryChains: RegistryChain[], data: AtlasOverlay)
     "# No API key required. Source: https://chains.blockscout.com/",
     "# Scope is intentionally limited to skills/evm-atlas/references/generated/target-mainnets.json.",
     "",
-    "set -eu",
+    "set -euo pipefail",
     "",
     'if [ $# -lt 1 ] || [ -z "${1:-}" ]; then',
     '  echo "Usage: resolve-chain.sh <chain_id>" >&2',
@@ -612,16 +618,20 @@ function resolveChainScript(registryChains: RegistryChain[], data: AtlasOverlay)
     "  exit 1",
     "}",
     "",
-    'sval() { printf \'%s\' "$resp" | grep -o "\\"$1\\":\\"[^\\"]*\\"" | head -1 | sed \'s/.*:"\\(.*\\)"/\\1/\'; }',
-    'nval() { printf \'%s\' "$resp" | grep -o "\\"$1\\":[0-9]*" | head -1 | grep -o \'[0-9]*\'; }',
-    'bval() { printf \'%s\' "$resp" | grep -oE "\\"$1\\":(true|false)" | head -1 | sed \'s/.*://\'; }',
+    "field() {",
+    '  local pattern="\\"$1\\":$2"',
+    "  if [[ $resp =~ $pattern ]]; then",
+    "    printf '%s' \"${BASH_REMATCH[1]}\"",
+    "  fi",
+    "}",
+    `sval() { field "$1" '"([^"]*)"'; }`,
     "",
     'name=$(sval "name")',
     'if [ -z "$name" ]; then',
     '  echo "Error: chain_id=$chain_id not found in Chainscout" >&2',
     "  exit 1",
     "fi",
-    'if ! printf \'%s\' "$name" | grep -Eiq "$expected_pattern"; then',
+    'if ! grep -Eiq "$expected_pattern" <<<"$name"; then',
     '  echo "Error: Chainscout returned name=$name for target chain_id=$chain_id; expected match=$expected_pattern" >&2',
     '  echo "Refusing to use a non-target Chainscout registry match." >&2',
     "  exit 1",
@@ -629,10 +639,10 @@ function resolveChainScript(registryChains: RegistryChain[], data: AtlasOverlay)
     "",
     'native=$(sval "native_currency")',
     '# "url" only appears inside explorers[]; the first is the primary explorer.',
-    'instance=$(printf \'%s\' "$resp" | grep -o \'"url":"[^"]*"\' | head -1 | sed \'s/.*:"\\(.*\\)"/\\1/\')',
+    'instance=$(sval "url")',
     'hosted=$(sval "hostedBy")',
-    'testnet=$(bval "isTestnet")',
-    'layer=$(nval "layer")',
+    `testnet=$(field "isTestnet" '(true|false)')`,
+    `layer=$(field "layer" '([0-9]+)')`,
     'rollup=$(sval "rollupType")',
     "",
     'api="${instance%/}/api"',

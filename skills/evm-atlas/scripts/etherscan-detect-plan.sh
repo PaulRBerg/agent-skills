@@ -14,7 +14,7 @@
 # Cache the result for the session. apilimit consumes 1 credit.
 # The paid-chain probe, when needed, consumes another credit.
 
-set -eu
+set -euo pipefail
 
 if ! command -v etherscan >/dev/null 2>&1; then
   echo "Error: etherscan CLI is not installed" >&2
@@ -44,16 +44,40 @@ EOF
 # Free and Lite share the 100k daily credit limit.
 # Paid-chain access distinguishes them. Standard+ needs no probe.
 case "$credit_limit" in
-  100000)  plan="free_or_lite";  pro_endpoints="false"; paid_chains="probe" ;;
-  200000)  plan="standard";      pro_endpoints="true";  paid_chains="true"  ;;
-  500000)  plan="advanced";      pro_endpoints="true";  paid_chains="true"  ;;
-  1000000) plan="professional";  pro_endpoints="true";  paid_chains="true"  ;;
-  1500000) plan="pro_plus";      pro_endpoints="true";  paid_chains="true"  ;;
+  100000)
+    plan="free_or_lite"
+    pro_endpoints="false"
+    paid_chains="probe"
+    ;;
+  200000)
+    plan="standard"
+    pro_endpoints="true"
+    paid_chains="true"
+    ;;
+  500000)
+    plan="advanced"
+    pro_endpoints="true"
+    paid_chains="true"
+    ;;
+  1000000)
+    plan="professional"
+    pro_endpoints="true"
+    paid_chains="true"
+    ;;
+  1500000)
+    plan="pro_plus"
+    pro_endpoints="true"
+    paid_chains="true"
+    ;;
   *)
     if [ "${credit_limit:-0}" -gt 1500000 ]; then
-      plan="enterprise"; pro_endpoints="true"; paid_chains="true"
+      plan="enterprise"
+      pro_endpoints="true"
+      paid_chains="true"
     else
-      plan="unknown"; pro_endpoints="unknown"; paid_chains="unknown"
+      plan="unknown"
+      pro_endpoints="unknown"
+      paid_chains="unknown"
     fi
     ;;
 esac

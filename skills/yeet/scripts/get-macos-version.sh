@@ -1,5 +1,7 @@
 #!/bin/bash
 # Get macOS marketing name and version
+set -euo pipefail
+
 if [ "$(uname -s 2>/dev/null)" != "Darwin" ]; then
   echo "unsupported platform"
   exit 0
@@ -15,8 +17,8 @@ name=$(awk -F 'macOS ' '/SOFTWARE LICENSE AGREEMENT FOR macOS/ {
   sub(/[[:space:]]+$/, "", value)
   print value
   exit
-}' "$license_file" 2>/dev/null)
-version=$(sw_vers -productVersion 2>/dev/null)
+}' "$license_file" 2>/dev/null) || name=""
+version=$(sw_vers -productVersion 2>/dev/null) || version=""
 
 if [ -z "$version" ]; then
   echo "macOS unknown"
