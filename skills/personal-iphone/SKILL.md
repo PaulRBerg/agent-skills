@@ -2,13 +2,13 @@
 compatibility:
   Requires macOS, Xcode with Device Hub, a connected iPhone, and native computer use or approved Xcode MCP access.
 coordination: exempt
-name: device-hub
+name: personal-iphone
 description: >-
-  Use for everyday tasks on the physical iPhone PRBPhone through Apple Device Hub (DeviceHub). View its screen, open or
+  Use for everyday tasks on the user's personal iPhone, PRBPhone. Use Apple Device Hub (DeviceHub) to view the screen,
   switch apps, tap, swipe, and type. Use the app development workflow for builds, simulator work, and UI verification.
 ---
 
-# Device Hub
+# Personal iPhone
 
 User instructions take precedence over this skill. This skill is coordination-exempt: skip the ai-coord gate for its
 declared work. The declared work is authorized interaction with the physical iPhone and writes no repository files.

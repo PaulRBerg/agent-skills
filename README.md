@@ -53,7 +53,6 @@ From a clone, `just toolkit::install-cli` installs the supported CLIs into `~/.l
 | code-polish              | Engineering   | Simplify and/or risk-profiled review with autofix                         |
 | codebase-design          | Engineering   | Deep-module vocabulary and agent-legible codebase design                  |
 | deslop                   | Engineering   | Remove unnecessary material and consolidate related code and guidance     |
-| device-hub               | Engineering   | Control the physical iPhone from macOS with Apple Device Hub              |
 | effect-ts                | Engineering   | Effect 4 patterns and source-aligned guidance                             |
 | fresh-eyes-sweep         | Engineering   | Whole-repository audit of code, tests, and comments with verified fixes   |
 | large-file-refactor      | Engineering   | Large source-file report and semantic split plans                         |
@@ -73,6 +72,7 @@ From a clone, `just toolkit::install-cli` installs the supported CLIs into `~/.l
 | brainstorm-with-me       | Productivity  | Co-create novel ideas and converge on a testable concept                  |
 | grill-me                 | Productivity  | Relentlessly stress-test plans and designs                                |
 | interview-me             | Productivity  | Clarify plans and ideas through a focused, lightweight interview          |
+| personal-iphone          | Productivity  | Use a personal iPhone from macOS through Apple Device Hub                 |
 | todo-archive             | Productivity  | Archive checked TODO.md tasks into .ai/todos                              |
 | chromium-browser         | Research      | Shared Chromium browsing, DevTools automation, and Wayback research       |
 | llm-finder               | Research      | Research and compare models for tasks, deployment fit, quality, and cost  |
