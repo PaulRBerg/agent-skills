@@ -97,6 +97,9 @@ obvious:
   Both run Ruff through `uvx` with `ruff.toml`. Without paths, they cover every Python file in the repository. Fix
   remaining findings by hand or narrow the code. For a known false positive, add the narrowest `per-file-ignores` entry
   in `ruff.toml` with a comment. Use an inline suppression only for a one-off, with a reason.
+- If a helper
+  [requires an older Python target](skills/agents-brain/references/script-standards.md#older-python-targets), match its
+  version in `ruff.toml` under `per-file-target-version`. Run its tests on that interpreter too.
 - Format changed Bash skill helpers with `shfmt -ln bash -i 2 -ci -bn -w <changed files>`.
 - For skill scripts, `just skill-scripts-check <changed files>` runs the portable checker with the local Prettier.
   Without paths, it checks all catalog script directories. `just test` includes this full check.

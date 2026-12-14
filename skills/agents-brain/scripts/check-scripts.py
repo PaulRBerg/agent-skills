@@ -16,7 +16,9 @@ from functools import cache
 from pathlib import Path
 
 from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
 
+DEFAULT_MINOR = 14
 SHEBANGS = {
     ".py": "#!/usr/bin/env -S uv run --script",
     ".sh": "#!/bin/bash",
@@ -53,21 +55,38 @@ def version(tool: str, major: int, minor: int = 0, *, exact_major: bool = False)
         raise ValueError(f"expected {tool} {expected}, found {output!r}")
 
 
-def check_metadata(source: str) -> None:
-    lines = source.splitlines()
+def python_minor(header: str) -> int:
+    if not header.startswith("# Python 3.") or "required by" not in header:
+        return DEFAULT_MINOR
+    match = re.fullmatch(r"# Python 3\.(\d{1,2}) required by \S.*", header)
+    if not match or not 7 <= int(match[1]) < DEFAULT_MINOR:
+        raise ValueError("expected an older supported target and reason, e.g. '# Python 3.11 required by the host SDK'")
+    return int(match[1])
+
+
+def check_metadata(lines: list[str]) -> int:
     if lines[1:2] != ["# /// script"] or lines.count("# /// script") != 1 or "# ///" not in lines:
         raise ValueError("expected one PEP 723 script block directly after the shebang")
-    block = lines[2 : lines.index("# ///")]
+    end = lines.index("# ///")
+    block = lines[2:end]
     if any(line != "#" and not line.startswith("# ") for line in block):
         raise ValueError("invalid PEP 723 comment in script block")
     metadata = tomllib.loads("\n".join(line[2:] for line in block))
-    if metadata.get("requires-python") != ">=3.14":
-        raise ValueError('expected requires-python = ">=3.14"')
+    minor = python_minor(lines[end + 1] if end + 1 < len(lines) else "")
+    required = metadata.get("requires-python")
+    if minor == DEFAULT_MINOR:
+        if required != f">=3.{DEFAULT_MINOR}":
+            raise ValueError('expected requires-python = ">=3.14" or a documented older target after the script block')
+    else:
+        bounds = SpecifierSet(required if isinstance(required, str) else "")
+        if f"3.{minor}" not in bounds or not any(str(spec) == f">=3.{minor}" for spec in bounds):
+            raise ValueError(f"requires-python must start at the documented Python 3.{minor} minimum")
     dependencies = metadata.get("dependencies")
     if not isinstance(dependencies, list) or not all(isinstance(dep, str) for dep in dependencies):
         raise ValueError("expected dependencies = [] or a list of Python requirement strings")
     for dep in dependencies:
         Requirement(dep)
+    return minor
 
 
 def is_entry_point(node: ast.stmt) -> bool:
@@ -77,20 +96,20 @@ def is_entry_point(node: ast.stmt) -> bool:
 
 
 def check_python(source: str, executable: bool) -> None:
-    tree = ast.parse(source, feature_version=(3, 14))
+    lines = source.splitlines()
+    minor = check_metadata(lines) if executable else python_minor(source.partition("\n")[0])
+    tree = ast.parse(source, feature_version=(3, minor))
     compile(tree, "<script>", "exec")
-    if any(
+    if minor == DEFAULT_MINOR and any(
         isinstance(node, ast.ImportFrom)
         and node.module == "__future__"
         and any(alias.name == "annotations" for alias in node.names)
         for node in tree.body
     ):
         raise ValueError("use native Python 3.14 annotations without a future import")
-    if executable:
-        check_metadata(source)
-    elif source.startswith("#!") or "# /// script" in source.splitlines() or any(map(is_entry_point, tree.body)):
+    if not executable and (source.startswith("#!") or "# /// script" in lines or any(map(is_entry_point, tree.body))):
         raise ValueError("Python entry points must be executable; imported modules omit the shebang and script block")
-    flags = ["--isolated", "--no-cache", "--target-version", "py314", "--line-length", "120"]
+    flags = ["--isolated", "--no-cache", "--target-version", f"py3{minor}", "--line-length", "120"]
     run("uvx", "ruff@0.17.1", "check", *flags, "--select", "E4,E7,E9,F,I,UP", "-", source=source)
     run("uvx", "ruff@0.17.1", "format", *flags, "--check", "-", source=source)
 

@@ -10,15 +10,23 @@ imported Python modules and browser snippets to 0644.
 Document runtime versions, dependencies, and invocation in the owning skill. Resolve paths from that skill's directory.
 Keep authoring tools and this reference out of the resulting skill's runtime dependencies.
 
+## Contents
+
+- [Choose the runtime](#choose-the-runtime)
+- [TypeScript and JavaScript](#typescript-and-javascript)
+- [Python](#python)
+- [Bash](#bash)
+- [Verification](#verification)
+
 ## Choose the runtime
 
-| Use                            | File   | Runtime             | First line                          |
-| ------------------------------ | ------ | ------------------- | ----------------------------------- |
-| Default CLI                    | `.ts`  | Bun 1.4+            | `#!/usr/bin/env bun`                |
-| Data, text, or file processing | `.py`  | Python 3.14+ via uv | `#!/usr/bin/env -S uv run --script` |
-| Shell commands and pipelines   | `.sh`  | macOS Bash 3.2      | `#!/bin/bash`                       |
-| CLI that requires Node.js      | `.mjs` | Node.js 24+         | `#!/usr/bin/env node`               |
-| Browser snippet                | `.js`  | Target browser      | No shebang                          |
+| Use                            | File   | Runtime                        | First line                          |
+| ------------------------------ | ------ | ------------------------------ | ----------------------------------- |
+| Default CLI                    | `.ts`  | Bun 1.4+                       | `#!/usr/bin/env bun`                |
+| Data, text, or file processing | `.py`  | Python 3.14+ via uv by default | `#!/usr/bin/env -S uv run --script` |
+| Shell commands and pipelines   | `.sh`  | macOS Bash 3.2                 | `#!/bin/bash`                       |
+| CLI that requires Node.js      | `.mjs` | Node.js 24+                    | `#!/usr/bin/env node`               |
+| Browser snippet                | `.js`  | Target browser                 | No shebang                          |
 
 Use the target project's scoped commands when they implement these settings. Otherwise use the commands below. Replace
 placeholders with the actual paths. Run only the tools for the affected languages.
@@ -62,6 +70,31 @@ native Python 3.14 annotations, built-in generics, and `X | None`. Omit `from __
 uvx ruff@0.17.1 check --isolated --target-version py314 --line-length 120 --select E4,E7,E9,F,I,UP --fix <files>
 uvx ruff@0.17.1 format --isolated --target-version py314 --line-length 120 <files>
 ```
+
+### Older Python targets
+
+Keep 3.14 for standalone helpers even if the project uses an older Python version. Lower the minimum only when the
+helper must support an older interpreter. Verify the constraint in the project's runtime, dependencies, or support
+policy.
+
+Set `requires-python` to the required minimum. Add an upper bound only when the constraint requires one. Immediately
+after the metadata block, name the version and the reason as shown below.
+
+```python
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11,<3.12"
+# dependencies = []
+# ///
+# Python 3.11 required by the project's CPython 3.11 extension.
+```
+
+For imported modules, put the same comment on the first line. Target the oldest interpreter that imports the module. Use
+compatible annotations and standard-library APIs. Use `from __future__ import annotations` when needed. Replace `py314`
+in both Ruff commands with the matching target, such as `py311`.
+
+The checker runs separately on Python 3.14+ and uses the documented version for grammar and Ruff checks. Run the
+affected tests with the required interpreter, for example `uv run --python 3.11 <test.py>`.
 
 ## Bash
 

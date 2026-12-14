@@ -13,6 +13,7 @@ PYTHON = '#!/usr/bin/env -S uv run --script\n# /// script\n# requires-python = "
 SHELL = "#!/bin/bash\n# Comment before strict mode\nset -euo pipefail\n"
 BUN = "#!/usr/bin/env bun\n"
 NODE = "#!/usr/bin/env node\n"
+REASON = "# Python 3.11 required by the project's CPython 3.11 extension.\n"
 
 
 class ScriptStandards(unittest.TestCase):
@@ -78,6 +79,28 @@ class ScriptStandards(unittest.TestCase):
         for name, source in cases.items():
             self.write(f"{name}.py", source)
         self.check(errors=[f"{name}.py:" for name in cases])
+
+    def test_documented_older_python_uses_its_own_grammar_and_formatter(self):
+        body = "from __future__ import annotations\n\ntry:\n    pass\nexcept (OSError, ValueError):\n    pass\n"
+        self.write("cli.py", PYTHON.replace("3.14", "3.11,<3.12") + REASON + body)
+        self.write("shared.py", REASON + body, False)
+        self.write("default.py", PYTHON + "type Label = str\n")
+        self.check()
+
+    def test_python_exception_requires_a_matching_reason_and_compatible_code(self):
+        older = PYTHON.replace("3.14", "3.11")
+        cases = {
+            "no_reason": older,
+            "blank": older + "# Python 3.11 required by   \n",
+            "mismatch": PYTHON + REASON,
+            "empty_range": older.replace("3.11", "3.11,<3.11") + REASON,
+            "newer": PYTHON.replace("3.14", "3.15") + REASON.replace("3.11", "3.15"),
+            "syntax": older + REASON + "type Label = str\n",
+        }
+        for name, source in cases.items():
+            self.write(f"{name}.py", source)
+        self.write("shared.py", REASON + "type Label = str\n", False)
+        self.check(errors=[*(f"{name}.py:" for name in cases), "shared.py:", "documented older target"])
 
     def test_modes_shebangs_and_unknown_paths(self):
         for suffix, source in [("py", PYTHON), ("sh", SHELL), ("ts", BUN), ("mjs", NODE)]:
