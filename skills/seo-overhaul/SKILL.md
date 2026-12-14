@@ -237,7 +237,8 @@ The snippet sends its requests through the browser session. It needs no dependen
   `X-Robots-Tag` headers.
 - `sameAsHome` marks a path that returns the home document. For the unknown path or a missing file, that result is an
   application shell fallback with status 200.
-- `markdown` has the result of an `Accept: text/markdown` request for the home page and each sampled page.
+- `markdown` has the result of an `Accept: text/markdown` request for the home page and each sampled page. `htmlBody`
+  marks an HTML body that the response labels as Markdown.
 
 Limits and follow-up:
 
@@ -248,4 +249,5 @@ Limits and follow-up:
 - Report the challenge as an `off-site` finding. A crawler or an agent that the firewall does not verify receives the
   same challenge. Name the challenged paths that crawlers and agents need: `robots.txt`, the sitemap, the pages, their
   Markdown versions, the discovery files, and the assets that rendering needs. The fix is an allow rule for those paths
-  in the host firewall, which needs the user's approval.
+  in the host firewall, which needs the user's approval. After the user approves it, follow
+  [firewall allow rules](references/implementation.md#firewall-allow-rules).

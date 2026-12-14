@@ -72,6 +72,8 @@ access control, discovery, and commerce.
 
 - A content site can reach level 3 from the repository alone. It reaches level 4 only when it has a real agent skill to
   publish. Level 5 needs real services. Tell the user which level is the truthful ceiling for the site type.
+- The scanner counts an excluded check as neutral. With the `content` profile, it can therefore report a level above 3
+  for a content site. Report the level with the profile that produced it.
 - The scanner does not check `llms.txt`.
 
 Scan a public production URL after a deployment:

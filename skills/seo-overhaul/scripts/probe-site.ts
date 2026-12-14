@@ -603,12 +603,19 @@ function linkCheck(header: string | null): Check {
 async function markdownCheck(urls: string[]): Promise<Check> {
   const results = await mapPool(urls, async (url) => {
     const response = await get(url, "text/markdown");
-    const served = response?.status === 200 && response.type === "text/markdown";
-    return { served, vary: served && (response.headers.get("vary") ?? "").toLowerCase().includes("accept") };
+    const labelled = response?.status === 200 && response.type === "text/markdown";
+    // A header rule can label the HTML page as Markdown. Only a Markdown body counts.
+    const mislabelled = labelled && /^\s*<(!doctype|html)\b/i.test(response.body);
+    const served = labelled && !mislabelled;
+    const vary = served && (response.headers.get("vary") ?? "").toLowerCase().includes("accept");
+    return { served, vary, mislabelled };
   });
   const served = results.filter((result) => result.served).length;
   const vary = results.filter((result) => result.vary).length;
-  const detail = `Accept: text/markdown returned Markdown for ${served}/${urls.length} probed pages`;
+  const mislabelled = results.filter((result) => result.mislabelled).length;
+  const detail =
+    `Accept: text/markdown returned Markdown for ${served}/${urls.length} probed pages` +
+    (mislabelled > 0 ? `, ${mislabelled} with an HTML body labelled text/markdown` : "");
   if (served < urls.length) return check("agent.markdown-negotiation", "warn", detail);
   if (vary < served)
     return check("agent.markdown-negotiation", "warn", `${detail}, ${served - vary} without Vary: Accept`);

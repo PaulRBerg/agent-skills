@@ -125,6 +125,12 @@ const bad = Bun.serve({
         "text/html",
       );
     }
+    // A header rule labels the shell as Markdown for an agent. The body stays HTML.
+    if (pathname === "/" && request.headers.get("accept") === "text/markdown") {
+      return text("<!doctype html><html><head><title></title></head><body></body></html>", "text/markdown", {
+        vary: "Accept",
+      });
+    }
     // Every other path returns the same empty shell with status 200.
     return text(
       '<!doctype html><html><head><title></title></head><body><div id="root"></div><script>var words = "a b c";</script></body></html>',
@@ -246,6 +252,9 @@ test("hostile robots rules, an app-shell fallback, and stale discovery files pro
     "stale: digest does not match the served artifact; partial: missing type, description, url, digest",
   );
   expect(detail(report.site, "agent.api-catalog")).toContain("expected application/linkset+json");
+  expect(detail(report.site, "agent.markdown-negotiation")).toBe(
+    "Accept: text/markdown returned Markdown for 0/3 probed pages, 1 with an HTML body labelled text/markdown",
+  );
   // A relative entry and a non-http entry are both invalid, and the missing sitemap file is reported.
   expect(detail(report.site, "sitemap.valid")).toContain("/missing.xml: status 200, type text/html");
   expect(detail(report.site, "sitemap.origin")).toBe("entries are relative, invalid, or mixed: 2 relative or invalid");
@@ -332,8 +341,8 @@ test("the browser snippet reads the challenged paths through the page's own fetc
   expect(row(result.missingPath)).toMatchObject({ status: 200, sameAsHome: true });
   expect(row("/llms.txt")).toMatchObject({ type: "text/plain", start: "# Fixture\n" });
   expect(result.markdown).toEqual([
-    { path: "/", status: 200, type: "text/html", vary: undefined, error: undefined },
-    { path: "/docs", status: 200, type: "text/markdown", vary: "Accept", error: undefined },
+    { path: "/", status: 200, type: "text/html", vary: undefined, error: undefined, htmlBody: true },
+    { path: "/docs", status: 200, type: "text/markdown", vary: "Accept", error: undefined, htmlBody: undefined },
   ]);
   expect(requests.filter((request) => request.accept === "text/markdown").map((request) => request.path)).toEqual([
     "/",

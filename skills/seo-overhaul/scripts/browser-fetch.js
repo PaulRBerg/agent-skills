@@ -78,6 +78,14 @@ async function browserFetch() {
     origin: location.origin,
     missingPath,
     responses: [home, ...files, ...sitemaps, ...pages].map(summarize),
-    markdown: markdown.map(({ path, status, type, vary, error }) => ({ path, status, type, vary, error })),
+    // `htmlBody` marks an HTML page that a header rule labelled as Markdown.
+    markdown: markdown.map(({ path, status, type, vary, error, body }) => ({
+      path,
+      status,
+      type,
+      vary,
+      error,
+      htmlBody: /^\s*<(!doctype|html)\b/i.test(body) || undefined,
+    })),
   };
 }
