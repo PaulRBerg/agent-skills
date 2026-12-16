@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.0] - 2026-12-16
+
+### Added
+
+- Add `git.local_only` in `.agents/repo.toml` to skip pushes even when a remote is configured ([`d574748`](https://github.com/PaulRBerg/agent-skills/commit/d574748fb307c21f821e0194abe215f11ff2e2c7))
+
 ## [1.1.2] - 2026-12-12
 
 ### Changed
@@ -45,6 +51,7 @@
 
 _First release._
 
+[1.2.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-commit-v1.2.0
 [1.1.2]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-commit-v1.1.2
 [1.1.1]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-commit-v1.1.1
 [1.1.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-commit-v1.1.0
