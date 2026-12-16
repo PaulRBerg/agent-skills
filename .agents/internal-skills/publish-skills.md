@@ -46,8 +46,8 @@ branch state before touching global installations:
 
 Never autostash or rebase by hand.
 
-Publication requires propagation. If the commit workflow skips a push because no remote exists, stop before changing
-global installations. Report the missing destination as a blocker. `PUSH_SKIPPED` does not prove propagation.
+Publication requires propagation. If the source push is skipped, stop before changing global installations. Report the
+reason as a blocker. A `PUSH_SKIPPED` receipt for any repository does not prove propagation.
 
 Keep this work under the source-repository claim through its commit and push. Then run `ai-coord done` for that claim
 before step 2 acquires the target claims. Home-directory targets sort before this source repository. This

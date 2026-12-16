@@ -53,6 +53,17 @@ destination below. Run `ai-commit push --rebase` only when a destination is avai
 
 ### Push Destination
 
+Before remote operations or publication, read each target worktree's current `<git-root>/.agents/repo.toml`. Check again
+on retries. This policy is separate from `.agents/commit.toml`.
+
+- If `[git]` sets `local_only = true`, skip all remote steps, including PR queries. Do not create or restore a remote,
+  push by any means, or make a cloud copy. This overrides standing push permissions and `--push`. Publication requires
+  an explicit policy change from the user.
+- If the policy is invalid or unreadable, skip all remote steps and report the error.
+
+In either case, complete local commits without `--push` or `--rebase`. If the task requires publication, report the
+blocker. If the file or setting is absent or the setting is false, continue below.
+
 Before requesting a push, read the current branch with `git symbolic-ref --short HEAD`. Check
 `git config --get branch.<name>.remote` and `git remote`. Config exit `1` means the branch has no configured remote.
 Other command failures are errors, not evidence that no remote exists.
@@ -200,19 +211,21 @@ Use the receipt to verify the result. In a broader task, report Git details only
 For a Git task, report the requested result:
 
 - `COMMITTED <transaction-id> <commit-oid>` proves commit creation or idempotent recovery. It completes local commit
-  work when a push is unauthorized or skipped because no remote exists.
+  work even when a push is unauthorized or skipped.
 - `HOOK_ADDED <path>` identifies content introduced by a hook outside the prepared path set. Disclose every such line.
 - `FINDING_RESOLVED <id>` proves the ledger finding is resolved with the commit OID. `FINDING_UNRESOLVED <id>` means the
   commit stands but the ledger still shows the finding open. Follow the step 4 replay rule.
-- `REBASED <branch> <count>` discloses that `ai-commit` rebased the branch onto `<count>` upstream commits before the
-  push. In the commit workflow, an `INTEGRATED` line follows it.
+- `REBASED <branch> <count>` means `ai-commit` rebased the branch onto `<count>` upstream commits. In the commit
+  workflow, `INTEGRATED` follows it. Both can precede `PUSH_SKIPPED` if the rebase enables local-only mode.
 - `PUSHED <branch>` or `PUSHED_NEW <branch>` proves propagation and completes push-authorized or push-only work.
-- `PUSH_SKIPPED <branch> no-remote` means no branch remote or named remotes exist. No fetch, rebase, or push ran. The
-  local commit remains complete. Apply the reporting rule under Push Destination.
+- `PUSH_SKIPPED <branch> local-only` means repository policy prohibits a push. If active at the start, the policy
+  prevents all remote steps. If detected later, it stops the remaining push steps.
+- `PUSH_SKIPPED <branch> no-remote` means no branch remote or named remotes exist. No fetch, rebase, or push ran. Apply
+  the reporting rule under Push Destination for both skips.
 - `PUSHED <transaction-id> <commit-oid>` is the retained proof returned when an already-pushed transaction is replayed.
 - `INTEGRATED <transaction-id> <head-oid>` discloses that the branch no longer contains the transaction's original
-  commit, but HEAD holds its content, for example after a rebase or an identical upstream commit. The `PUSHED` line that
-  follows still completes the work. Cite the head OID as the pushed evidence, not the `COMMITTED` OID.
+  commit, but HEAD holds its content, for example after a rebase or an identical upstream commit. If `PUSHED` follows,
+  cite the head OID as the pushed evidence instead of the `COMMITTED` OID.
 - `SUPERSEDED <transaction-id> <commit-oid>` is safe noncompletion: the branch contains neither the commit nor its
   content, and nothing was pushed. Inspect the branch. If the change is still needed, discard the transaction and
   prepare it again.
