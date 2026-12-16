@@ -2,14 +2,14 @@
 argument-hint: "<folder> [vite|next]"
 compatibility: Requires both local template repositories, Git, tar, Bun, Ni, and Just.
 disable-model-invocation: true
-name: create-website
+name: website-bootstrap
 skill-dependencies:
   - node-deps-bumper
 description:
   Create a website in a new folder from Vite or Next.js. Update both local templates first, including major versions.
 ---
 
-# Create Website
+# Website Bootstrap
 
 Follow the user's instructions over these defaults. If the user omits the destination folder, ask for it. Resolve
 relative paths from the initial working directory. If the user omits the template, use Vite.

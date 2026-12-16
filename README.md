@@ -60,11 +60,11 @@ From a clone, `just toolkit::install-cli` installs the supported CLIs into `~/.l
 | node-deps-bumper         | Engineering   | Node.js dependency updates via taze                                       |
 | repo-harmonization       | Engineering   | Align interdependent repositories and transfer practices between them     |
 | vitest                   | Engineering   | Vitest test writing and debugging                                         |
-| create-website           | Frontend      | Update both local templates and start a website with Vite or Next.js      |
 | frontend-design          | Frontend      | Distinctive, subject-specific frontend design                             |
 | html-playground          | Frontend      | Interactive single-file HTML playgrounds and task debriefs                |
 | seo-overhaul             | Frontend      | Audit and fix website SEO, AI-search visibility, and agent readiness      |
 | tailwind-css             | Frontend      | Tailwind CSS v4 styling guidance                                          |
+| website-bootstrap        | Frontend      | Update both local templates and start a website with Vite or Next.js      |
 | cli-gh                   | Git & GitHub  | GitHub CLI operations                                                     |
 | commit                   | Git & GitHub  | Semantic commit messages and branch squashes via ai-commit                |
 | release-bumper           | Git & GitHub  | Release workflow with changelog, tagging, staged npm approval             |
