@@ -687,43 +687,29 @@ fn maybe_push(repository: &Repository, transaction: &mut Transaction, store: &St
     transaction.push_requested = true;
     transaction.terminal_at = None;
     store.save(transaction)?;
-    match push::execute(repository, args.rebase)? {
-        outcome @ PushOutcome::SkippedNoRemote { .. } => {
-            transaction.push_requested = false;
-            transaction.terminal_at = Some(now_seconds());
-            store.save(transaction)?;
-            outcome.print();
-            Ok(())
-        }
-        outcome @ PushOutcome::Behind { .. } => {
-            outcome.print();
-            Err(outcome.retry_error())
-        }
-        outcome => {
-            let outcome_name = match &outcome {
-                PushOutcome::Pushed { branch, rebased } => {
-                    if let Some(count) = rebased {
-                        println!("REBASED {branch} {count}");
-                        disclose_rebased_commit(repository, transaction)?;
-                    }
-                    format!("PUSHED {branch}")
-                }
-                PushOutcome::PushedNew { branch } => format!("PUSHED_NEW {branch}"),
-                PushOutcome::Behind { .. } | PushOutcome::SkippedNoRemote { .. } => unreachable!(),
-            };
-            transaction.status = TransactionStatus::Pushed;
-            transaction.push_requested = false;
-            transaction.terminal_at = Some(now_seconds());
-            store.save(transaction).map_err(|error| {
-                AppError::operational(format!(
-                    "{outcome_name}, but transaction receipt {} could not be updated: {error}",
-                    transaction.id
-                ))
-            })?;
-            println!("{outcome_name}");
-            Ok(())
-        }
+    let outcome = push::execute(repository, args.rebase)?;
+    if let Some((branch, count)) = outcome.rebase() {
+        println!("REBASED {branch} {count}");
+        disclose_rebased_commit(repository, transaction)?;
     }
+    match outcome {
+        PushOutcome::Behind { .. } => {
+            println!("{outcome}");
+            return Err(outcome.retry_error());
+        }
+        PushOutcome::Skipped { .. } => {}
+        PushOutcome::Pushed { .. } | PushOutcome::PushedNew { .. } => transaction.status = TransactionStatus::Pushed,
+    }
+    transaction.push_requested = false;
+    transaction.terminal_at = Some(now_seconds());
+    store.save(transaction).map_err(|error| {
+        AppError::operational(format!(
+            "{outcome}, but transaction receipt {} could not be updated: {error}",
+            transaction.id
+        ))
+    })?;
+    println!("{outcome}");
+    Ok(())
 }
 
 enum Integration {
@@ -745,7 +731,7 @@ fn disclose_rebased_commit(repository: &Repository, transaction: &Transaction) -
             Ok(())
         }
         Integration::Superseded => Err(AppError::operational(format!(
-            "branch was pushed after the rebase, but HEAD no longer carries the content of transaction {}; inspect \
+            "after the rebase, HEAD no longer carries the content of transaction {}; inspect \
              the branch",
             transaction.id
         ))),

@@ -7,23 +7,36 @@ use crate::{
 pub enum PushOutcome {
     Pushed { branch: String, rebased: Option<u64> },
     PushedNew { branch: String },
-    SkippedNoRemote { branch: String },
+    Skipped { branch: String, reason: &'static str, rebased: Option<u64> },
     Behind { branch: String, count: u64, refusal: Option<String> },
 }
 
-impl PushOutcome {
-    pub fn print(&self) {
+impl std::fmt::Display for PushOutcome {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Pushed { branch, rebased } => {
-                if let Some(count) = rebased {
-                    println!("REBASED {branch} {count}");
-                }
-                println!("PUSHED {branch}");
-            }
-            Self::PushedNew { branch } => println!("PUSHED_NEW {branch}"),
-            Self::SkippedNoRemote { branch } => println!("PUSH_SKIPPED {branch} no-remote"),
-            Self::Behind { branch, count, .. } => println!("BEHIND {branch} {count}"),
+            Self::Pushed { branch, .. } => write!(f, "PUSHED {branch}"),
+            Self::PushedNew { branch } => write!(f, "PUSHED_NEW {branch}"),
+            Self::Skipped { branch, reason, .. } => write!(f, "PUSH_SKIPPED {branch} {reason}"),
+            Self::Behind { branch, count, .. } => write!(f, "BEHIND {branch} {count}"),
         }
+    }
+}
+
+impl PushOutcome {
+    pub fn rebase(&self) -> Option<(&str, u64)> {
+        match self {
+            Self::Pushed { branch, rebased: Some(count) } | Self::Skipped { branch, rebased: Some(count), .. } => {
+                Some((branch, *count))
+            }
+            _ => None,
+        }
+    }
+
+    pub fn print(&self) {
+        if let Some((branch, count)) = self.rebase() {
+            println!("REBASED {branch} {count}");
+        }
+        println!("{self}");
     }
 
     /// The exit-3 error for a `Behind` outcome. Its message names why `--rebase` did not
@@ -31,7 +44,7 @@ impl PushOutcome {
     pub fn retry_error(&self) -> AppError {
         match self {
             Self::Behind { refusal, .. } => AppError::retry(refusal.clone().unwrap_or_default()),
-            Self::Pushed { .. } | Self::PushedNew { .. } | Self::SkippedNoRemote { .. } => AppError::retry(""),
+            Self::Pushed { .. } | Self::PushedNew { .. } | Self::Skipped { .. } => AppError::retry(""),
         }
     }
 }
@@ -51,33 +64,36 @@ struct Destination {
 
 pub fn execute(repository: &Repository, rebase: bool) -> Result<PushOutcome> {
     let branch = repository.branch()?;
+    if crate::config::local_only(&repository.root)? {
+        return Ok(PushOutcome::Skipped { branch, reason: "local-only", rebased: None });
+    }
     let Some(mut destination) = destination(repository, &branch)? else {
-        return Ok(PushOutcome::SkippedNoRemote { branch });
+        return Ok(PushOutcome::Skipped { branch, reason: "no-remote", rebased: None });
     };
     repository.head()?;
     let mut rebased = None;
-    if let Some(outcome) = integrate_upstream(repository, &mut destination, rebase, &mut rebased)? {
-        return Ok(outcome);
+    let mut retried = false;
+    loop {
+        if let Some(outcome) = integrate_upstream(repository, &mut destination, rebase, &mut rebased)? {
+            return Ok(outcome);
+        }
+        // A rebase can bring a new repository policy into the worktree.
+        if crate::config::local_only(&repository.root)? {
+            return Ok(PushOutcome::Skipped { branch, reason: "local-only", rebased });
+        }
+        let output = attempt(repository, &destination)?;
+        if output.status.success() {
+            return Ok(success_outcome(destination, rebased));
+        }
+        if retried || !is_retryable_rejection(&output.stdout, &destination.remote_branch) {
+            return Err(git_error(output));
+        }
+        // The remote moved. Check policy again before fetching for the one retry.
+        if crate::config::local_only(&repository.root)? {
+            return Ok(PushOutcome::Skipped { branch, reason: "local-only", rebased });
+        }
+        retried = true;
     }
-
-    let first = attempt(repository, &destination)?;
-    if first.status.success() {
-        return Ok(success_outcome(destination, rebased));
-    }
-    if !is_retryable_rejection(&first.stdout, &destination.remote_branch) {
-        return Err(git_error(first));
-    }
-
-    // The remote moved before the push: integrate once more before the final attempt, so the caller
-    // sees either a push or an explained refusal.
-    if let Some(outcome) = integrate_upstream(repository, &mut destination, rebase, &mut rebased)? {
-        return Ok(outcome);
-    }
-    let second = attempt(repository, &destination)?;
-    if !second.status.success() {
-        return Err(git_error(second));
-    }
-    Ok(success_outcome(destination, rebased))
 }
 
 /// Fetches the destination and, when HEAD is behind it, rebases onto the fetched upstream if

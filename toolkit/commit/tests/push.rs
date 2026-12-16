@@ -4,16 +4,80 @@ use std::{fs, process::Command};
 
 use common::{Harness, exit_code, git_at, git_binary, init_bare, stderr, stdout, write_executable};
 
-#[test]
-fn local_only_push_skips_without_fetch_push_or_rebase() {
-    let harness = Harness::new("push-no-remote");
-    harness.git(["symbolic-ref", "HEAD", "refs/heads/main"]);
-    let real_git = git_binary();
+fn block_network_and_rebase(harness: &Harness) -> std::path::PathBuf {
     let marker = harness.root.join("network-ran");
     write_executable(
         &harness.shim.join("git"),
         "#!/bin/sh\ncase \" $* \" in *' fetch '*|*' push '*|*' rebase '*) : > \"$NETWORK_MARKER\"; exit 91;; esac\nexec \"$REAL_GIT\" \"$@\"\n",
     );
+    marker
+}
+
+#[test]
+fn local_only_policy_blocks_url_upstream_and_replayed_commit_pushes() {
+    let (harness, _, fork) = fork_pr_fixture("local-only-policy");
+    let base = harness.git(["rev-parse", "HEAD"]);
+    harness.write("intended.txt", "local work\n");
+    let (transaction, _) = harness.prepare(&["intended.txt"]);
+    let real_git = git_binary();
+    let marker = block_network_and_rebase(&harness);
+    let env = [("REAL_GIT", real_git.to_str().unwrap()), ("NETWORK_MARKER", marker.to_str().unwrap())];
+
+    harness.write(".agents/repo.toml", "[git]\nlocal_only = true\n");
+    let skipped = harness.success_with_env(["push", "--rebase"], env);
+    assert_eq!(stdout(&skipped), "PUSH_SKIPPED pr-1 local-only\n");
+    let args = ["commit", &transaction, "-m", "local work", "--push", "--rebase"];
+    let committed = harness.success_with_env(args, env);
+    let head = harness.git(["rev-parse", "HEAD"]);
+    let receipt = format!("COMMITTED {transaction} {}\n", &head[..12]);
+    assert_eq!(stdout(&committed), format!("{receipt}PUSH_SKIPPED pr-1 local-only\n"));
+
+    harness.write(".agents/repo.toml", "[git]\nlocal_only = 'true'\n");
+    let invalid = harness.command_with_env(args, env);
+    assert_eq!(exit_code(&invalid), 2);
+    assert!(stderr(&invalid).contains(".agents/repo.toml"));
+    harness.write(".agents/repo.toml", "[git]\nlocal_only = true\n");
+    let replay = ["commit", &transaction, "-m", "ignored"];
+    assert_eq!(stdout(&harness.success_with_env(replay, env)), stdout(&committed));
+    harness.write(".agents/repo.toml", "[git]\nlocal_only = false\n");
+    assert_eq!(stdout(&harness.success_with_env(replay, env)), receipt);
+    assert!(!marker.exists());
+    assert_eq!(git_at(&fork, &harness.home, ["rev-parse", "refs/heads/main"]), base);
+    fs::remove_file(harness.shim.join("git")).unwrap();
+    assert_eq!(stdout(&harness.success(args)), format!("{receipt}PUSHED pr-1\n"));
+    assert_eq!(git_at(&fork, &harness.home, ["rev-parse", "refs/heads/main"]), head);
+}
+
+#[test]
+fn local_only_policy_rejects_bad_config_before_remote_access() {
+    let (harness, _, _) = fork_pr_fixture("local-only-invalid");
+    let real_git = git_binary();
+    let marker = block_network_and_rebase(&harness);
+    let assert_invalid = || {
+        let invalid = harness.command_with_env(
+            ["push"],
+            [("REAL_GIT", real_git.to_str().unwrap()), ("NETWORK_MARKER", marker.to_str().unwrap())],
+        );
+        assert_eq!(exit_code(&invalid), 2);
+        assert!(stderr(&invalid).contains(".agents/repo.toml"));
+        assert!(!marker.exists());
+    };
+    for source in ["[git", "local_only = true", "[git]\nlocal_ony = true", "[git]\nlocal_only = 1", "git = []"] {
+        harness.write(".agents/repo.toml", source);
+        assert_invalid();
+    }
+    let config = harness.repo.join(".agents/repo.toml");
+    fs::remove_file(&config).unwrap();
+    std::os::unix::fs::symlink("missing.toml", config).unwrap();
+    assert_invalid();
+}
+
+#[test]
+fn local_only_push_skips_without_fetch_push_or_rebase() {
+    let harness = Harness::new("push-no-remote");
+    harness.git(["symbolic-ref", "HEAD", "refs/heads/main"]);
+    let real_git = git_binary();
+    let marker = block_network_and_rebase(&harness);
 
     for has_commit in [false, true] {
         if has_commit {
@@ -97,6 +161,7 @@ fn standalone_push_handles_existing_upstream_and_clean_ahead() {
     let pushed = harness.success(["push"]);
     assert_eq!(stdout(&pushed), "PUSHED main\n");
     assert_eq!(harness.git(["rev-parse", "HEAD"]), git_at(&remote, &harness.home, ["rev-parse", "refs/heads/main"]));
+    harness.write(".agents/repo.toml", "[git]\n");
     let idempotent = harness.success(["push"]);
     assert_eq!(stdout(&idempotent), "PUSHED main\n");
 }
@@ -585,6 +650,47 @@ fn behind_fixture(name: &str) -> (Harness, std::path::PathBuf) {
     git_at(&updater, &harness.home, ["commit", "--quiet", "-m", "remote"]);
     git_at(&updater, &harness.home, ["push", "--quiet"]);
     (harness, remote)
+}
+
+#[test]
+fn local_only_policy_introduced_by_rebase_stops_the_push() {
+    for with_commit in [false, true] {
+        let (harness, remote) = behind_fixture("local-only-rebase");
+        let updater = harness.root.join("updater");
+        fs::create_dir(updater.join(".agents")).unwrap();
+        fs::write(updater.join(".agents/repo.toml"), "[git]\nlocal_only = true\n").unwrap();
+        git_at(&updater, &harness.home, ["add", ".agents/repo.toml"]);
+        git_at(&updater, &harness.home, ["commit", "--quiet", "-m", "local only"]);
+        git_at(&updater, &harness.home, ["push", "--quiet"]);
+        let upstream = git_at(&remote, &harness.home, ["rev-parse", "refs/heads/main"]);
+
+        harness.write("intended.txt", "local\n");
+        if with_commit {
+            let (transaction, _) = harness.prepare(&["intended.txt"]);
+            let output = harness.success(["commit", &transaction, "-m", "local", "--push", "--rebase"]);
+            let head = harness.git(["rev-parse", "HEAD"]);
+            let receipt: serde_json::Value =
+                serde_json::from_slice(&fs::read(harness.transaction_json(&transaction)).unwrap()).unwrap();
+            let original = receipt["commit_oid"].as_str().unwrap();
+            assert_eq!(
+                stdout(&output),
+                format!(
+                    "COMMITTED {transaction} {}\nREBASED main 2\nINTEGRATED {transaction} {}\nPUSH_SKIPPED main local-only\n",
+                    &original[..12],
+                    &head[..12]
+                )
+            );
+            assert_eq!(receipt["status"], "committed");
+            assert_eq!(receipt["push_requested"], false);
+            assert!(receipt["terminal_at"].is_number());
+        } else {
+            harness.commit_all("local");
+            let output = harness.success(["push", "--rebase"]);
+            assert_eq!(stdout(&output), "REBASED main 2\nPUSH_SKIPPED main local-only\n");
+        }
+        assert_eq!(harness.git(["rev-parse", "HEAD^"]), upstream);
+        assert_eq!(git_at(&remote, &harness.home, ["rev-parse", "refs/heads/main"]), upstream);
+    }
 }
 
 #[test]

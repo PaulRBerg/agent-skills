@@ -269,19 +269,39 @@ Before any push, `commit` checks that the transaction's commit is still reachabl
 another commit carried the same change, `commit` checks every transaction path against captured HEAD. Exact file entries
 pass. Regular files with unchanged modes also pass when a direct three-way blob merge retains HEAD unchanged. This proof
 permits unrelated same-file edits and bypasses custom or conflict-resolving merge drivers. When every path passes,
-`commit` prints `INTEGRATED <transaction-id> <head-oid>` and then pushes. When a path fails, it prints
+`commit` prints `INTEGRATED <transaction-id> <head-oid>` and continues to the push checks. When a path fails, it prints
 `SUPERSEDED <transaction-id> <commit-oid>`, pushes nothing, and exits `3`. The caller then inspects the branch and
 discards or re-prepares the transaction.
 
 Exit status `0` means success or an idempotent replay, `2` means invalid invocation or configuration, and `3` means the
 repository was left safe but needs a retry or reconciliation, including a commit whose finding resolution failed. Other
-Git, hook, signing, and push failures return `1`. When no branch remote and no named remotes exist, both push commands
-print `PUSH_SKIPPED <branch> no-remote` and exit `0` without fetching, rebasing, or pushing. A commit receipt remains
-`committed`, clears its pending push request, and retains normal terminal expiry. Adding a remote later requires a new
-explicit push request. The skip also supports an unborn branch and does not prove remote publication.
+Git, hook, signing, and push failures return `1`.
 
-With a destination, pushes always fetch and compare first. Without `--rebase`, they never pull, merge, or rebase. A
-behind branch prints `BEHIND <branch> <count>` and exits `3`.
+### Push policy
+
+For each push attempt, including a pending push on replay, `push` and `commit --push` read the current worktree's
+`<git-root>/.agents/repo.toml`. Track this file separately from `.agents/commit.toml`. To keep commits local, use
+
+```toml
+[git]
+local_only = true
+```
+
+An unreadable file, malformed TOML, unknown field, or invalid type stops the push with exit `2` before further network
+access. Local commits without a push request do not require this file.
+
+- If `git.local_only` is true, both commands print `PUSH_SKIPPED <branch> local-only`, even with a configured remote. At
+  the initial check, this prevents all remote steps. If a later check detects the setting, the command skips the
+  remaining push steps. For example, a rebase can bring in a policy that enables local-only mode.
+- If the file or setting is absent or the setting is false, normal destination checks apply. With no branch remote and
+  no named remotes, both commands print `PUSH_SKIPPED <branch> no-remote` without fetching, rebasing, or pushing.
+
+Both skips succeed. Neither proves publication. The commit receipt stays `committed` with normal terminal expiry.
+`ai-commit` clears the pending push request. A later push requires a new explicit request. Standalone `push` also
+supports skipping an unborn branch.
+
+When policy permits a push and a destination exists, both commands fetch and compare first. Without `--rebase`, they
+never pull, merge, or rebase. A behind branch prints `BEHIND <branch> <count>` and exits `3`.
 
 The push destination is the configured upstream, `branch.<name>.remote` and `branch.<name>.merge`. The remote can be a
 URL, such as the fork URL that `gh pr checkout` writes. For a URL remote, ai-commit fetches the upstream branch and
@@ -296,10 +316,10 @@ before the push attempt, under two conditions: no Git operation is in progress, 
 tree and index. Untracked files count as dirt. Ignored files do not. The rebase runs with `--no-autostash`. When it
 stops, for example on a conflict, ai-commit runs `git rebase --abort` and the branch returns to its pre-rebase state. In
 every refused case, the output is the same `BEHIND` record and exit `3`, and stderr names the reason. A successful
-rebase prints `REBASED <branch> <count>` before `PUSHED`. In the commit workflow, the rebase rewrites the receipt's
-commit, so `INTEGRATED <transaction-id> <head-oid>` follows `REBASED`. When the remote moves again between the rebase
-and the push, ai-commit fetches and rebases a second time under the same conditions before its final push attempt.
-`<count>` then sums both rebases.
+rebase prints `REBASED <branch> <count>` before `PUSHED` or `PUSH_SKIPPED`. In the commit workflow, the rebase rewrites
+the receipt's commit, so `INTEGRATED <transaction-id> <head-oid>` follows `REBASED`. When the remote moves again between
+the rebase and the push, ai-commit fetches and rebases a second time under the same conditions before its final push
+attempt. `<count>` then sums both rebases.
 
 ### Development
 

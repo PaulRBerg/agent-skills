@@ -1,4 +1,4 @@
-use std::{fs, io::ErrorKind, path::Path};
+use std::{collections::BTreeMap, fs, io::ErrorKind, path::Path};
 
 use serde::Deserialize;
 
@@ -6,6 +6,32 @@ use crate::{
     error::{AppError, Result},
     state::MessageFormat,
 };
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RepoConfig {
+    // Serde also accepts positional arrays for a struct, so require a table here.
+    #[serde(default)]
+    git: BTreeMap<GitKey, bool>,
+}
+
+#[derive(Deserialize, Eq, Ord, PartialEq, PartialOrd)]
+#[serde(rename_all = "snake_case")]
+enum GitKey {
+    LocalOnly,
+}
+
+pub fn local_only(repository_root: &Path) -> Result<bool> {
+    let path = repository_root.join(".agents/repo.toml");
+    let source = match fs::read_to_string(&path) {
+        Ok(source) => source,
+        Err(error) if error.kind() == ErrorKind::NotFound && !path.is_symlink() => return Ok(false),
+        Err(error) => return Err(AppError::usage(format!("cannot read config {}: {error}", path.display()))),
+    };
+    let config: RepoConfig = toml::from_str(&source)
+        .map_err(|error| AppError::usage(format!("invalid config {}: {error}", path.display())))?;
+    Ok(config.git.get(&GitKey::LocalOnly).copied().unwrap_or_default())
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
