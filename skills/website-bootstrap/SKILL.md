@@ -1,26 +1,30 @@
 ---
-argument-hint: "<folder> [vite|next]"
+argument-hint: "[folder] [vite|next]"
 compatibility: Requires both local template repositories, Git, tar, Bun, Ni, and Just.
 disable-model-invocation: true
 name: website-bootstrap
 skill-dependencies:
   - node-deps-bumper
 description:
-  Create a website in a new folder from Vite or Next.js. Update both local templates first, including major versions.
+  Bootstrap a Vite or Next.js website in the current or specified folder. Update both local templates first, including
+  major versions.
 ---
 
 # Website Bootstrap
 
-Follow the user's instructions over these defaults. If the user omits the destination folder, ask for it. Resolve
-relative paths from the initial working directory. If the user omits the template, use Vite.
+Follow the user's instructions over these defaults. Capture the initial working directory before entering either
+template repository. Use that directory as the destination unless the user specifies a folder. Resolve relative paths
+from that same directory. Default to Vite. Treat a lone `next` or `vite` as the template selector. Use `./next` or
+`./vite` for a folder with that name.
 
 | Template         | Repository                       |
 | ---------------- | -------------------------------- |
 | `vite` (Vite)    | `~/work/templates/vite-template` |
 | `next` (Next.js) | `~/work/templates/next-template` |
 
-1. Before making changes, verify that the destination is outside both repositories and is absent or empty. If the
-   destination fails either check, ask for another folder. Never overwrite existing files.
+1. Before making changes, verify that the destination is outside both template repositories. Accept a missing folder or
+   one that is empty except for optional `.git` metadata. If the destination fails either check, ask for another folder.
+   Never overwrite existing files.
 2. On every run, invoke `$node-deps-bumper` with both repository paths above. Follow its multi-repository workflow.
    Invoking this skill authorizes all eligible major upgrades in both templates. Review each exact `review-major`
    transition. Include it in the accepted plan without asking again. Respect pins, holds, and release-age policies.
