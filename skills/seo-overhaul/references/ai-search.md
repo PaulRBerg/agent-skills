@@ -41,18 +41,19 @@ produce citations.
 
 ## Content Structure
 
-Apply these rules to existing copy within the limits of the skill's contract. Each rule is a repository check.
+Check the sampled pages for a live audit. In a repository, apply these rules to existing copy within the skill's
+contract.
 
 - **Answer first.** Open each page and each section with the answer, the definition, or the conclusion. Put the
   background after it.
 - **One topic for each URL.** Report pages that compete for the same topic as an `owner` finding. A merge removes a URL.
-- **One name for each entity.** Spell each product, company, and feature name one way on every page. Search the source
-  for variants.
+- **One name for each entity.** Spell each product, company, and feature name one way on every page. Check for variants
+  across pages and in the source when available.
 - **Descriptive headings.** A heading states what its section answers. Use the question itself when readers ask one.
 - **Self-contained sections.** A section must make sense without the section before it. Name the subject in place of
   "it" and "this" at the start of a section.
 - **Specific facts.** Prefer a number with its unit and date to an adjective. Link each external claim to its source.
-  Use only facts that the repository or the owner provides.
+  Use only facts from the page, the repository, or the owner.
 - **Extractable structure.** Use a numbered list for steps and a table for a comparison. Define a term in one sentence.
 - **Text for every medium.** Provide a transcript or captions for video and audio. Put text in HTML, not in images.
 - **Visible without interaction.** Do not hide main content behind tabs, accordions, or client-only rendering.
@@ -97,8 +98,8 @@ keeps the site in AI search. Blocking a search token removes the site from that 
 
 ## robots.txt Policy
 
-First read the current rules and their history. The training policy belongs to the owner. Ask before you add, remove, or
-reverse a rule for a training token or an `ai-train` signal.
+Read the current rules. In a repository, also check their history. The training policy belongs to the owner. Ask before
+you add, remove, or reverse a rule for a training token or an `ai-train` signal.
 
 A group that names a crawler replaces the `*` group for that crawler. When you add a named group that allows a crawler,
 repeat every `Disallow` rule that must still apply to it.
@@ -155,6 +156,5 @@ Sitemap: https://example.com/sitemap.xml
   `ai-grounding:disallow` opts a page out of use in AI answers. Neither changes ordinary Bing ranking. Bing replaces its
   earlier use of `noarchive` and `nocache` for this purpose during 2027.
 - **CDN and firewall rules.** A CDN can block AI crawlers before robots.txt applies. Some CDNs block AI training
-  crawlers by default on new sites. The repository does not show these settings. Report them as an `off-site` check, and
-  compare the deployed probe with the local probe for differences. A `site.bot-challenge` warning in the deployed probe
-  shows that a firewall challenges non-browser clients.
+  crawlers by default on new sites. Report these settings as an `off-site` check. When both reports exist, compare the
+  deployed probe with the local probe. A `site.bot-challenge` warning identifies a challenge to the probe.

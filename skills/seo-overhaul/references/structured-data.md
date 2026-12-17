@@ -19,8 +19,8 @@ type for a rich result.
 
 - Write JSON-LD in a `<script type="application/ld+json">` element in the server HTML.
 - Describe only content that is visible on the same page.
-- Take every value from a data source in the repository or from the owner. When a required value does not exist, record
-  an `owner` finding. Do not invent the value.
+- For a live audit, compare each value with visible page content. For implementation, use data from the repository or
+  the owner. When a required value does not exist, record an `owner` finding. Do not invent the value.
 - Add review and rating markup only for real reviews that the page shows. Google does not accept reviews that a business
   publishes about itself for `Organization` or `LocalBusiness`.
 - Build one connected graph for each page. Give each node a stable `@id` and refer to shared nodes by that `@id`.
