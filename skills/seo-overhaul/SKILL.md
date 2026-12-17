@@ -1,16 +1,16 @@
 ---
 argument-hint: "[site-url] [--audit-only]"
 compatibility:
-  Live audits need public web access. Repository work needs Git and local command access. Fixes need edit access. The
-  bundled site probe requires Bun 1.4+.
+  Live audits need public web access, uv, Pango, qpdf, Poppler, and clipboard access. Repository work needs Git and
+  local command access. Fixes need edit access. The bundled site probe requires Bun 1.4+.
 name: seo-overhaul
 skill-dependencies:
   - chromium-browser
 description:
   Use for SEO, AI search (AEO/GEO), and agent readiness. Audit a public site from its URL without source access and
-  recommend fixes. In a source repository, implement fixes and verify the production build. Covers technical SEO,
-  metadata, structured data, performance, content structure, AI crawler rules, llms.txt, Markdown for agents, and
-  scanners such as isitagentready.com.
+  produce a localized PDF with SEO and AEO scores plus a developer Markdown report. In a source repository, implement
+  fixes and verify the production build. Covers technical SEO, metadata, structured data, performance, content
+  structure, AI crawler rules, llms.txt, Markdown for agents, and scanners such as isitagentready.com.
 ---
 
 # SEO Overhaul
@@ -34,8 +34,9 @@ Choose the target before you inspect the workspace.
 
 If neither the request nor the project identifies a site, ask for the URL or source.
 
-Every live audit is read-only. For any read-only audit, run steps 1 to 3, then go directly to [Report](#6-report). Do
-not edit files in the project or change the site, accounts, or services.
+For any read-only audit, run steps 1 to 3, then go directly to [Report](#6-report). Do not edit project files or change
+the site, accounts, or services. Every live site audit is read-only and requires two local reports, even with
+`--audit-only`. Read [External reports](references/external-reports.md) when you map the live site.
 
 ## Contract
 
@@ -56,8 +57,8 @@ not edit files in the project or change the site, accounts, or services.
 - Use the framework's own primitives for metadata, sitemaps, robots rules, and routes. Preserve the stack. Add a
   dependency only when no built-in primitive does the job.
 - Keep existing URLs stable. When a fix must change a URL, add a permanent redirect and update every internal link.
-- Do not promise rankings, traffic, or citations. Do not invent a composite score. Report a scanner score only as the
-  scanner measured it.
+- Do not promise rankings, traffic, or citations. Use only the separate SEO and AEO rubrics for live audit scores. Never
+  invent a composite score. Report a scanner score separately and only as the scanner measured it.
 
 Ask before each of these actions. Continue with all independent work while you wait.
 
@@ -213,8 +214,12 @@ For a read-only audit, state which URLs and page types you checked. Limit conclu
 accessible, report the access problem instead of a clean audit. List the findings in priority order, with index blockers
 first. For each issue, give the evidence, impact, recommended change, and a concrete retest with the expected result.
 Identify access limits and checks that remain `unverified`. If the user also requested implementation, name the source
-access needed for the fixes. Do not claim a fix or show a final measurement. Make the report self-contained. End the
-audit here.
+access needed for the fixes. Do not claim a fix or show a final measurement. Make the report self-contained.
+
+**Live site.** Complete [External reports](references/external-reports.md) even when access fails. Create the localized
+PDF with the site logo and SEO and AEO scores, plus the technical Markdown report. Verify both files in the system
+temporary directory. Copy both absolute paths to the clipboard together and print both in chat. Put the full audit in
+the files and summarize the outcome in chat. End read-only audits here.
 
 For an implementation, include only the sections that have content:
 

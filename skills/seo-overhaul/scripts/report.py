@@ -1,0 +1,259 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["weasyprint==70.0", "pillow==13.0.0"]
+# ///
+"""Build a localized external audit and copy the reviewed report paths."""
+
+import argparse
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import date
+from pathlib import Path
+from urllib.parse import urlsplit
+
+CHECKS = {
+    "seo": {"crawl", "indexability", "canonical", "metadata", "links"},
+    "aeo": {"access", "html", "answers", "structure", "attribution"},
+}
+STATUSES = ("pass", "fail", "unverified", "na")
+FILES = ("seo-aeo.pdf", "developer.md")
+
+
+def require_text(obj: dict, fields: str) -> None:
+    for key in fields.split():
+        if not isinstance(obj, dict) or not isinstance(obj.get(key), str) or not obj[key].strip():
+            raise ValueError(f"Expected nonempty text for {key}")
+
+
+def items(obj: dict, key: str) -> list:
+    if not isinstance(obj.get(key), list):
+        raise TypeError(f"Expected a list for {key}")
+    return obj[key]
+
+
+def validate_urls(urls: list) -> None:
+    for url in urls:
+        if isinstance(url, str) and not re.search(r"\s", url):
+            parsed = urlsplit(url)
+            if parsed.scheme in ("http", "https") and parsed.hostname and parsed.username is None:
+                continue
+        raise ValueError("Expected an absolute HTTP(S) URL without credentials")
+
+
+def validate_and_score(data: dict) -> dict:
+    require_text(data, "url date language brand title intro summary method")
+    date.fromisoformat(data["date"])
+    if not re.fullmatch(r"[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*", data["language"]):
+        raise ValueError("Expected a language tag such as ro or en-US")
+    if not isinstance(data.get("limitations"), str):
+        raise TypeError("Expected text for limitations")
+    validate_urls([data["url"], *items(data, "urls")])
+    require_text(
+        data.get("labels"),
+        "priorities method unavailable passed limitations developer scope checks findings evidence impact fix retest "
+        + " ".join(STATUSES),
+    )
+    if len(items(data, "priorities")) > 3:
+        raise ValueError("Expected at most three priorities")
+    for priority in data["priorities"]:
+        require_text(priority, "title detail")
+    for finding in items(data, "findings"):
+        require_text(finding, "id priority title evidence impact fix retest")
+        if len(finding["id"].splitlines()) != 1 or finding["id"] != finding["id"].strip():
+            raise ValueError("Expected a single-line finding ID")
+        validate_urls(items(finding, "urls"))
+
+    scores = {}
+    for group, expected in CHECKS.items():
+        section = data.get(group)
+        require_text(section, "description")
+        checks = items(section, "checks")
+        for check in checks:
+            require_text(check, "id label status evidence")
+            if check["status"] not in STATUSES:
+                raise ValueError(f"Invalid {group} status for {check['id']}")
+        if len(checks) != len(expected) or {check["id"] for check in checks} != expected:
+            raise ValueError(f"Expected each {group} check once: {', '.join(sorted(expected))}")
+        passed = sum(c["status"] == "pass" for c in checks)
+        verified = passed + sum(c["status"] == "fail" for c in checks)
+        scores[group] = {
+            "passed": passed,
+            "verified": verified,
+            "percent": round(100 * passed / verified) if verified else None,
+        }
+    return scores
+
+
+def logo_png(path: Path) -> bytes:
+    from PIL import Image
+
+    if not path.is_file() or path.stat().st_size > 5 * 1024**2:
+        raise ValueError("Expected a local logo of at most 5 MiB")
+    try:
+        with Image.open(path, formats=("PNG", "JPEG", "WEBP")) as image:
+            if image.width * image.height > 4_000_000:
+                raise ValueError("Logo exceeds four megapixels")
+            pixels = image.convert("RGBA")
+    except (OSError, Image.DecompressionBombError) as error:
+        raise ValueError("Expected a valid PNG, JPEG or WebP logo") from error
+    pixels.info.clear()
+    output = io.BytesIO()
+    pixels.save(output, format="PNG")
+    return output.getvalue()
+
+
+def prose(value: str) -> str:
+    # Keep page-derived text out of Markdown syntax, raw HTML and automatic links.
+    return re.sub(r"[&<>\\`*_\[\]|#~:@]|(?i:(?<=www)\.)", lambda m: f"&#{ord(m[0])};", " ".join(value.splitlines()))
+
+
+def finding_text(value: str) -> str:
+    # Keep one-line code spans copyable in the raw handoff as well as the rendered document.
+    parts = re.split(r"((?<!`)`[^`\r\n]+`(?!`))", value)
+    return "".join(part if i % 2 else prose(part) for i, part in enumerate(parts))
+
+
+def literal(value: str) -> str:
+    fence = "`" * (1 + max(map(len, re.findall(r"`+", value)), default=0))
+    return f"{fence} {value} {fence}" if "`" in value else f"`{value}`"
+
+
+def developer_markdown(data: dict, scores: dict) -> str:
+    labels = {key: prose(value) for key, value in data["labels"].items() if isinstance(value, str)}
+    lines = [
+        f"# {prose(data['brand'])} — {labels['developer']}",
+        "",
+        f"{literal(data['url'])} · {data['date']}",
+        "",
+        prose(data["summary"]),
+        "",
+        f"## {labels['scope']}",
+        "",
+        *(f"- {literal(url)}" for url in data["urls"]),
+        "",
+        f"## {labels['method']}",
+        "",
+        prose(data["method"]),
+    ]
+    if data["limitations"].strip():
+        lines.extend(["", f"## {labels['limitations']}", "", prose(data["limitations"])])
+    for group, score in scores.items():
+        percent = score["percent"]
+        result = (
+            labels["unavailable"]
+            if percent is None
+            else f"{percent}% · {score['passed']}/{score['verified']} {labels['passed']}"
+        )
+        lines.extend(
+            [
+                "",
+                f"## {group.upper()} — {result}",
+                "",
+                prose(data[group]["description"]),
+                "",
+                f"| ID | {labels['checks']} | {labels['evidence']} |",
+                "| --- | --- | --- |",
+            ]
+        )
+        for check in data[group]["checks"]:
+            lines.append(
+                f"| {literal(check['id'])} | **{labels[check['status']]}** · {prose(check['label'])} | {prose(check['evidence'])} |"
+            )
+    if data["findings"]:
+        lines.extend(["", f"## {labels['findings']}"])
+    for finding in data["findings"]:
+        lines.extend(
+            [
+                "",
+                f"### {prose(finding['priority'])} · {literal(finding['id'])} — {prose(finding['title'])}",
+                "",
+                *(f"- {literal(url)}" for url in finding["urls"]),
+            ]
+        )
+        for key in ("evidence", "impact", "fix", "retest"):
+            lines.extend(["", f"**{labels[key]}**", "", finding_text(finding[key])])
+    return "\n".join(lines) + "\n"
+
+
+def build(audit: Path, logo: Path | None) -> Path:
+    data = json.loads(audit.read_text(encoding="utf-8"))
+    scores = validate_and_score(data)
+    if not logo and not data["limitations"].strip():
+        raise ValueError("Document the missing logo in limitations or pass --logo")
+    png = logo_png(logo) if logo else None
+    from report_pdf import render_pdf
+
+    pdf = render_pdf(data, scores, png)
+    markdown = developer_markdown(data, scores)
+    root = Path(tempfile.gettempdir()).resolve()
+    if any((folder / ".git").exists() for folder in (root, *root.parents)):
+        raise ValueError("Set TMPDIR to a temporary directory outside a Git checkout")
+    directory = Path(tempfile.mkdtemp(prefix="seo-aeo-", dir=root))
+    try:
+        (directory / FILES[0]).write_bytes(pdf)
+        (directory / FILES[1]).write_text(markdown, encoding="utf-8")
+    except OSError:
+        shutil.rmtree(directory)
+        raise
+    return directory
+
+
+def copy_paths(paths: str) -> None:
+    pairs = [
+        (["pbcopy"], ["pbpaste"]),
+        (["wl-copy"], ["wl-paste", "--no-newline"]),
+        (["xclip", "-selection", "clipboard"], ["xclip", "-selection", "clipboard", "-o"]),
+    ]
+    for write, read in pairs:
+        if shutil.which(write[0]) and shutil.which(read[0]):
+            payload = paths.encode()
+            subprocess.run(
+                write, input=payload, check=True, timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+            result = subprocess.run(read, check=True, timeout=5, capture_output=True)
+            if result.stdout != payload:
+                raise ValueError("Clipboard verification failed")
+            return
+    raise ValueError("Clipboard unavailable (requires pbcopy/pbpaste, wl-copy/wl-paste or xclip)")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    create = commands.add_parser("build")
+    create.add_argument("audit", type=Path)
+    create.add_argument("--logo", type=Path)
+    commands.add_parser("copy").add_argument("directory", type=Path)
+    args = parser.parse_args()
+    try:
+        if args.command == "build":
+            # The macOS loader needs the Homebrew library path at process startup.
+            if sys.platform == "darwin" and not os.getenv("DYLD_FALLBACK_LIBRARY_PATH"):
+                env = {**os.environ, "DYLD_FALLBACK_LIBRARY_PATH": "/opt/homebrew/lib:/usr/local/lib:/usr/lib"}
+                os.execve(sys.executable, [sys.executable, *sys.argv], env)
+            directory = build(args.audit, args.logo)
+        else:
+            directory = args.directory.resolve()
+        files = [directory / name for name in FILES]
+        for file in files:
+            if file.is_symlink() or not file.is_file() or not file.stat().st_size:
+                raise ValueError(f"Expected a nonempty regular file: {file}")
+        paths = "\n".join(map(str, files))
+        print(paths, flush=True)
+        if args.command == "copy":
+            copy_paths(paths)
+    except (ValueError, TypeError, OSError, subprocess.SubprocessError) as error:
+        print(f"{args.command} failed: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

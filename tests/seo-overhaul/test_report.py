@@ -1,0 +1,143 @@
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["pillow==13.0.0"]
+# ///
+
+import io
+import json
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from PIL import Image
+
+SKILL = Path(__file__).resolve().parents[2] / "skills/seo-overhaul"
+AUDIT = SKILL / "examples/audit.ro.json"
+sys.path.insert(0, str(SKILL / "scripts"))
+import report
+
+
+class ReportTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads(AUDIT.read_text(encoding="utf-8"))
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+
+    def test_scoring_and_localized_markdown(self):
+        scores = report.validate_and_score(self.data)
+        self.assertEqual(scores["seo"], {"passed": 4, "verified": 5, "percent": 80})
+        self.assertEqual(scores["aeo"], {"passed": 3, "verified": 4, "percent": 75})
+        markdown = report.developer_markdown(self.data, scores)
+        for text in (
+            "Recomandări pentru dezvoltatori",
+            "SEO — 80%",
+            "AEO — 75%",
+            "Neverificat",
+            "Cum verificați rezultatul",
+            "`pages.unique-titles`",
+            "`https://atelier.example/curs`",
+        ):
+            self.assertIn(text, markdown)
+
+    def test_no_verified_checks(self):
+        for check in self.data["aeo"]["checks"][1:]:
+            check["status"] = "na"
+        scores = report.validate_and_score(self.data)
+        self.assertEqual(scores["aeo"], {"passed": 0, "verified": 0, "percent": None})
+        self.assertIn("AEO — Scor indisponibil", report.developer_markdown(self.data, scores))
+
+    def test_bad_check(self):
+        for key, value in (("id", "links"), ("status", "unknown"), ("evidence", "")):
+            with (
+                self.subTest(key=key),
+                patch.dict(self.data["seo"]["checks"][0], {key: value}),
+                self.assertRaises(ValueError),
+            ):
+                report.validate_and_score(self.data)
+
+    def test_inert_page_content(self):
+        self.data["findings"][0]["evidence"] = "<img src=x> ![foo](https://evil.example/)\n```"
+        self.data["seo"]["checks"][0]["label"] = "a|b"
+        markdown = report.developer_markdown(self.data, report.validate_and_score(self.data))
+        for text in ("<img", "![", "https://evil", "```", "a|b"):
+            self.assertNotIn(text, markdown)
+
+    def test_copyable_code_in_findings(self):
+        command = '`curl -H "Accept: text/markdown" "https://atelier.example/curs?a=1&b=2"`'
+        self.data["findings"][0]["retest"] = f"Rulați {command} și verificați `a   b`. <img src=x>"
+        markdown = report.developer_markdown(self.data, report.validate_and_score(self.data))
+        self.assertIn(f"Rulați {command} și verificați `a   b`.", markdown)
+        self.assertIn("`<title>Curs de ceramică | Atelier de lut</title>`", markdown)
+        self.assertNotIn("<img", markdown)
+
+    def test_logo(self):
+        logo = self.root / "logo.png"
+        Image.new("RGB", (10, 10)).save(logo, icc_profile=b"profile")
+        with Image.open(io.BytesIO(report.logo_png(logo))) as normalized:
+            self.assertNotIn("icc_profile", normalized.info)
+            self.assertEqual(normalized.mode, "RGBA")
+        logo.write_text("<svg/>")
+        with self.assertRaises(ValueError):
+            report.logo_png(logo)
+        Image.new("L", (2001, 2000)).save(logo)
+        with self.assertRaises(ValueError):
+            report.logo_png(logo)
+
+    def test_build(self):
+        renderer = Mock()
+        renderer.render_pdf.return_value = b"%PDF-"
+        with (
+            patch.dict(sys.modules, report_pdf=renderer),
+            patch.object(tempfile, "gettempdir", return_value=str(self.root)),
+        ):
+            first = report.build(AUDIT, None)
+            second = report.build(AUDIT, None)
+            self.assertNotEqual(first, second)
+            self.assertEqual(first.parent, self.root)
+            self.assertEqual({p.name for p in first.iterdir()}, {"seo-aeo.pdf", "developer.md"})
+            self.assertEqual((first / "seo-aeo.pdf").read_bytes(), b"%PDF-")
+            self.assertIn("AEO — 75%", (first / "developer.md").read_text())
+            self.data["limitations"] = ""
+            audit = self.root / "input.json"
+            audit.write_text(json.dumps(self.data))
+            with self.assertRaisesRegex(ValueError, "logo"):
+                report.build(audit, None)
+
+    def test_copy(self):
+        pdf = self.root / "seo-aeo.pdf"
+        markdown = self.root / "developer.md"
+        pdf.write_bytes(b"%PDF-")
+        payload = f"{pdf}\n{markdown}"
+        self.enterContext(patch.object(sys, "argv", ["report.py", "copy", str(self.root)]))
+        run = self.enterContext(patch.object(report.subprocess, "run"))
+        which = self.enterContext(patch.object(report.shutil, "which"))
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(report.main(), 1)
+        run.assert_not_called()
+        markdown.write_text("# Audit")
+        for installed, readback, expected in ((True, payload.encode(), 0), (True, b"private", 1), (False, None, 1)):
+            with (
+                self.subTest(installed=installed, expected=expected),
+                redirect_stdout(io.StringIO()) as out,
+                redirect_stderr(io.StringIO()) as err,
+            ):
+                run.reset_mock()
+                which.return_value = installed
+                run.return_value.stdout = readback
+                self.assertEqual(report.main(), expected)
+                self.assertEqual(out.getvalue(), payload + "\n")
+                self.assertNotIn("private", err.getvalue())
+                self.assertEqual(bool(err.getvalue()), bool(expected))
+                if installed:
+                    write, read = run.call_args_list
+                    self.assertEqual(write.args[0], ["pbcopy"])
+                    self.assertEqual(write.kwargs["input"], payload.encode())
+                    self.assertEqual(read.args[0], ["pbpaste"])
+                else:
+                    run.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

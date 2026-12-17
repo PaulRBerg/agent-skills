@@ -1,0 +1,133 @@
+{
+  "url": "https://atelier.example/",
+  "date": "2026-10-08",
+  "language": "ro-RO",
+  "brand": "Atelier de lut",
+  "title": "Cum găsesc clienții cursul de ceramică?",
+  "intro": "Am verificat dacă motoarele de căutare pot găsi pagina cursului și dacă asistenții AI pot răspunde la întrebările clienților.",
+  "summary": "Pagina cursului are același titlu ca pagina principală. Clienții află cât durează cursul doar dacă sună la atelier.",
+  "method": "Fiecare scor arată procentul de criterii îndeplinite dintre cele verificate pe cele două pagini. Scorurile nu prezic poziția în căutări.",
+  "limitations": "Exemplu fictiv. Nu am putut verifica regulile din robots.txt pentru asistenții AI. Sigla nu a fost disponibilă.",
+  "priorities": [
+    {
+      "title": "Dați paginii cursului un titlu distinct",
+      "detail": "Includeți numele cursului în titlu pentru ca oamenii să recunoască pagina în rezultate."
+    },
+    {
+      "title": "Precizați durata cursului",
+      "detail": "Afișați durata unei ședințe lângă preț, înainte de butonul de înscriere."
+    }
+  ],
+  "labels": {
+    "priorities": "Ce merită schimbat mai întâi",
+    "method": "Cum am calculat scorurile",
+    "unavailable": "Scor indisponibil",
+    "passed": "criterii îndeplinite",
+    "limitations": "Limitele evaluării",
+    "developer": "Recomandări pentru dezvoltatori",
+    "scope": "Pagini analizate",
+    "checks": "Verificări",
+    "findings": "Probleme și soluții",
+    "evidence": "Ce am observat",
+    "impact": "Impact",
+    "fix": "Modificare recomandată",
+    "retest": "Cum verificați rezultatul",
+    "pass": "Îndeplinit",
+    "fail": "Neîndeplinit",
+    "unverified": "Neverificat",
+    "na": "Nu se aplică"
+  },
+  "urls": ["https://atelier.example/", "https://atelier.example/curs"],
+  "seo": {
+    "description": "Pot motoarele de căutare să găsească paginile și să le deosebească?",
+    "checks": [
+      {
+        "id": "crawl",
+        "label": "Acces pentru motoarele de căutare",
+        "status": "pass",
+        "evidence": "Ambele pagini răspund cu HTTP 200. Regulile pentru Googlebot permit accesul la ambele adrese."
+      },
+      {
+        "id": "indexability",
+        "label": "Permisiunea de indexare",
+        "status": "pass",
+        "evidence": "Niciuna dintre pagini nu conține noindex în HTML sau în antetul X-Robots-Tag."
+      },
+      {
+        "id": "canonical",
+        "label": "Adrese canonice",
+        "status": "pass",
+        "evidence": "Pe fiecare pagină, rel=canonical indică adresa finală a paginii."
+      },
+      {
+        "id": "metadata",
+        "label": "Titluri și descrieri",
+        "status": "fail",
+        "evidence": "Descrierile diferă, dar ambele pagini au titlul „Atelier de lut”."
+      },
+      {
+        "id": "links",
+        "label": "Legături interne",
+        "status": "pass",
+        "evidence": "Meniul din HTML conține legături către / și /curs. Ambele destinații răspund cu HTTP 200."
+      }
+    ]
+  },
+  "aeo": {
+    "description": "Pot asistenții AI să extragă răspunsuri clare și să identifice sursa?",
+    "checks": [
+      {
+        "id": "access",
+        "label": "Acces pentru asistenții AI",
+        "status": "unverified",
+        "evidence": "Extrasul disponibil din robots.txt acoperă doar Googlebot. Lipsesc regulile aplicabile pentru OAI-SearchBot."
+      },
+      {
+        "id": "html",
+        "label": "Conținut disponibil în HTML",
+        "status": "pass",
+        "evidence": "Textul vizibil pe ambele pagini apare în răspunsul HTML inițial."
+      },
+      {
+        "id": "answers",
+        "label": "Răspunsuri directe",
+        "status": "fail",
+        "evidence": "Secțiunea „Durată” de pe /curs conține doar textul „Sunați la atelier”."
+      },
+      {
+        "id": "structure",
+        "label": "Organizarea informațiilor",
+        "status": "pass",
+        "evidence": "Ambele pagini au un titlu H1 și secțiuni cu subtitluri H2 descriptive."
+      },
+      {
+        "id": "attribution",
+        "label": "Identificarea sursei",
+        "status": "pass",
+        "evidence": "Ambele pagini numesc atelierul care organizează cursul și includ date de contact."
+      }
+    ]
+  },
+  "findings": [
+    {
+      "id": "pages.unique-titles",
+      "priority": "P1",
+      "title": "Metadate · Titlu identic pe două pagini (fix)",
+      "urls": ["https://atelier.example/", "https://atelier.example/curs"],
+      "evidence": "Ambele răspunsuri HTML conțin `<title>Atelier de lut</title>`. Titlul rămâne identic după încărcarea paginilor.",
+      "impact": "În rezultatele căutării, cititorii pot confunda pagina cursului cu pagina principală.",
+      "fix": "Pe `/curs`, generați `<title>Curs de ceramică | Atelier de lut</title>` în secțiunea `<head>`. Păstrați titlul paginii principale.",
+      "retest": "Comparați `document.title` în consola browserului pe cele două pagini. Doar pe `/curs` trebuie să apară `Curs de ceramică | Atelier de lut`."
+    },
+    {
+      "id": "answers.duration",
+      "priority": "P2",
+      "title": "Conținut · Lipsește durata unei ședințe (owner)",
+      "urls": ["https://atelier.example/curs"],
+      "evidence": "În HTML și în pagina afișată, sub „Durată” apare doar „Sunați la atelier”.",
+      "impact": "Un asistent AI nu poate afla din pagină cât durează o ședință.",
+      "fix": "Cereți organizatorului durata exactă. Afișați valoarea confirmată în minute lângă preț, în secțiunea „Durată”.",
+      "retest": "Deschideți /curs cu JavaScript dezactivat. Verificați că durata afișată lângă preț coincide cu valoarea confirmată de organizator."
+    }
+  ]
+}
