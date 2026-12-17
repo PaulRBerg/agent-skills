@@ -239,15 +239,19 @@ bun run <skill-dir>/scripts/probe-site.ts <url> [--page <path-or-url>]... [--sam
 
 - The probe reads `robots.txt`, finds the sitemap, and samples pages from different top-level sections. Add `--page` for
   templates that the sample can miss.
-- It fetches sitemap URLs from the probed origin. A local build whose sitemap lists production URLs therefore works.
+- It tries up to five sitemap files. Report a sampling limit as a coverage limit. It requests each sampled path on the
+  probed origin, even for an absolute URL. This lets a local build use production URLs. For a live audit, attribute
+  results only to the URLs that the probe actually requested.
 - It reads the HTML before JavaScript runs. Most AI crawlers do the same. When the probe reports missing metadata or
   structured data on a client-rendered page, confirm the result in a rendered browser before you report it.
 - Each check has an `id`, a `status`, and a `detail`. `fail` contradicts a documented requirement. `warn` is a probable
   improvement that needs judgment. `info` reports an optional or policy signal.
 - The summary counts are not a score. Do not report them as one.
-- The probe requests only URLs on the origin that you give it. It follows redirects, and it reads at most 2 MiB of each
-  response. Exit code 0 means that it printed a report, 1 means that the origin is unreachable, and 2 means a usage
-  error.
+- The probe follows redirects only within the given origin. For a `site.cross-origin-redirect` warning, record the
+  redirect. Mark checks that need the destination as `unverified`. If the home page redirects to another public origin
+  within scope, probe that origin separately.
+- The probe reads at most 2 MiB of each response. Exit code 0 means that it printed a report, 1 means that the origin is
+  unreachable, and 2 means a usage error.
 
 The probe does not measure performance, rendered layout, link quality, or content quality. Inspect the pages with the
 available tools. Use the source when the user targets a repository.
@@ -276,8 +280,8 @@ Read the challenged paths of the deployed site through Chromium:
 
 The snippet sends its requests through the browser session. It needs no dependencies.
 
-- It requests the home page, `robots.txt`, the sitemaps, an unknown path, the discovery files, and at most 10 pages from
-  the sitemap.
+- It requests the home page, `robots.txt`, up to five sitemaps, an unknown path, the discovery files, and up to 10
+  listed pages. It limits requests to the page origin. Treat failed fetches as `unverified`.
 - Each row in `responses` has the status, the content type, the redirect target, the title, and the `Link`, `Vary`, and
   `X-Robots-Tag` headers.
 - `sameAsHome` marks a path that returns the home document. For the unknown path or a missing file, that result is an

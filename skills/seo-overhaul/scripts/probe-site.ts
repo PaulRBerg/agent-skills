@@ -20,6 +20,8 @@ Exit codes: 0 report printed, 1 site unreachable, 2 usage error.`;
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_SITEMAP_FILES = 5;
+const MAX_REDIRECTS = 20;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const MAX_SKILLS = 20;
 const POOL = 4;
 const USER_AGENT = "site-probe/1.0 (website audit helper)";
@@ -149,14 +151,28 @@ async function readBounded(response: Response): Promise<{ bytes: Uint8Array; tru
 
 /** Paths that a firewall answered with a challenge page. Their responses describe the firewall, not the site. */
 const challengedPaths = new Set<string>();
+const crossOriginRedirects = new Set<string>();
 
 async function get(url: string | URL, accept = "text/html,application/xhtml+xml,*/*;q=0.8"): Promise<Fetched | null> {
   try {
-    const response = await fetch(url, {
+    const init: RequestInit = {
       headers: { "user-agent": USER_AGENT, accept },
-      redirect: "follow",
+      redirect: "manual",
       signal: AbortSignal.timeout(options.timeout),
-    });
+    };
+    let response = await fetch(url, init);
+    for (let count = 0; REDIRECT_STATUSES.has(response.status); count++) {
+      const location = response.headers.get("location");
+      if (!location) break;
+      const next = new URL(location, response.url);
+      if (next.origin !== base.origin) {
+        crossOriginRedirects.add(new URL(url).pathname);
+        break;
+      }
+      await response.body?.cancel();
+      if (count === MAX_REDIRECTS) return null;
+      response = await fetch(next, init);
+    }
     const type = (response.headers.get("content-type") ?? "").split(";")[0] ?? "";
     const { bytes, truncated } = await readBounded(response);
     const challenged = CHALLENGE_HEADERS.some((name) => response.headers.get(name)?.toLowerCase() === "challenge");
@@ -179,7 +195,9 @@ async function get(url: string | URL, accept = "text/html,application/xhtml+xml,
 function onBase(value: string): URL | null {
   try {
     const url = new URL(value, base);
-    return new URL(url.pathname + url.search, base);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    // Keep a leading double slash in the path instead of parsing it as a new host.
+    return new URL(base.origin + url.pathname + url.search);
   } catch {
     return null;
   }
@@ -331,7 +349,7 @@ function locations(xml: string): string[] {
 async function loadSitemap(declared: string[]): Promise<Sitemap> {
   const queue = declared.length > 0 ? [...declared] : ["/sitemap.xml"];
   const sitemap: Sitemap = { entries: [], files: 0, problems: [], partial: false };
-  while (queue.length > 0 && sitemap.files < MAX_SITEMAP_FILES) {
+  for (let attempts = 0; queue.length > 0 && attempts < MAX_SITEMAP_FILES; attempts++) {
     const location = queue.shift() ?? "";
     const url = onBase(location);
     const file = url ? await get(url, "application/xml,text/xml,*/*;q=0.8") : null;
@@ -350,6 +368,7 @@ async function loadSitemap(declared: string[]): Promise<Sitemap> {
       }
     } else sitemap.problems.push(`${location}: no <urlset> or <sitemapindex> element`);
   }
+  if (queue.length) sitemap.problems.push(`stopped at the ${MAX_SITEMAP_FILES}-file sitemap limit`);
   return sitemap;
 }
 
@@ -771,6 +790,10 @@ if (pages.length > 1) {
 site.push(linkCheck(home.headers.get("link")), await markdownCheck(targets));
 site.push(await skillsCheck(sitemapOrigin(sitemap).origin?.origin ?? null));
 site.push(...(await mapPool(AGENT_FILES, ([id, path, valid]) => fileCheck(id, path, valid))));
+if (crossOriginRedirects.size) {
+  const paths = [...crossOriginRedirects].join(", ");
+  site.push(check("site.cross-origin-redirect", "warn", `redirects to other origins were not followed: ${paths}`));
+}
 
 // Report challenges first. Every check that read a challenged response is unverified.
 const challengedList = [...challengedPaths];

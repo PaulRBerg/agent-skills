@@ -227,6 +227,55 @@ test("a well-formed site passes site and page checks through a local origin", as
   expect(report.summary.fail).toBe(0);
 });
 
+test("the public probe keeps sitemap paths and redirects on the target origin and bounds failed requests", async () => {
+  let outsideRequests = 0;
+  const outside = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch() {
+      outsideRequests++;
+      return notFound();
+    },
+  });
+  let sitemapRequests = 0;
+  const site = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch(request) {
+      const { pathname, origin } = new URL(request.url);
+      if (pathname === "/robots.txt") {
+        return text(Array.from({ length: 8 }, (_, i) => `Sitemap: /map${i}.xml`).join("\n"));
+      }
+      if (pathname.startsWith("/map")) {
+        sitemapRequests++;
+        if (pathname !== "/map0.xml") return notFound();
+        return text(`<urlset><url><loc>${origin}//${outside.url.host}/docs</loc></url></urlset>`, "application/xml");
+      }
+      if (pathname === "/start") return new Response(null, { status: 301, headers: { location: "/docs" } });
+      if (pathname === "/leave") return Response.redirect(outside.url.href);
+      return text("<!doctype html><title>Page</title>", "text/html");
+    },
+  });
+  try {
+    const { code, report } = await probe(site.url.href, "--page", "/start?q=1", "--page", "/leave", "--sample", "10");
+    expect(code).toBe(0);
+    expect(outsideRequests).toBe(0);
+    expect(sitemapRequests).toBe(5);
+    expect(report.pages.map((page) => page.url)).toEqual([
+      site.url.href,
+      site.url.href + "start?q=1",
+      site.url.href + "leave",
+      site.url.href + "/" + outside.url.host + "/docs",
+    ]);
+    expect(statuses(report.pages[1]?.checks ?? [])["page.status"]).toBe("pass");
+    expect(detail(report.site, "site.cross-origin-redirect")).toContain("/leave");
+    expect(detail(report.site, "sitemap.valid")).toContain("limit");
+  } finally {
+    site.stop(true);
+    outside.stop(true);
+  }
+});
+
 test("Markdown negotiation requires an exact Accept field in Vary", async () => {
   const { report } = await probe(good.url.href, "--page", "/encoding-only", "--sample", "0");
   expect(statuses(report.site)["agent.markdown-negotiation"]).toBe("warn");
@@ -309,13 +358,17 @@ test("a bot challenge is reported, and the checks that read it are not judged as
 test("the browser snippet reads the challenged paths through the page's own fetch", async () => {
   // In a browser that passed the challenge, the same deployment answers every unknown path with the home document.
   const shell = "<!doctype html><html><head><title>Shell</title></head><body></body></html>";
-  const requests: { path: string; accept: string | undefined }[] = [];
-  const pageFetch = async (input: string, init: { headers?: Record<string, string> } = {}) => {
-    requests.push({ path: input, accept: init.headers?.accept });
-    if (input === "/robots.txt") return text("User-agent: *\nAllow: /\nSitemap: https://fixture.example/map.xml\n");
+  const requests: { path: string; origin: string; mode?: string; accept?: string }[] = [];
+  const pageFetch = async (url: string, init: { headers?: Record<string, string>; mode?: string } = {}) => {
+    const { origin, pathname: input } = new URL(url, "https://fixture.example");
+    requests.push({ path: input, origin, mode: init.mode, accept: init.headers?.accept });
+    if (input === "/robots.txt") {
+      const extra = Array.from({ length: 8 }, (_, i) => `Sitemap: /extra-${i}.xml`);
+      return text(["User-agent: *", "Allow: /", "Sitemap: https://fixture.example/map.xml", ...extra].join("\n"));
+    }
     if (input === "/map.xml") {
       return text(
-        "<urlset><url><loc>https://fixture.example/</loc></url><url><loc>https://fixture.example/docs</loc></url></urlset>",
+        "<urlset><url><loc>https://fixture.example//other.example/docs</loc></url><url><loc>https://fixture.example/docs</loc></url></urlset>",
         "application/xml",
       );
     }
@@ -331,6 +384,7 @@ test("the browser snippet reads the challenged paths through the page's own fetc
   const row = (wanted: string) => result.responses.find((entry: { path: string }) => entry.path === wanted);
 
   expect(result.origin).toBe("https://fixture.example");
+  expect(requests.every(({ origin, mode }) => origin === result.origin && mode === "same-origin")).toBe(true);
   expect(row("/")).toMatchObject({
     status: 200,
     type: "text/html",
@@ -341,6 +395,8 @@ test("the browser snippet reads the challenged paths through the page's own fetc
   expect(row("/robots.txt").start).toContain("Sitemap: https://fixture.example/map.xml");
   // The sitemap that robots.txt declares is read from the audited origin, and its pages are sampled.
   expect(row("/map.xml")).toMatchObject({ status: 200, type: "application/xml" });
+  expect(requests.filter(({ path }) => path.endsWith(".xml"))).toHaveLength(5);
+  expect(row("//other.example/docs")).toMatchObject({ status: 200 });
   expect(row("/docs")).toMatchObject({ status: 200, title: "Docs" });
   expect(row("/docs").sameAsHome).toBeUndefined();
   // An app-shell fallback returns the home document for a missing file and for an unknown path.
@@ -349,10 +405,12 @@ test("the browser snippet reads the challenged paths through the page's own fetc
   expect(row("/llms.txt")).toMatchObject({ type: "text/plain", start: "# Fixture\n" });
   expect(result.markdown).toEqual([
     { path: "/", status: 200, type: "text/html", vary: undefined, error: undefined, htmlBody: true },
+    { path: "//other.example/docs", status: 200, type: "text/html", vary: undefined, error: undefined, htmlBody: true },
     { path: "/docs", status: 200, type: "text/markdown", vary: "Accept", error: undefined, htmlBody: undefined },
   ]);
   expect(requests.filter((request) => request.accept === "text/markdown").map((request) => request.path)).toEqual([
     "/",
+    "//other.example/docs",
     "/docs",
   ]);
 });

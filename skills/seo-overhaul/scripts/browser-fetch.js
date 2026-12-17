@@ -12,12 +12,17 @@ async function browserFetch() {
     "/.well-known/agent-card.json",
   ];
   const CHALLENGE_HEADERS = ["cf-mitigated", "x-vercel-mitigated"];
+  const MAX_SITEMAP_FILES = 5;
   const MAX_SITEMAP_PAGES = 10;
   const missingPath = `/probe-missing-${Date.now().toString(36)}`;
 
   async function read(path, accept) {
     try {
-      const response = await fetch(path, { cache: "no-store", headers: accept ? { accept } : {} });
+      const response = await fetch(location.origin + path, {
+        mode: "same-origin",
+        cache: "no-store",
+        headers: accept ? { accept } : {},
+      });
       const body = await response.text();
       const header = (name) => response.headers.get(name) ?? undefined;
       return {
@@ -40,6 +45,7 @@ async function browserFetch() {
   function onOrigin(value) {
     try {
       const url = new URL(value.trim(), location.origin);
+      if (url.protocol !== "http:" && url.protocol !== "https:") return null;
       return url.pathname + url.search;
     } catch {
       return null;
@@ -51,7 +57,8 @@ async function browserFetch() {
   const robots = files[0];
   const declared = [...robots.body.matchAll(/^\s*sitemap\s*:\s*(\S+)/gim)].map((match) => onOrigin(match[1]));
   const sitemapPaths = [...new Set(declared.filter((path) => path && !PATHS.includes(path)))];
-  const sitemaps = await Promise.all(sitemapPaths.map((path) => read(path)));
+  // PATHS already includes /sitemap.xml.
+  const sitemaps = await Promise.all(sitemapPaths.slice(0, MAX_SITEMAP_FILES - 1).map((path) => read(path)));
   const listed = [files[1], ...sitemaps]
     .filter((file) => file.status === 200 && /<urlset\b/i.test(file.body))
     .flatMap((file) => [...file.body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((match) => onOrigin(match[1])));
