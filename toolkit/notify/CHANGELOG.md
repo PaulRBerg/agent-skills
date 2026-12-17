@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.0.1] - 2026-12-17
+
+### Fixed
+
+- Fix delays in hooks and completion callbacks by limiting SQLite lock waits and stopping stalled desktop notifications after one second ([`043c049`](https://github.com/PaulRBerg/agent-skills/commit/043c049))
+
 ## [2.0.0] - 2026-12-10
 
 ### Changed
@@ -17,6 +23,7 @@
 
 _First release._
 
+[2.0.1]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-notify-v2.0.1
 [2.0.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-notify-v2.0.0
 [1.1.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-notify-v1.1.0
 [1.0.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-notify-v1.0.0
