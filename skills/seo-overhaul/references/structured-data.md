@@ -25,7 +25,7 @@ type for a rich result.
   publishes about itself for `Organization` or `LocalBusiness`.
 - Build one connected graph for each page. Give each node a stable `@id` and refer to shared nodes by that `@id`.
 - Define the site-wide nodes once in the site identity module. Each template adds its own page nodes.
-- Serialize the graph with a JSON serializer. Escape `<` as `<` when the JSON goes into HTML.
+- Serialize the graph with a JSON serializer. Before you embed the JSON in HTML, replace each `<` with `\u003c`.
 - Use the most specific type that is true. Do not add a type because a template makes it easy.
 - Read the required properties in Google's page for the type before you add it.
 
