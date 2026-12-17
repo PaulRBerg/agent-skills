@@ -4,6 +4,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Command as ProcessCommand, ExitCode},
     sync::Arc,
+    time::{Duration, Instant},
 };
 
 use clap::{Parser, Subcommand};
@@ -571,17 +572,23 @@ fn cleanup(days: Option<u32>, dry_run: bool, no_export: bool, config: &AppConfig
 }
 
 fn run_event(event: EventCommand, config: &AppConfig) -> Result<()> {
+    let started = Instant::now();
     let payload = events::parse_payload(&read_stdin()?)?;
     if origin::has_agent_id(&payload) {
         // Validate the event without changing the parent session or sending an alert.
         return handle_event(event, &payload, &UntrackedSession, config, &mut HookNotifier(None));
     }
-    let state = SessionStore::new(config)?;
+    // Interrupt has a one-second budget, and each event can open several connections.
+    let state = SessionStore::with_busy_timeout(config, Duration::from_millis(100))?;
     // Native Codex hooks currently lack a per-turn interactive owner signal.
     let interactive = !matches!(event, EventCommand::Codex | EventCommand::UserPromptSubmit) &&
         origin::claude_hook_is_interactive(&payload);
     let mut notifier = HookNotifier::new(config, interactive);
-    handle_event(event, &payload, &state, config, &mut notifier)
+    let result = handle_event(event, &payload, &state, config, &mut notifier);
+    if matches!(event, EventCommand::Codex) && payload["hook_event_name"] == "Stop" && result.is_ok() {
+        tracing::info!(elapsed_ms = started.elapsed().as_millis(), "Codex Stop handler finished");
+    }
+    result
 }
 
 fn handle_event(

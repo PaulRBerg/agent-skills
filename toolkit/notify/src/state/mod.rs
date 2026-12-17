@@ -22,6 +22,7 @@ use crate::{
 };
 
 const SCHEMA_VERSION: i32 = 1;
+const DEFAULT_BUSY_TIMEOUT: Duration = Duration::from_secs(3);
 const AUTO_CLEANUP_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 
 const SCHEMA: &str = r#"
@@ -81,6 +82,7 @@ pub struct CleanupStats {
 #[derive(Clone, Debug)]
 pub struct SessionStore {
     database_path: PathBuf,
+    busy_timeout: Duration,
     auto_cleanup_enabled: bool,
     export_before_cleanup: bool,
     retention_days: u32,
@@ -89,8 +91,13 @@ pub struct SessionStore {
 impl SessionStore {
     /// Creates a store for the YAML-configured database and ensures schema-v1 exists.
     pub fn new(config: &AppConfig) -> Result<Self> {
+        Self::with_busy_timeout(config, DEFAULT_BUSY_TIMEOUT)
+    }
+
+    pub(crate) fn with_busy_timeout(config: &AppConfig, busy_timeout: Duration) -> Result<Self> {
         let store = Self {
             database_path: config.database.path.clone(),
+            busy_timeout,
             auto_cleanup_enabled: config.cleanup.auto_cleanup_enabled,
             export_before_cleanup: config.cleanup.export_before_cleanup,
             retention_days: config.cleanup.retention_days,
@@ -103,6 +110,7 @@ impl SessionStore {
     pub fn from_database_path(path: impl Into<PathBuf>) -> Result<Self> {
         let store = Self {
             database_path: path.into(),
+            busy_timeout: DEFAULT_BUSY_TIMEOUT,
             auto_cleanup_enabled: true,
             export_before_cleanup: true,
             retention_days: 30,
@@ -329,17 +337,19 @@ impl SessionStore {
                 ))
             })?;
         }
-        Connection::open(&self.database_path).map_err(|error| {
+        let connection = Connection::open(&self.database_path).map_err(|error| {
             AppError::operational(format!("cannot open session database {}: {error}", self.database_path.display()))
-        })
+        })?;
+        // Even the first schema read can block behind an exclusive lock.
+        connection.busy_timeout(self.busy_timeout)?;
+        Ok(connection)
     }
 
     fn configure_connection(connection: &Connection) -> rusqlite::Result<()> {
         connection.execute_batch(
             "PRAGMA journal_mode=WAL;
              PRAGMA synchronous=NORMAL;
-             PRAGMA temp_store=MEMORY;
-             PRAGMA busy_timeout=3000;",
+             PRAGMA temp_store=MEMORY;",
         )
     }
 

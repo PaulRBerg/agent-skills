@@ -2,6 +2,7 @@ use std::{
     fs,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use assert_cmd::{Command, assert::Assert};
@@ -225,6 +226,55 @@ fn legacy_codex_only_delivers_for_recognized_interactive_clients() {
 }
 
 #[test]
+#[cfg(target_os = "macos")]
+fn codex_callback_reaps_a_stalled_notifier_without_forwarding_its_output() {
+    let environment = TestEnv::new();
+    let notifier = environment.bin.join("terminal-notifier");
+    fs::write(&notifier, "#!/bin/sh\necho $$ > notifier.pid\necho noise\necho noise >&2\nexec /bin/sleep 4\n").unwrap();
+    fs::set_permissions(notifier, fs::Permissions::from_mode(0o755)).unwrap();
+    environment
+        .command()
+        .args(["codex", r#"{"type":"agent-turn-complete","client":"codex-tui","input-messages":["test"]}"#])
+        .timeout(Duration::from_secs(2))
+        .assert()
+        .success()
+        .stdout("")
+        .stderr("");
+    let pid = fs::read_to_string(environment.project.join("notifier.pid")).unwrap();
+    Command::new("/bin/kill").args(["-0", pid.trim()]).assert().failure();
+}
+
+#[test]
+fn codex_hooks_return_promptly_under_database_contention() {
+    let environment = TestEnv::new();
+    let database = environment._root.path().join("sessions.db");
+    environment.write_runtime_config(&database, &environment._root.path().join("events.log"));
+    let hook = |event: &str| {
+        environment
+            .command()
+            .args(["event", "codex"])
+            .write_stdin(
+                serde_json::json!({"hook_event_name":event, "session_id":"s", "turn_id":"t", "prompt":"test"})
+                    .to_string(),
+            )
+            .timeout(Duration::from_secs(1))
+            .assert()
+            .success()
+            .stdout("");
+    };
+    hook("UserPromptSubmit");
+    let db = Connection::open(database).unwrap();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    hook("Stop");
+    hook("Interrupt");
+    db.execute_batch("ROLLBACK; PRAGMA journal_mode=DELETE; BEGIN EXCLUSIVE").unwrap();
+    hook("Stop");
+    db.execute_batch("ROLLBACK").unwrap();
+    hook("Stop");
+    assert!(db.query_row("SELECT stopped_at IS NOT NULL FROM sessions", [], |row| row.get::<_, bool>(0)).unwrap());
+}
+
+#[test]
 fn native_codex_hooks_read_stdin_and_complete_the_tracked_turn_silently() {
     let environment = TestEnv::new();
     let delivery = environment.fake_notifier();
@@ -361,7 +411,7 @@ fn claude_host_record_must_be_a_regular_file() {
         .command()
         .args(["event", "stop-failure"])
         .env("CLAUDE_PID", "123")
-        .timeout(std::time::Duration::from_secs(2))
+        .timeout(Duration::from_secs(2))
         .write_stdin(r#"{"session_id":"s","message":"API unavailable"}"#)
         .assert()
         .success()

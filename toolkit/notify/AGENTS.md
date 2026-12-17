@@ -42,7 +42,10 @@ validation locally with the workspace's nightly Rust toolchain.
   title-generation prompts and applies notification mode and prompt-prefix exclusions. Codex does not report turn
   duration. Claude attention alerts use `all` and `permission_only` modes without duration or prompt filters. `disabled`
   suppresses every alert. Codex `Interrupt` only marks the tracked turn stopped and sends no alert.
-- SQLite uses WAL mode with `synchronous=NORMAL`. Session data is intentionally transient rather than strictly durable.
+- SQLite uses WAL mode with `synchronous=NORMAL`. Session data is transient. Limit each hook's SQLite lock waits to 100
+  ms per operation, including the first schema read. Manual cleanup allows three seconds per operation.
+- Keep `terminal-notifier` separate from the hook's standard streams. If delivery takes more than one second, stop the
+  notifier and reap it. A missed alert must not block the turn.
 
 ## Testing
 

@@ -5,10 +5,12 @@ use std::{
     ffi::OsString,
     io::{self, Write},
     path::PathBuf,
-    process::Command,
+    process::{Command, Stdio},
+    time::Duration,
 };
 
 use tempfile::NamedTempFile;
+use wait_timeout::ChildExt;
 
 use crate::{
     config::AppConfig,
@@ -20,6 +22,7 @@ pub const DETAIL_EXCERPT_LENGTH: usize = 180;
 
 const CLAUDE_ICON: &[u8] = include_bytes!("../assets/claude-icon.png");
 const CODEX_ICON: &[u8] = include_bytes!("../assets/codex-icon.png");
+const DELIVERY_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// Boundary used by handlers so their tests do not depend on macOS.
 pub trait NotificationSink {
@@ -53,7 +56,22 @@ impl NotificationEnvironment for SystemEnvironment {
     }
 
     fn run(&self, program: &std::path::Path, arguments: &[OsString]) -> io::Result<bool> {
-        Command::new(program).args(arguments).status().map(|status| status.success())
+        let mut child = Command::new(program)
+            .args(arguments)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let result = child.wait_timeout(DELIVERY_TIMEOUT);
+        if let Ok(Some(status)) = result {
+            return Ok(status.success());
+        }
+        // A failed wait also leaves ownership of the child with us.
+        child.kill()?;
+        child.wait()?;
+        result?;
+        tracing::warn!("terminal-notifier timed out");
+        Ok(false)
     }
 }
 
