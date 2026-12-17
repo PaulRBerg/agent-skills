@@ -607,7 +607,12 @@ async function markdownCheck(urls: string[]): Promise<Check> {
     // A header rule can label the HTML page as Markdown. Only a Markdown body counts.
     const mislabelled = labelled && /^\s*<(!doctype|html)\b/i.test(response.body);
     const served = labelled && !mislabelled;
-    const vary = served && (response.headers.get("vary") ?? "").toLowerCase().includes("accept");
+    const vary =
+      served &&
+      response.headers
+        .get("vary")
+        ?.split(",")
+        .some((field) => field.trim().toLowerCase() === "accept");
     return { served, vary, mislabelled };
   });
   const served = results.filter((result) => result.served).length;

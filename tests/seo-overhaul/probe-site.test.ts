@@ -67,9 +67,10 @@ const good = Bun.serve({
     if (pathname === "/.well-known/api-catalog") {
       return text(JSON.stringify({ linkset: [{ anchor: "https://fixture.example/api" }] }), "application/linkset+json");
     }
-    if (!["/", "/blog/post", "/docs/intro"].includes(pathname)) return notFound();
+    if (!["/", "/blog/post", "/docs/intro", "/encoding-only"].includes(pathname)) return notFound();
     if (request.headers.get("accept") === "text/markdown") {
-      return text("# Fixture\n", "text/markdown; charset=utf-8", { vary: "Accept" });
+      const vary = pathname === "/encoding-only" ? "Accept-Encoding" : "Accept-Encoding, aCcEpT, Origin";
+      return text("# Fixture\n", "text/markdown; charset=utf-8", { vary });
     }
     const html = `<!doctype html><html lang="en"><head>${goodHead(pathname.slice(1))}</head><body>${goodBody}</body></html>`;
     return text(html, "text/html; charset=utf-8", {
@@ -224,6 +225,12 @@ test("a well-formed site passes site and page checks through a local origin", as
   }
   expect(detail(report.pages[0]?.checks ?? [], "page.json-ld")).toBe("Article, TechArticle, WebSite");
   expect(report.summary.fail).toBe(0);
+});
+
+test("Markdown negotiation requires an exact Accept field in Vary", async () => {
+  const { report } = await probe(good.url.href, "--page", "/encoding-only", "--sample", "0");
+  expect(statuses(report.site)["agent.markdown-negotiation"]).toBe("warn");
+  expect(detail(report.site, "agent.markdown-negotiation")).toContain("1 without Vary: Accept");
 });
 
 test("hostile robots rules, an app-shell fallback, and stale discovery files produce findings", async () => {
