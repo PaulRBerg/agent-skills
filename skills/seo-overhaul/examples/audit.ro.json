@@ -2,6 +2,7 @@
   "url": "https://atelier.example/",
   "date": "2026-10-08",
   "language": "ro-RO",
+  "author": { "name": "Ana Popescu", "email": "ana@example.com" },
   "brand": "Atelier de lut",
   "title": "Cum găsesc clienții cursul de ceramică?",
   "intro": "Am verificat dacă motoarele de căutare pot găsi pagina cursului și dacă asistenții AI pot răspunde la întrebările clienților.",
@@ -19,6 +20,8 @@
     }
   ],
   "labels": {
+    "author": "Raport realizat de",
+    "contact": "Pentru întrebări sau feedback, scrieți la",
     "priorities": "Ce merită schimbat mai întâi",
     "method": "Cum am calculat scorurile",
     "unavailable": "Scor indisponibil",

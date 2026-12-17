@@ -32,6 +32,8 @@ class ReportTests(unittest.TestCase):
         markdown = report.developer_markdown(self.data, scores)
         for text in (
             "Recomandări pentru dezvoltatori",
+            "Raport realizat de **Ana Popescu**",
+            "Pentru întrebări sau feedback, scrieți la <ana@example.com>.",
             "SEO — 80%",
             "AEO — 75%",
             "Neverificat",
@@ -40,6 +42,18 @@ class ReportTests(unittest.TestCase):
             "`https://atelier.example/curs`",
         ):
             self.assertIn(text, markdown)
+
+    def test_author_contact(self):
+        self.data["author"]["email"] = "ana@example.com> <https://example.com"
+        with self.assertRaisesRegex(ValueError, "email"):
+            report.validate_and_score(self.data)
+        self.data["author"] = None
+        markdown = report.developer_markdown(self.data, report.validate_and_score(self.data))
+        self.assertNotIn("Raport realizat de", markdown)
+        self.assertNotIn("feedback", markdown)
+        del self.data["author"]
+        with self.assertRaisesRegex(ValueError, "author"):
+            report.validate_and_score(self.data)
 
     def test_no_verified_checks(self):
         for check in self.data["aeo"]["checks"][1:]:
@@ -104,6 +118,35 @@ class ReportTests(unittest.TestCase):
             audit.write_text(json.dumps(self.data))
             with self.assertRaisesRegex(ValueError, "logo"):
                 report.build(audit, None)
+
+    def test_deliver(self):
+        pdf = self.root / "seo-aeo.pdf"
+        markdown = self.root / "developer.md"
+        pdf.write_bytes(b"%PDF-")
+        markdown.write_text("# Audit")
+        self.enterContext(patch.object(sys, "argv", ["report.py", "deliver", str(self.root)]))
+        copy = self.enterContext(patch.object(report, "copy_paths"))
+        run = self.enterContext(patch.object(report.subprocess, "run"))
+        for platform, failure in (("linux", None), ("darwin", None), ("darwin", "copy"), ("darwin", "open PDF")):
+            with (
+                self.subTest(platform=platform, failure=failure),
+                patch.object(sys, "platform", platform),
+                redirect_stdout(io.StringIO()) as out,
+                redirect_stderr(io.StringIO()) as err,
+            ):
+                copy.reset_mock()
+                run.reset_mock()
+                copy.side_effect = ValueError("clipboard unavailable") if failure == "copy" else None
+                run.side_effect = OSError("no viewer") if failure == "open PDF" else None
+                self.assertEqual(report.main(), int(bool(failure)))
+                self.assertEqual(out.getvalue(), f"{pdf}\n{markdown}\n")
+                copy.assert_called_once_with(f"{pdf}\n{markdown}")
+                if platform == "darwin":
+                    run.assert_called_once_with(["/usr/bin/open", pdf], check=True, timeout=10)
+                else:
+                    run.assert_not_called()
+                if failure:
+                    self.assertIn(f"{failure} failed", err.getvalue())
 
     def test_copy(self):
         pdf = self.root / "seo-aeo.pdf"

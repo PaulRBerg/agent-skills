@@ -217,9 +217,10 @@ Identify access limits and checks that remain `unverified`. If the user also req
 access needed for the fixes. Do not claim a fix or show a final measurement. Make the report self-contained.
 
 **Live site.** Complete [External reports](references/external-reports.md) even when access fails. Create the localized
-PDF with the site logo and SEO and AEO scores, plus the technical Markdown report. Verify both files in the system
-temporary directory. Copy both absolute paths to the clipboard together and print both in chat. Put the full audit in
-the files and summarize the outcome in chat. End read-only audits here.
+PDF with the site logo and SEO and AEO scores, plus the technical Markdown report. Credit the author in both reports.
+Include the feedback email only in Markdown. Verify both files in the system temporary directory. Run `deliver` to copy
+both absolute paths together and open the final PDF on macOS. Print both paths in chat. Put the full audit in the files
+and summarize the outcome in chat. End read-only audits here.
 
 For an implementation, include only the sections that have content:
 

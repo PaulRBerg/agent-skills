@@ -94,6 +94,8 @@ def render_pdf(data: dict, scores: dict, logo: bytes | None) -> bytes:
         for key in ("method", "limitations")
         if data[key]
     )
+    if author := data["author"]:
+        notes += f"<p>{escape(labels['author'])} <strong>{escape(author['name'])}</strong></p>"
     # Detect the reading direction from the localized prose, which can use different scripts for one language.
     directions = list(map(bidirectional, data["intro"] + data["summary"]))
     direction = "rtl" if directions.count("R") + directions.count("AL") > directions.count("L") else "ltr"

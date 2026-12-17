@@ -3,7 +3,7 @@
 # requires-python = ">=3.14"
 # dependencies = ["weasyprint==70.0", "pillow==13.0.0"]
 # ///
-"""Build a localized external audit and copy the reviewed report paths."""
+"""Build a localized external audit and deliver the reviewed reports."""
 
 import argparse
 import io
@@ -55,10 +55,17 @@ def validate_and_score(data: dict) -> dict:
     if not isinstance(data.get("limitations"), str):
         raise TypeError("Expected text for limitations")
     validate_urls([data["url"], *items(data, "urls")])
+    if "author" not in data:
+        raise ValueError("Expected author details or an explicit null")
+    author = data["author"]
+    if author is not None:
+        require_text(author, "name email")
+        if not re.fullmatch(r"[\w.+-]+@[\w.-]+", author["email"]):
+            raise ValueError("Expected a plain author email address")
     require_text(
         data.get("labels"),
-        "priorities method unavailable passed limitations developer scope checks findings evidence impact fix retest "
-        + " ".join(STATUSES),
+        "author contact priorities method unavailable passed limitations developer scope checks findings "
+        "evidence impact fix retest " + " ".join(STATUSES),
     )
     if len(items(data, "priorities")) > 3:
         raise ValueError("Expected at most three priorities")
@@ -132,6 +139,12 @@ def developer_markdown(data: dict, scores: dict) -> str:
         "",
         f"{literal(data['url'])} · {data['date']}",
         "",
+    ]
+    if author := data["author"]:
+        lines.extend(
+            [f"{labels['author']} **{prose(author['name'])}**", "", f"{labels['contact']} <{author['email']}>.", ""]
+        )
+    lines += [
         prose(data["summary"]),
         "",
         f"## {labels['scope']}",
@@ -231,6 +244,7 @@ def main() -> int:
     create.add_argument("audit", type=Path)
     create.add_argument("--logo", type=Path)
     commands.add_parser("copy").add_argument("directory", type=Path)
+    commands.add_parser("deliver", help="Copy paths and open the PDF on macOS").add_argument("directory", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "build":
@@ -247,12 +261,25 @@ def main() -> int:
                 raise ValueError(f"Expected a nonempty regular file: {file}")
         paths = "\n".join(map(str, files))
         print(paths, flush=True)
-        if args.command == "copy":
-            copy_paths(paths)
     except (ValueError, TypeError, OSError, subprocess.SubprocessError) as error:
         print(f"{args.command} failed: {error}", file=sys.stderr)
         return 1
-    return 0
+    if args.command == "build":
+        return 0
+
+    failed = False
+    try:
+        copy_paths(paths)
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        print(f"copy failed: {error}", file=sys.stderr)
+        failed = True
+    if args.command == "deliver" and sys.platform == "darwin":
+        try:
+            subprocess.run(["/usr/bin/open", files[0]], check=True, timeout=10)
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"open PDF failed: {error}", file=sys.stderr)
+            failed = True
+    return int(failed)
 
 
 if __name__ == "__main__":
