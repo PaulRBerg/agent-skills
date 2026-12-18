@@ -46,6 +46,7 @@ From a clone, `just toolkit::install-cli` installs the supported CLIs into `~/.l
 | cli-coingecko            | Crypto        | CoinGecko CLI for prices and market data                                  |
 | evm-atlas                | Crypto        | EVM chain, account, bridge, and DEX evidence lookups                      |
 | pdf                      | Documents     | Exact local PDF reading and manipulation on macOS                         |
+| pdf-design               | Documents     | Editorial design, typography, and layout for PDF reports                  |
 | spreadsheets             | Documents     | Opinionated CSV/TSV/XLSX wrangling on macOS                               |
 | writing-editor           | Documents     | Surgical grammar and phrasing edits that keep writing natural and casual  |
 | apple-device-integration | Engineering   | Verify native UI with Apple's Xcode MCP screenshots, hierarchy, and input |

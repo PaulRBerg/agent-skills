@@ -15,6 +15,7 @@ only active skill records on `main`. Move each shelved skill's record and index 
 | [agents-brain](agents-brain.md)                         | Two component adaptations                       | Mapped references only   |
 | [frontend-design](frontend-design.md)                   | Inspiration followed by independent rewrite     | No mechanical merge base |
 | [llm-finder](llm-finder.md)                             | First-party component extraction and rewrite    | Guidance review only     |
+| [pdf-design](pdf-design.md)                             | Independent synthesis with external inspiration | Guidance review only     |
 | [seo-overhaul](seo-overhaul.md)                         | Independent synthesis with external inspiration | Guidance review only     |
 
 Circadian's weekly job discovers the union of the README's [Forked Skills table](../../README.md#forked-skills) and
