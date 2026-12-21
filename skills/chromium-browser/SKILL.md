@@ -40,7 +40,7 @@ selects another available browser integration, follow its tool contract.
   authorization.
 
 For released tool behavior, consult the
-[upstream tool reference](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/chrome-devtools-mcp-v1.16.0/docs/tool-reference.md).
+[upstream tool reference](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/chrome-devtools-mcp-v1.17.0/docs/tool-reference.md).
 The current session's schemas determine which tools and parameters are available.
 
 ## Reference Routing
@@ -62,9 +62,8 @@ Every browser call costs a round trip, and every response costs context. Spend b
   `take_snapshot` returns the whole accessibility tree by default. `take_screenshot` returns an image, which costs more
   context and more model time than either.
 - An inline snapshot is typically about 8 KB, and one in ten exceeds 20 KB. A long article, repository page, or feed can
-  produce hundreds of kilobytes and exceed the host's result limit. If one region suffices and the schema exposes
-  `selector`, pass a CSS selector to `take_snapshot` for that region's accessibility subtree. Otherwise, extract the
-  needed data with `evaluate_script`, or save the snapshot with `filePath` and search the file with `rg`.
+  produce hundreds of kilobytes and exceed the host's result limit. If one region suffices, extract the needed data with
+  `evaluate_script`, or save the snapshot with `filePath` and search the file with `rg`.
 - `evaluate_script` is exclusive. While it runs, every other call on this server waits, including calls on other pages.
   Keep scripts short and batch several reads into one script.
 
@@ -238,7 +237,8 @@ Use these workflows only when the tools are exposed in the current session.
 - Navigate before `performance_start_trace`. Set `reload: false` to profile an interaction without reloading. When
   `reload: true`, set `ignoreCache: true` to measure a cold load. When `autoStop: false`, stop the trace with
   `performance_stop_trace` after the measured interaction, including during cleanup after a failed task. Stop only
-  traces this task started.
+  traces this task started. Use `performance_analyze_custom_track` for a custom track named in the trace summary, with
+  `trackName` and an optional `trackGroup` to distinguish tracks with the same name.
 - For heap analysis, capture with `take_heapsnapshot`, then start with `get_heapsnapshot_summary`. Use targeted,
   paginated queries for objects or retainers. Use `compare_heapsnapshots` for growth between two snapshots and
   `analyze_heapsnapshot_contexts` for closures that retain dead captured values. Call `close_heapsnapshot` for each

@@ -48,6 +48,9 @@ Otherwise, use the nonsecret public RPC that `evm-atlas` verified. Never constru
 Treat Cast stderr as secret-bearing because Foundry may reveal a resolved alias URL on transport failure. Never repeat
 that output in chat, logs, or external reports.
 
+From 1.11.0, Cast JSON failures use `cast.revert`, `rpc.error`, `rpc.transport`, or `cast.error`. Check the exit status
+and classify the error code without exposing secret-bearing error details.
+
 Resolve every RPC value from `evm-atlas`'s current read packet or the RouteMesh alias above. A hard-coded public RPC URL
 in a prepare, simulate, or verify command violates this delegation even when the chain matches. This includes a literal
 `https://` endpoint from memory or a prior response.

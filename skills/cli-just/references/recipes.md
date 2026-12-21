@@ -20,7 +20,7 @@ top level. Otherwise, put it in a private prerequisite of affected recipes.
 matters. By default, the key includes variables that the justfile exports or unexports, but not inherited environment
 variables. Since 1.59.0, `[cache(environment = EXPRESSION)]` adds variables to the key or removes them from it. List
 literals need `set lists`. Keep `.justcache` out of version control. Use `--no-cache` to bypass the cache and
-`--clean [RECIPE_PATH]` to clear it.
+`--clean [RECIPE_PATH]` to clear it. From 1.60.0, the cache also invalidates when declared outputs change.
 
 ## Quiet recipes and command prefixes
 

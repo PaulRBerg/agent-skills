@@ -15,4 +15,11 @@ imports from `node_modules` or asserts a binary at load time, such as the devkit
 In a module, make the import optional with `import?` and drop load-time `require()` asserts. Devkit recipes marked
 `[no-cd]` run in the caller's directory, so run them from the package directory rather than through the module.
 
+From 1.60.0, `[dotenv(path=".env")]` loads a dotenv file for one recipe. Relative paths resolve from the module working
+directory. The file must exist. Dotenv values support `${VAR:-default}` when the variable is empty or undefined. The new
+parser can reject files that older versions accepted.
+
+Unstable glob imports (`import glob 'tasks/*.just'`, or `import? glob` for optional matches) resolve relative to the
+importing file. Use them only when the design requires them.
+
 For the exact setting name, module path syntax, dotenv precedence, and version gate, inspect the installed manual.

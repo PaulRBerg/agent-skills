@@ -98,10 +98,11 @@ Use this workflow when the user asks why CI fails or asks to fix a failing run. 
   experimental and is not a security boundary.
 - `gh auth login` and `gh auth refresh` copy OAuth device codes to the clipboard by default (2.101+). To opt out, run
   `gh config set clipboard disabled`.
-- `gh auth login --expiring` (2.103+) prefers expiring OAuth tokens that `gh` refreshes. To prefer them on every
-  sign-in, run `gh config set expiring_credentials enabled`. Run `gh auth token` each time you need a token. Never cache
-  its output. `GH_TOKEN` and `GITHUB_TOKEN` values never refresh. From 2.106.0, on GitHub Enterprise Server before 3.23,
-  `gh` falls back to a non-expiring token with a warning.
+- From 2.108.0, `gh auth login` requests automatically refreshed, expiring credentials by default. In 2.103–2.107, use
+  `--expiring` or set `expiring_credentials` to `enabled`. Token issuance depends on the host. On GitHub Enterprise
+  Server before 3.23, `gh` falls back to a non-expiring token. Use `--no-expiring` (2.108+) only when the user requires
+  non-expiring credentials. Run `gh auth token` each time you need a token. Never cache its output. `GH_TOKEN` and
+  `GITHUB_TOKEN` values never refresh. Do not interrupt a command that may be rotating credentials.
 - In 2.106.0+, `gh auth logout` revokes the account's GitHub CLI OAuth token on GitHub. It also removes saved HTTPS
   credentials for the host from Git credential helpers. Copies of that token elsewhere stop working. Treat logout as an
   external mutation that needs authorization. `--no-revoke` removes only local credentials and leaves the token valid.
@@ -123,7 +124,8 @@ Use this workflow when the user asks why CI fails or asks to fix a failing run. 
   replay earlier events. After the attach message, read the current state once. Each check suite sends its own event. To
   wait for all checks, run `gh pr checks` after each event. Exit status 8 means the timeout came first. If event
   subscriptions are unavailable, use `gh run watch` or bounded polling. From 2.106.1, `gh` shows event-listening hints
-  only when Event Subscriptions are enabled.
+  only when Event Subscriptions are enabled. From 2.108.0, use `com.github.pull_request.comment.created.v1` for new PR
+  conversation comments. The event data contains `api_url` for the comment.
 - `gh skill install` (preview) accepts `--agent wp-studio` for WordPress Studio from 2.106.1.
 
 ## Completion
