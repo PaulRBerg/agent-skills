@@ -206,15 +206,16 @@ def developer_markdown(data: dict, scores: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def report_names(data: dict) -> tuple[str, str]:
+def report_names(data: dict) -> tuple[str, str, str]:
     host = urlsplit(data["url"]).hostname or ""
     # Keep path separators out of filenames and leave room for the suffix on long domains.
     site = re.sub(r"[^a-z0-9.-]+", "-", host.encode("idna").decode("ascii").lower()).strip(".-")[:200]
     if not site:
         raise ValueError("Expected a site hostname for the report filenames")
-    stem = f"{site}-Audit-SEO-GEO-{date.fromisoformat(data['date'])}"
+    audit_date = date.fromisoformat(data["date"])
+    stem = f"{site}-Audit-SEO-GEO-{audit_date}"
     audience = "Tehnic" if is_romanian(data["language"]) else "Developer"
-    return f"{stem}.pdf", f"{stem}-{audience}.md"
+    return f"seo-geo-{site}-{audit_date}-", f"{stem}.pdf", f"{stem}-{audience}.md"
 
 
 def report_files(directory: Path) -> tuple[Path, Path]:
@@ -239,7 +240,7 @@ def report_files(directory: Path) -> tuple[Path, Path]:
 def build(audit: Path, logo: Path | None) -> Path:
     data = json.loads(audit.read_text(encoding="utf-8"))
     scores = validate_and_score(data)
-    pdf_name, markdown_name = report_names(data)
+    directory_prefix, pdf_name, markdown_name = report_names(data)
     if not logo and not data["limitations"].strip():
         raise ValueError("Document the missing logo in limitations or pass --logo")
     png = logo_png(logo) if logo else None
@@ -250,7 +251,7 @@ def build(audit: Path, logo: Path | None) -> Path:
     root = Path(tempfile.gettempdir()).resolve()
     if any((folder / ".git").exists() for folder in (root, *root.parents)):
         raise ValueError("Set TMPDIR to a temporary directory outside a Git checkout")
-    directory = Path(tempfile.mkdtemp(prefix="seo-geo-", dir=root))
+    directory = Path(tempfile.mkdtemp(prefix=directory_prefix, dir=root))
     try:
         (directory / pdf_name).write_bytes(pdf)
         (directory / markdown_name).write_text(markdown, encoding="utf-8")

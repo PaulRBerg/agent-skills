@@ -153,7 +153,7 @@ class ReportTests(unittest.TestCase):
             second = report.build(AUDIT, None)
             self.assertNotEqual(first, second)
             self.assertEqual(first.parent, self.root)
-            self.assertTrue(first.name.startswith("seo-geo-"))
+            self.assertRegex(first.name, r"^seo-geo-atelier\.example-2026-10-08-.+$")
             pdf = first / "atelier.example-Audit-SEO-GEO-2026-10-08.pdf"
             markdown = first / "atelier.example-Audit-SEO-GEO-2026-10-08-Tehnic.md"
             self.assertEqual(set(first.iterdir()), {pdf, markdown})
@@ -168,16 +168,16 @@ class ReportTests(unittest.TestCase):
 
     def test_report_names_use_only_hostname(self):
         self.data.update(url="https://Shop.Example:8443/path?q=private#section", language="en-US")
-        names = report.report_names(self.data)
-        self.assertEqual(
-            names, ("shop.example-Audit-SEO-GEO-2026-10-08.pdf", "shop.example-Audit-SEO-GEO-2026-10-08-Developer.md")
-        )
-        for name in names:
+        prefix, pdf, markdown = report.report_names(self.data)
+        self.assertEqual(prefix, "seo-geo-shop.example-2026-10-08-")
+        self.assertEqual(pdf, "shop.example-Audit-SEO-GEO-2026-10-08.pdf")
+        self.assertEqual(markdown, "shop.example-Audit-SEO-GEO-2026-10-08-Developer.md")
+        for name in (pdf, markdown):
             (self.root / name).touch()
-        self.assertEqual(report.report_files(self.root), tuple(self.root / name for name in names))
+        self.assertEqual(report.report_files(self.root), (self.root / pdf, self.root / markdown))
 
     def test_mismatched_and_ambiguous_reports(self):
-        pdf, markdown = report.report_names(self.data)
+        _, pdf, markdown = report.report_names(self.data)
         (self.root / pdf).touch()
         (self.root / markdown.replace("atelier", "other")).touch()
         with self.assertRaisesRegex(ValueError, "technical report"):
@@ -188,17 +188,19 @@ class ReportTests(unittest.TestCase):
             report.report_files(self.root)
 
     def test_legacy_dated_reports(self):
-        names = report.report_names(self.data)
-        pdf, markdown = (self.root / name.replace("SEO-GEO", "SEO-AEO") for name in names)
+        _, pdf_name, markdown_name = report.report_names(self.data)
+        pdf = self.root / pdf_name.replace("SEO-GEO", "SEO-AEO")
+        markdown = self.root / markdown_name.replace("SEO-GEO", "SEO-AEO")
         pdf.touch()
         markdown.touch()
         self.assertEqual(report.report_files(self.root), (pdf, markdown))
-        (self.root / names[0]).touch()
+        (self.root / pdf_name).touch()
         with self.assertRaisesRegex(ValueError, "audit PDF"):
             report.report_files(self.root)
 
     def test_deliver(self):
-        pdf, markdown = (self.root / name for name in report.report_names(self.data))
+        _, pdf_name, markdown_name = report.report_names(self.data)
+        pdf, markdown = self.root / pdf_name, self.root / markdown_name
         pdf.write_bytes(b"%PDF-")
         markdown.write_text("# Audit")
         message = "Salut! Am verificat SEO si ti-am pregatit un PDF si un raport tehnic."

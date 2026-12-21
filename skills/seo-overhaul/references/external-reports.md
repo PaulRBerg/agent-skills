@@ -90,10 +90,16 @@ and Pillow. Omit `--logo` only for the documented fallback.
 uv run <skill-dir>/scripts/report.py build <scratch>/audit.json --logo <local-raster>
 ```
 
-The helper prints the absolute paths for the PDF and Markdown file in a new system temporary directory. Both names start
-with the site's hostname and include the audit date. For example, the Romanian sample produces
-`atelier.example-Audit-SEO-GEO-2026-10-08.pdf` and `atelier.example-Audit-SEO-GEO-2026-10-08-Tehnic.md`. Other languages
-use `-Developer.md`. Keep both files together in `<output-directory>`.
+The helper names each temporary directory after the hostname and audit date. A unique suffix keeps repeated builds
+separate. The helper prints both absolute file paths. The Romanian sample produces a directory like this one.
+
+```text
+seo-geo-atelier.example-2026-10-08-7k2m4p9q/
+  atelier.example-Audit-SEO-GEO-2026-10-08.pdf
+  atelier.example-Audit-SEO-GEO-2026-10-08-Tehnic.md
+```
+
+Other languages use `-Developer.md`. Keep both files together in `<output-directory>`.
 
 For older inputs, `build` accepts the previous `aeo` key instead of `geo`. It rejects inputs with both keys. Before you
 rebuild an older report, update its labels and method to explain GEO. Preserve quoted evidence. For existing reports,
