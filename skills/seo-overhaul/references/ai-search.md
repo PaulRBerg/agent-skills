@@ -1,8 +1,8 @@
 # AI Search
 
-Use this reference for audit layers 5 and 6. The linked sources supported these facts on 2026-12-14. Crawler names and
-controls change often. When a fact here conflicts with a vendor's current page, follow the vendor's page and tell the
-user.
+Use this reference for the GEO checks in audit layers 5 and 6. The linked sources supported these facts on 2026-12-14.
+Crawler names and controls change often. When a fact here conflicts with a vendor's current page, follow the vendor's
+page and tell the user.
 
 ## Contents
 
@@ -15,7 +15,7 @@ user.
 
 ## How AI Answers Select Sources
 
-AI answer engines retrieve pages from a search index. Then a model writes an answer from the retrieved text.
+Generative search engines retrieve pages from a search index. Then a model writes an answer from the retrieved text.
 
 - Google's AI Overviews and AI Mode use the Search index and its ranking systems. Google must index the page, and the
   page must be eligible for a snippet. Google states that these features need no special file, markup, Markdown, or page

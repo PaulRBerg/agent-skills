@@ -41,12 +41,13 @@ Replace all sample content. Keep all keys. Write plain text in the string fields
   the sampled URLs in `urls`. Distinguish attempted and accessible pages in the evidence.
 - Give the PDF a specific `title`. Use `intro` to explain why the audit matters for this site's customers. In `summary`,
   state the main observed result and consequence. Explain each grade in its `description`. In `method`, state the sample
-  size and explain how the verified criteria determine each grade out of 10. Use an empty string for `limitations` only
-  when none apply.
+  size and explain how the verified criteria determine each grade out of 10. Expand GEO as Generative Engine
+  Optimization. Explain in the report language that the grade measures AI search readiness. State that observed mentions
+  and citations are outside the grade. Use an empty string for `limitations` only when none apply.
 - Select up to three `priorities` from the findings. Give each a short action and a concrete benefit. Use an empty list
   when no action has evidence.
 - Aim for about 45 characters per title, 90 per description, and 100 per priority detail. Allow about 150 for the
-  introduction, 160 each for the summary and method, and 130 for limitations.
+  introduction, 160 for the summary, 280 for the method, and 130 for limitations.
 - In `findings`, include all audit layers with findings, even those outside the scores. Order by priority, starting with
   index blockers. For each ID, give the affected URLs, observed evidence, impact, precise fix or owner decision, and a
   reproducible retest with the expected result. Identify the layer and class in the text. Use an empty list if there are
@@ -65,11 +66,11 @@ exclusion. Apply the criteria only to relevant pages and intended public uses.
 | SEO   | `canonical`    | Canonical signals agree and identify the correct public URL for each page.                   |
 | SEO   | `metadata`     | Titles and descriptions accurately distinguish the pages.                                    |
 | SEO   | `links`        | Crawlable internal links reach the sampled destinations without errors.                      |
-| AEO   | `access`       | Public rules permit the relevant AI search crawlers. Assess training permissions separately. |
-| AEO   | `html`         | The initial HTML contains the main visible content.                                          |
-| AEO   | `answers`      | Pages answer the main user questions directly with specific facts.                           |
-| AEO   | `structure`    | Descriptive headings organize sections that readers can understand independently.            |
-| AEO   | `attribution`  | Readers can identify the responsible source and verify claims that need attribution.         |
+| GEO   | `access`       | Public rules permit the relevant AI search crawlers. Assess training permissions separately. |
+| GEO   | `html`         | The initial HTML contains the main visible content.                                          |
+| GEO   | `answers`      | Pages answer the main user questions directly with specific facts.                           |
+| GEO   | `structure`    | Descriptive headings organize sections that readers can understand independently.            |
+| GEO   | `attribution`  | Readers can identify the responsible source and verify claims that need attribution.         |
 
 Use `fail` for any confirmed defect, even with mixed results. Name the affected pages and any gaps. Otherwise, use
 `pass` only when all applicable observations support the criterion. Use `unverified` for incomplete evidence, including
@@ -77,8 +78,8 @@ bot challenges. Use `na` only when the criterion does not apply. Respect deliber
 
 The helper calculates each grade as `10 × pass / (pass + fail)`. It rounds to one decimal place and omits trailing
 zeros. For example, three passes out of five give `6/10`. With no verified checks, it shows the unavailable label. Use
-the same grades in chat. Keep probe counts and scanner measurements separate. Grades do not predict rankings or
-citations.
+the same grades and the GEO explanation in chat. Keep probe counts, scanner measurements, agent readiness, and observed
+mentions or citations separate from the grades. Grades do not predict rankings or citations.
 
 ## Build, inspect, and deliver
 
@@ -91,8 +92,14 @@ uv run <skill-dir>/scripts/report.py build <scratch>/audit.json --logo <local-ra
 
 The helper prints the absolute paths for the PDF and Markdown file in a new system temporary directory. Both names start
 with the site's hostname and include the audit date. For example, the Romanian sample produces
-`atelier.example-Audit-SEO-AEO-2026-10-08.pdf` and `atelier.example-Audit-SEO-AEO-2026-10-08-Tehnic.md`. Other languages
-use `-Developer.md`. Keep both files together in `<output-directory>`. Use the printed paths for these checks.
+`atelier.example-Audit-SEO-GEO-2026-10-08.pdf` and `atelier.example-Audit-SEO-GEO-2026-10-08-Tehnic.md`. Other languages
+use `-Developer.md`. Keep both files together in `<output-directory>`.
+
+For older inputs, `build` accepts the previous `aeo` key instead of `geo`. It rejects inputs with both keys. Before you
+rebuild an older report, update its labels and method to explain GEO. Preserve quoted evidence. For existing reports,
+`copy` and `deliver` also accept dated AEO filenames and the fixed `seo-aeo.pdf` and `developer.md` pair.
+
+Use the printed paths for these checks.
 
 ```sh
 qpdf --check <pdf-path>
@@ -109,14 +116,14 @@ and the feedback email link in Markdown only. Correct defects and rebuild before
 ### Message for the site owner
 
 Write one or two short, casual sentences in the first person as the user. Address the owner directly in the language of
-the audited page. If the language is unclear, use the report language. Say you reviewed the site's SEO. Mention that you
-prepared a PDF summary for the owner and a technical report for their developer. If access limited the review, say what
-you could check. If no page was accessible, describe the attempt.
+the audited page. If the language is unclear, use the report language. Say you reviewed the site's SEO and GEO. Mention
+that you prepared a PDF summary for the owner and a technical report for their developer. If access limited the review,
+say what you could check. If no page was accessible, describe the attempt.
 
 Example for the Romanian site
 
-> Salut! Am facut un audit SEO pentru site-ul tau si ti-am pregatit un rezumat in PDF, plus un raport tehnic pentru
-> programatorul tau.
+> Salut! Am facut un audit SEO si GEO pentru site-ul tau si ti-am pregatit un rezumat in PDF, plus un raport tehnic
+> pentru programatorul tau.
 
 Set `message` to the plain text for the owner. Keep file paths and delivery details outside the message.
 

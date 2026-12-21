@@ -108,7 +108,7 @@ def render_pdf(data: dict, scores: dict, logo: bytes | None) -> bytes:
         <span dir="{direction}">{escape(data.get("display_date", data["date"]))}</span></div></header>
       <h1>{title}</h1>
       <p class="intro">{escape(data["intro"])}</p>
-      <div class="scores">{_score("seo", data, scores["seo"])}{_score("aeo", data, scores["aeo"])}</div>
+      <div class="scores">{_score("seo", data, scores["seo"])}{_score("geo", data, scores["geo"])}</div>
       <p class="summary">{escape(data["summary"])}</p>
       {priorities}
       <footer>{notes}</footer>

@@ -8,7 +8,7 @@
   "title": "Cum gasesc clientii cursul de ceramica?",
   "intro": "Am verificat daca motoarele de cautare pot gasi pagina cursului si daca asistentii AI pot raspunde la intrebarile clientilor.",
   "summary": "Pagina cursului are acelasi titlu ca pagina principala. Clientii afla cat dureaza cursul doar daca suna la atelier.",
-  "method": "Am analizat doua pagini. Pentru fiecare nota, impartim cele 10 puncte in mod egal intre criteriile verificate si adunam punctele celor indeplinite.",
+  "method": "GEO (Generative Engine Optimization) evalueaza cat de pregatit este site-ul pentru cautarea cu AI. Mentiunile si citarile efective nu intra in nota. Am analizat doua pagini. Fiecare nota este de 10 ori proportia criteriilor indeplinite dintre cele verificate.",
   "limitations": "Exemplu fictiv. Nu am putut verifica regulile din robots.txt pentru asistentii AI. Sigla nu a fost disponibila.",
   "priorities": [
     {
@@ -77,7 +77,7 @@
       }
     ]
   },
-  "aeo": {
+  "geo": {
     "description": "Pot asistentii AI sa extraga raspunsuri clare si sa identifice sursa?",
     "checks": [
       {

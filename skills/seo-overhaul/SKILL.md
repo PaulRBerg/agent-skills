@@ -7,16 +7,17 @@ name: seo-overhaul
 skill-dependencies:
   - chromium-browser
 description:
-  Use for SEO, AI search (AEO/GEO), and agent readiness. Audit a public site from its URL without source access and
-  produce a localized PDF with SEO and AEO scores plus a developer Markdown report. In a source repository, implement
-  fixes and verify the production build. Covers technical SEO, metadata, structured data, performance, content
-  structure, AI crawler rules, llms.txt, Markdown for agents, and scanners such as isitagentready.com.
+  Use for SEO, AI search, and agent readiness. Covers generative engine optimization (GEO), also called answer engine
+  optimization (AEO). Audit a public site from its URL without source access and produce a localized PDF with SEO and
+  GEO scores plus a developer Markdown report. In a source repository, implement fixes and verify the production build.
+  Covers technical SEO, metadata, structured data, performance, content structure, AI crawler rules, llms.txt, Markdown
+  for agents, and scanners such as isitagentready.com.
 ---
 
 # SEO Overhaul
 
-Audit how search engines, AI answer engines, and agents can discover and read a website. User instructions take
-precedence over this skill's defaults.
+Audit how traditional search engines, generative search engines, and agents discover and read a website. User
+instructions take precedence over this skill's defaults.
 
 ## Arguments
 
@@ -57,9 +58,10 @@ the site, accounts, or services. Every live site audit is read-only and requires
 - Use the framework's own primitives for metadata, sitemaps, robots rules, and routes. Preserve the stack. Add a
   dependency only when no built-in primitive does the job.
 - Keep existing URLs stable. When a fix must change a URL, add a permanent redirect and update every internal link.
-- Do not promise rankings, traffic, or citations. Grade SEO and AEO separately out of 10 in both reports and in chat.
-  Use the live audit rubrics. Never invent a composite score. Report each scanner result separately in its original
-  units.
+- Do not promise rankings, traffic, or citations. Grade SEO and GEO separately out of 10 in both reports and in chat.
+  Use the live audit rubrics. Explain GEO (Generative Engine Optimization) in the report language as AI search
+  readiness. Report observed mentions and citations separately from the grade. Never invent a composite score. Report
+  each scanner result separately in its original units.
 
 Ask before each of these actions. Continue with all independent work while you wait.
 
@@ -218,7 +220,7 @@ Identify access limits and checks that remain `unverified`. If the user also req
 access needed for the fixes. Do not claim a fix or show a final measurement. Make the report self-contained.
 
 **Live site.** Complete [External reports](references/external-reports.md) even when access fails. Create the localized
-PDF with the site logo and SEO and AEO scores, plus the technical Markdown report. Credit the author in both reports.
+PDF with the site logo and SEO and GEO scores, plus the technical Markdown report. Credit the author in both reports.
 Include the feedback email only in Markdown. Verify both files in the system temporary directory. Write a short,
 friendly message from the user to the owner in the site's language. Run `deliver` with `--message` to copy only that
 message and open the final PDF on macOS. Show the exact message in chat. Keep both absolute paths and the audit summary

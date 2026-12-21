@@ -28,7 +28,7 @@ class ReportTests(unittest.TestCase):
     def test_scoring_and_localized_markdown(self):
         scores = report.validate_and_score(self.data)
         self.assertEqual(scores["seo"], {"passed": 4, "verified": 5, "grade": "8/10"})
-        self.assertEqual(scores["aeo"], {"passed": 3, "verified": 4, "grade": "7,5/10"})
+        self.assertEqual(scores["geo"], {"passed": 3, "verified": 4, "grade": "7,5/10"})
         markdown = report.developer_markdown(self.data, scores)
         for text in (
             "Recomandari pentru dezvoltatori",
@@ -36,7 +36,9 @@ class ReportTests(unittest.TestCase):
             "Raport realizat de **Ana Popescu**",
             "Pentru intrebari sau feedback, scrieti la <ana@example.com>.",
             "SEO — 8/10 · 4/5 criterii indeplinite",
-            "AEO — 7,5/10 · 3/4 criterii indeplinite",
+            "GEO — 7,5/10 · 3/4 criterii indeplinite",
+            "GEO (Generative Engine Optimization) evalueaza cat de pregatit este site-ul pentru cautarea cu AI.",
+            "Mentiunile si citarile efective nu intra in nota.",
             "Neverificat",
             "Cum verificati rezultatul",
             "`pages.unique-titles`",
@@ -44,6 +46,17 @@ class ReportTests(unittest.TestCase):
         ):
             self.assertIn(text, markdown)
         self.assertNotIn("2026-10-08", markdown)
+
+    def test_legacy_audit(self):
+        expected = report.validate_and_score(self.data)
+        markdown = report.developer_markdown(self.data, expected)
+        self.data["aeo"] = self.data.pop("geo")
+        scores = report.validate_and_score(self.data)
+        self.assertEqual(scores, expected)
+        self.assertEqual(report.developer_markdown(self.data, scores), markdown)
+        self.data["aeo"] = self.data["geo"]
+        with self.assertRaisesRegex(ValueError, "both geo and aeo"):
+            report.validate_and_score(self.data)
 
     def test_display_dates(self):
         for language, display_date in (("en-GB", "8 October 2026"), ("en-US", "October 8, 2026")):
@@ -86,11 +99,11 @@ class ReportTests(unittest.TestCase):
             report.validate_and_score(self.data)
 
     def test_no_verified_checks(self):
-        for check in self.data["aeo"]["checks"][1:]:
+        for check in self.data["geo"]["checks"][1:]:
             check["status"] = "na"
         scores = report.validate_and_score(self.data)
-        self.assertEqual(scores["aeo"], {"passed": 0, "verified": 0, "grade": None})
-        self.assertIn("AEO — Nota indisponibila", report.developer_markdown(self.data, scores))
+        self.assertEqual(scores["geo"], {"passed": 0, "verified": 0, "grade": None})
+        self.assertIn("GEO — Nota indisponibila", report.developer_markdown(self.data, scores))
 
     def test_bad_check(self):
         for key, value in (("id", "links"), ("status", "unknown"), ("evidence", "")):
@@ -140,12 +153,13 @@ class ReportTests(unittest.TestCase):
             second = report.build(AUDIT, None)
             self.assertNotEqual(first, second)
             self.assertEqual(first.parent, self.root)
-            pdf = first / "atelier.example-Audit-SEO-AEO-2026-10-08.pdf"
-            markdown = first / "atelier.example-Audit-SEO-AEO-2026-10-08-Tehnic.md"
+            self.assertTrue(first.name.startswith("seo-geo-"))
+            pdf = first / "atelier.example-Audit-SEO-GEO-2026-10-08.pdf"
+            markdown = first / "atelier.example-Audit-SEO-GEO-2026-10-08-Tehnic.md"
             self.assertEqual(set(first.iterdir()), {pdf, markdown})
             self.assertEqual(report.report_files(first), (pdf, markdown))
             self.assertEqual(pdf.read_bytes(), b"%PDF-")
-            self.assertIn("AEO — 7,5/10", markdown.read_text())
+            self.assertIn("GEO — 7,5/10", markdown.read_text())
             self.data["limitations"] = ""
             audit = self.root / "input.json"
             audit.write_text(json.dumps(self.data))
@@ -156,7 +170,7 @@ class ReportTests(unittest.TestCase):
         self.data.update(url="https://Shop.Example:8443/path?q=private#section", language="en-US")
         names = report.report_names(self.data)
         self.assertEqual(
-            names, ("shop.example-Audit-SEO-AEO-2026-10-08.pdf", "shop.example-Audit-SEO-AEO-2026-10-08-Developer.md")
+            names, ("shop.example-Audit-SEO-GEO-2026-10-08.pdf", "shop.example-Audit-SEO-GEO-2026-10-08-Developer.md")
         )
         for name in names:
             (self.root / name).touch()
@@ -170,6 +184,16 @@ class ReportTests(unittest.TestCase):
             report.report_files(self.root)
         (self.root / markdown).touch()
         (self.root / pdf.replace("atelier", "other")).touch()
+        with self.assertRaisesRegex(ValueError, "audit PDF"):
+            report.report_files(self.root)
+
+    def test_legacy_dated_reports(self):
+        names = report.report_names(self.data)
+        pdf, markdown = (self.root / name.replace("SEO-GEO", "SEO-AEO") for name in names)
+        pdf.touch()
+        markdown.touch()
+        self.assertEqual(report.report_files(self.root), (pdf, markdown))
+        (self.root / names[0]).touch()
         with self.assertRaisesRegex(ValueError, "audit PDF"):
             report.report_files(self.root)
 

@@ -20,7 +20,7 @@ from urllib.parse import urlsplit
 
 CHECKS = {
     "seo": {"crawl", "indexability", "canonical", "metadata", "links"},
-    "aeo": {"access", "html", "answers", "structure", "attribution"},
+    "geo": {"access", "html", "answers", "structure", "attribution"},
 }
 STATUSES = ("pass", "fail", "unverified", "na")
 
@@ -51,6 +51,7 @@ def validate_urls(urls: list) -> None:
 
 
 def validate_and_score(data: dict) -> dict:
+    """Normalize the legacy AEO key in place, validate the audit, and calculate both grades."""
     require_text(data, "url date language brand title intro summary method")
     date.fromisoformat(data["date"])
     if "display_date" in data:
@@ -81,6 +82,11 @@ def validate_and_score(data: dict) -> dict:
         if len(finding["id"].splitlines()) != 1 or finding["id"] != finding["id"].strip():
             raise ValueError("Expected a single-line finding ID")
         validate_urls(items(finding, "urls"))
+
+    if "aeo" in data:
+        if "geo" in data:
+            raise ValueError("Expected one GEO section, not both geo and aeo")
+        data["geo"] = data.pop("aeo")
 
     scores = {}
     for group, expected in CHECKS.items():
@@ -206,7 +212,7 @@ def report_names(data: dict) -> tuple[str, str]:
     site = re.sub(r"[^a-z0-9.-]+", "-", host.encode("idna").decode("ascii").lower()).strip(".-")[:200]
     if not site:
         raise ValueError("Expected a site hostname for the report filenames")
-    stem = f"{site}-Audit-SEO-AEO-{date.fromisoformat(data['date'])}"
+    stem = f"{site}-Audit-SEO-GEO-{date.fromisoformat(data['date'])}"
     audience = "Tehnic" if is_romanian(data["language"]) else "Developer"
     return f"{stem}.pdf", f"{stem}-{audience}.md"
 
@@ -215,7 +221,8 @@ def report_files(directory: Path) -> tuple[Path, Path]:
     pdfs = [
         file
         for file in directory.iterdir()
-        if file.name == "seo-aeo.pdf" or re.fullmatch(r"[a-z0-9.-]+-Audit-SEO-AEO-\d{4}-\d{2}-\d{2}\.pdf", file.name)
+        if file.name == "seo-aeo.pdf"
+        or re.fullmatch(r"[a-z0-9.-]+-Audit-SEO-(?:GEO|AEO)-\d{4}-\d{2}-\d{2}\.pdf", file.name)
     ]
     if len(pdfs) != 1:
         raise ValueError("Expected exactly one audit PDF in the report directory")
@@ -243,7 +250,7 @@ def build(audit: Path, logo: Path | None) -> Path:
     root = Path(tempfile.gettempdir()).resolve()
     if any((folder / ".git").exists() for folder in (root, *root.parents)):
         raise ValueError("Set TMPDIR to a temporary directory outside a Git checkout")
-    directory = Path(tempfile.mkdtemp(prefix="seo-aeo-", dir=root))
+    directory = Path(tempfile.mkdtemp(prefix="seo-geo-", dir=root))
     try:
         (directory / pdf_name).write_bytes(pdf)
         (directory / markdown_name).write_text(markdown, encoding="utf-8")
