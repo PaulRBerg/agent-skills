@@ -7,7 +7,7 @@
   "title": "Cum găsesc clienții cursul de ceramică?",
   "intro": "Am verificat dacă motoarele de căutare pot găsi pagina cursului și dacă asistenții AI pot răspunde la întrebările clienților.",
   "summary": "Pagina cursului are același titlu ca pagina principală. Clienții află cât durează cursul doar dacă sună la atelier.",
-  "method": "Fiecare scor arată procentul de criterii îndeplinite dintre cele verificate pe cele două pagini. Scorurile nu prezic poziția în căutări.",
+  "method": "Am analizat două pagini. Pentru fiecare notă, împărțim cele 10 puncte în mod egal între criteriile verificate și adunăm punctele celor îndeplinite.",
   "limitations": "Exemplu fictiv. Nu am putut verifica regulile din robots.txt pentru asistenții AI. Sigla nu a fost disponibilă.",
   "priorities": [
     {
@@ -23,8 +23,8 @@
     "author": "Raport realizat de",
     "contact": "Pentru întrebări sau feedback, scrieți la",
     "priorities": "Ce merită schimbat mai întâi",
-    "method": "Cum am calculat scorurile",
-    "unavailable": "Scor indisponibil",
+    "method": "Cum am calculat notele",
+    "unavailable": "Notă indisponibilă",
     "passed": "criterii îndeplinite",
     "limitations": "Limitele evaluării",
     "developer": "Recomandări pentru dezvoltatori",

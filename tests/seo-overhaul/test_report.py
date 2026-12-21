@@ -27,21 +27,35 @@ class ReportTests(unittest.TestCase):
 
     def test_scoring_and_localized_markdown(self):
         scores = report.validate_and_score(self.data)
-        self.assertEqual(scores["seo"], {"passed": 4, "verified": 5, "percent": 80})
-        self.assertEqual(scores["aeo"], {"passed": 3, "verified": 4, "percent": 75})
+        self.assertEqual(scores["seo"], {"passed": 4, "verified": 5, "grade": "8/10"})
+        self.assertEqual(scores["aeo"], {"passed": 3, "verified": 4, "grade": "7,5/10"})
         markdown = report.developer_markdown(self.data, scores)
         for text in (
             "Recomandări pentru dezvoltatori",
             "Raport realizat de **Ana Popescu**",
             "Pentru întrebări sau feedback, scrieți la <ana@example.com>.",
-            "SEO — 80%",
-            "AEO — 75%",
+            "SEO — 8/10 · 4/5 criterii îndeplinite",
+            "AEO — 7,5/10 · 3/4 criterii îndeplinite",
             "Neverificat",
             "Cum verificați rezultatul",
             "`pages.unique-titles`",
             "`https://atelier.example/curs`",
         ):
             self.assertIn(text, markdown)
+
+    def test_grades_out_of_ten(self):
+        self.data["language"] = "en-US"
+        for passed, verified, grade in (
+            (0, 5, "0/10"),
+            (2, 5, "4/10"),
+            (3, 5, "6/10"),
+            (5, 5, "10/10"),
+            (2, 3, "6.7/10"),
+        ):
+            with self.subTest(passed=passed, verified=verified):
+                for i, check in enumerate(self.data["seo"]["checks"]):
+                    check["status"] = "pass" if i < passed else "fail" if i < verified else "unverified"
+                self.assertEqual(report.validate_and_score(self.data)["seo"]["grade"], grade)
 
     def test_author_contact(self):
         self.data["author"]["email"] = "ana@example.com> <https://example.com"
@@ -59,8 +73,8 @@ class ReportTests(unittest.TestCase):
         for check in self.data["aeo"]["checks"][1:]:
             check["status"] = "na"
         scores = report.validate_and_score(self.data)
-        self.assertEqual(scores["aeo"], {"passed": 0, "verified": 0, "percent": None})
-        self.assertIn("AEO — Scor indisponibil", report.developer_markdown(self.data, scores))
+        self.assertEqual(scores["aeo"], {"passed": 0, "verified": 0, "grade": None})
+        self.assertIn("AEO — Notă indisponibilă", report.developer_markdown(self.data, scores))
 
     def test_bad_check(self):
         for key, value in (("id", "links"), ("status", "unknown"), ("evidence", "")):
@@ -112,7 +126,7 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(first.parent, self.root)
             self.assertEqual({p.name for p in first.iterdir()}, {"seo-aeo.pdf", "developer.md"})
             self.assertEqual((first / "seo-aeo.pdf").read_bytes(), b"%PDF-")
-            self.assertIn("AEO — 75%", (first / "developer.md").read_text())
+            self.assertIn("AEO — 7,5/10", (first / "developer.md").read_text())
             self.data["limitations"] = ""
             audit = self.root / "input.json"
             audit.write_text(json.dumps(self.data))

@@ -90,11 +90,12 @@ def validate_and_score(data: dict) -> dict:
             raise ValueError(f"Expected each {group} check once: {', '.join(sorted(expected))}")
         passed = sum(c["status"] == "pass" for c in checks)
         verified = passed + sum(c["status"] == "fail" for c in checks)
-        scores[group] = {
-            "passed": passed,
-            "verified": verified,
-            "percent": round(100 * passed / verified) if verified else None,
-        }
+        grade = None
+        if verified:
+            grade = f"{round(10 * passed / verified, 1):g}/10"
+            if data["language"].split("-")[0].lower() == "ro":
+                grade = grade.replace(".", ",")
+        scores[group] = {"passed": passed, "verified": verified, "grade": grade}
     return scores
 
 
@@ -158,11 +159,10 @@ def developer_markdown(data: dict, scores: dict) -> str:
     if data["limitations"].strip():
         lines.extend(["", f"## {labels['limitations']}", "", prose(data["limitations"])])
     for group, score in scores.items():
-        percent = score["percent"]
         result = (
             labels["unavailable"]
-            if percent is None
-            else f"{percent}% · {score['passed']}/{score['verified']} {labels['passed']}"
+            if score["grade"] is None
+            else f"{score['grade']} · {score['passed']}/{score['verified']} {labels['passed']}"
         )
         lines.extend(
             [

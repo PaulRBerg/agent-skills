@@ -37,8 +37,9 @@ Replace all sample content. Keep all keys. Write plain text in the string fields
 - Set `url` to the public target, `date` to the audit date (`YYYY-MM-DD`), and `language` to a BCP 47 tag. List the
   sampled URLs in `urls`. Distinguish attempted and accessible pages in the evidence.
 - Give the PDF a specific `title`. Use `intro` to explain why the audit matters for this site's customers. In `summary`,
-  state the main observed result and consequence. Explain each score in its `description`. State the sample size and
-  scoring rule in `method`. Use an empty string for `limitations` only when none apply.
+  state the main observed result and consequence. Explain each grade in its `description`. In `method`, state the sample
+  size and explain how the verified criteria determine each grade out of 10. Use an empty string for `limitations` only
+  when none apply.
 - Select up to three `priorities` from the findings. Give each a short action and a concrete benefit. Use an empty list
   when no action has evidence.
 - Aim for about 45 characters per title, 90 per description, and 100 per priority detail. Allow about 150 for the
@@ -71,9 +72,10 @@ Use `fail` for any confirmed defect, even with mixed results. Name the affected 
 `pass` only when all applicable observations support the criterion. Use `unverified` for incomplete evidence, including
 bot challenges. Use `na` only when the criterion does not apply. Respect deliberate restrictions.
 
-The helper rounds each group's `100 × pass / (pass + fail)` to the nearest integer. With no verified checks, it shows
-the unavailable label. Keep these sample percentages separate from probe counts and scanner measurements. They do not
-predict rankings or citations.
+The helper calculates each grade as `10 × pass / (pass + fail)`. It rounds to one decimal place and omits trailing
+zeros. For example, three passes out of five give `6/10`. With no verified checks, it shows the unavailable label. Use
+the same grades in chat. Keep probe counts and scanner measurements separate. Grades do not predict rankings or
+citations.
 
 ## Build, inspect, and deliver
 

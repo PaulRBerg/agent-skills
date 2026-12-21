@@ -57,17 +57,17 @@ footer strong { color: #14283e; }
 
 def _score(name: str, data: dict, score: dict) -> str:
     labels = data["labels"]
-    percent = score["percent"]
-    if percent is None:
-        value = ""
+    value = score["grade"] or ""
+    if not score["verified"]:
+        width = 0
         caption = escape(labels["unavailable"])
     else:
-        value = f"{percent:d}%"
+        width = round(100 * score["passed"] / score["verified"])
         caption = f'<span dir="ltr">{score["passed"]:d}/{score["verified"]:d}</span> {escape(labels["passed"])}'
     return f"""
       <section class="score">
         <div class="heading">{name.upper()}<span class="value" dir="ltr">{value}</span></div>
-        <div class="track"><div style="width: {percent or 0:d}%"></div></div>
+        <div class="track"><div style="width: {width}%"></div></div>
         <div class="count">{caption}</div>
         <p>{escape(data[name]["description"])}</p>
       </section>"""

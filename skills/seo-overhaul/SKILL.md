@@ -57,8 +57,9 @@ the site, accounts, or services. Every live site audit is read-only and requires
 - Use the framework's own primitives for metadata, sitemaps, robots rules, and routes. Preserve the stack. Add a
   dependency only when no built-in primitive does the job.
 - Keep existing URLs stable. When a fix must change a URL, add a permanent redirect and update every internal link.
-- Do not promise rankings, traffic, or citations. Use only the separate SEO and AEO rubrics for live audit scores. Never
-  invent a composite score. Report a scanner score separately and only as the scanner measured it.
+- Do not promise rankings, traffic, or citations. Grade SEO and AEO separately out of 10 in both reports and in chat.
+  Use the live audit rubrics. Never invent a composite score. Report each scanner result separately in its original
+  units.
 
 Ask before each of these actions. Continue with all independent work while you wait.
 
