@@ -11,8 +11,9 @@ for both. If access fails, deliver both reports with the coverage limits and the
    country suffixes used globally, identify the audience from the site. Check the requested locale, visible copy,
    `lang`, `hreflang`, and service area. If these signals are inconclusive, use the conversation language. Disclose an
    uncertain choice in chat.
-3. Translate every heading, caption, status label, limitation, and recommendation. Use natural local phrasing and
-   diacritics. Preserve brand names, URLs, IDs, protocol values, commands, and exact quotes.
+3. Translate every heading, caption, status label, limitation, and recommendation. Use natural local phrasing. Write
+   Romanian prose without diacritics in both reports and the message for the owner. Use standard spelling for other
+   languages. Preserve brand names, URLs, IDs, protocol values, commands, and exact quotes.
 4. Inspect the public header for the site's logo. Check the image source or the organization's published logo against
    the rendered brand. Save the verified logo as a local PNG, JPEG, or WebP (at most 5 MiB and four megapixels). For an
    SVG, CSS logo, or wordmark, capture a PNG of only the rendered logo. Preserve its proportions and contrast.
@@ -110,8 +111,8 @@ you could check. If no page was accessible, describe the attempt.
 
 Example for the Romanian site
 
-> Salut! Am făcut un audit SEO pentru site-ul tău și ți-am pregătit un rezumat în PDF, plus un raport tehnic pentru
-> programator.
+> Salut! Am facut un audit SEO pentru site-ul tau si ti-am pregatit un rezumat in PDF, plus un raport tehnic pentru
+> programatorul tau.
 
 Set `message` to the plain text for the owner. Keep file paths and delivery details outside the message.
 

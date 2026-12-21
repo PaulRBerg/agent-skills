@@ -31,13 +31,13 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(scores["aeo"], {"passed": 3, "verified": 4, "grade": "7,5/10"})
         markdown = report.developer_markdown(self.data, scores)
         for text in (
-            "Recomandări pentru dezvoltatori",
+            "Recomandari pentru dezvoltatori",
             "Raport realizat de **Ana Popescu**",
-            "Pentru întrebări sau feedback, scrieți la <ana@example.com>.",
-            "SEO — 8/10 · 4/5 criterii îndeplinite",
-            "AEO — 7,5/10 · 3/4 criterii îndeplinite",
+            "Pentru intrebari sau feedback, scrieti la <ana@example.com>.",
+            "SEO — 8/10 · 4/5 criterii indeplinite",
+            "AEO — 7,5/10 · 3/4 criterii indeplinite",
             "Neverificat",
-            "Cum verificați rezultatul",
+            "Cum verificati rezultatul",
             "`pages.unique-titles`",
             "`https://atelier.example/curs`",
         ):
@@ -74,7 +74,7 @@ class ReportTests(unittest.TestCase):
             check["status"] = "na"
         scores = report.validate_and_score(self.data)
         self.assertEqual(scores["aeo"], {"passed": 0, "verified": 0, "grade": None})
-        self.assertIn("AEO — Notă indisponibilă", report.developer_markdown(self.data, scores))
+        self.assertIn("AEO — Nota indisponibila", report.developer_markdown(self.data, scores))
 
     def test_bad_check(self):
         for key, value in (("id", "links"), ("status", "unknown"), ("evidence", "")):
@@ -94,10 +94,10 @@ class ReportTests(unittest.TestCase):
 
     def test_copyable_code_in_findings(self):
         command = '`curl -H "Accept: text/markdown" "https://atelier.example/curs?a=1&b=2"`'
-        self.data["findings"][0]["retest"] = f"Rulați {command} și verificați `a   b`. <img src=x>"
+        self.data["findings"][0]["retest"] = f"Rulati {command} si verificati `a   b`. <img src=x>"
         markdown = report.developer_markdown(self.data, report.validate_and_score(self.data))
-        self.assertIn(f"Rulați {command} și verificați `a   b`.", markdown)
-        self.assertIn("`<title>Curs de ceramică | Atelier de lut</title>`", markdown)
+        self.assertIn(f"Rulati {command} si verificati `a   b`.", markdown)
+        self.assertIn("`<title>Curs de ceramica | Atelier de lut</title>`", markdown)
         self.assertNotIn("<img", markdown)
 
     def test_logo(self):
@@ -138,7 +138,7 @@ class ReportTests(unittest.TestCase):
         markdown = self.root / "developer.md"
         pdf.write_bytes(b"%PDF-")
         markdown.write_text("# Audit")
-        message = "Salut! Am verificat SEO și ți-am pregătit un PDF și un raport tehnic."
+        message = "Salut! Am verificat SEO si ti-am pregatit un PDF si un raport tehnic."
         self.enterContext(patch.object(sys, "argv", ["report.py", "deliver", str(self.root), "--message", message]))
         copy = self.enterContext(patch.object(report, "copy_text"))
         run = self.enterContext(patch.object(report.subprocess, "run"))
@@ -168,7 +168,7 @@ class ReportTests(unittest.TestCase):
         markdown = self.root / "developer.md"
         pdf.write_bytes(b"%PDF-")
         paths = f"{pdf}\n{markdown}"
-        message = "Salut! Ți-am pregătit un rezumat al auditului SEO și un raport tehnic."
+        message = "Salut! Ti-am pregatit un rezumat al auditului SEO si un raport tehnic."
         argv = ["report.py", "copy", str(self.root)]
         run = self.enterContext(patch.object(report.subprocess, "run"))
         which = self.enterContext(patch.object(report.shutil, "which"))
