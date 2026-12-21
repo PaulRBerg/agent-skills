@@ -227,13 +227,23 @@ Add each file only when the site runs the service. Take every URL from the runni
 | `/.well-known/api-catalog`                       | [RFC 9727](https://www.rfc-editor.org/rfc/rfc9727). JSON with a non-empty `linkset` array, served as `application/linkset+json`. Each item has an `anchor` and links such as `service-desc` and `service-doc`. |
 | `/.well-known/mcp/server-card.json`              | The scanner needs `name` or `serverInfo.name`. The current MCP proposal serves the card from the MCP server and lists it in the AI catalog. Read the current MCP specification before you write one.           |
 | `/.well-known/agent-card.json`                   | [A2A](https://a2a-protocol.org/latest/specification/). Requires `name`, `description`, `version`, `supportedInterfaces`, `capabilities`, default input and output modes, and `skills`.                         |
-| `/.well-known/ai-catalog.json`                   | A `specVersion` string, a `host` object, and a non-empty `entries` array. Each entry has an `identifier`, a `displayName`, a media `type`, and exactly one of `url` or `data`. Draft.                          |
+| `/.well-known/ai-catalog.json`                   | [AI Catalog draft](https://github.com/Agent-Card/ai-catalog/blob/main/specification/ai-catalog.md). Requires a `specVersion` string in `Major.Minor` format and an `entries` array, which may be empty.        |
 | `/.well-known/oauth-authorization-server`        | [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414). Requires `issuer` and `response_types_supported`. `/.well-known/openid-configuration` is the OpenID form.                                                  |
 | `/.well-known/oauth-protected-resource`          | [RFC 9728](https://www.rfc-editor.org/rfc/rfc9728). Requires `resource`. The scanner also expects `authorization_servers`.                                                                                     |
 | `/.well-known/http-message-signatures-directory` | Web Bot Auth key directory. Only a site that sends signed bot requests needs it. The scanner treats its absence as neutral.                                                                                    |
 
 An authentication library or identity provider usually serves the OAuth files. Expose its output. Do not write these
 files by hand.
+
+**AI Catalog** (verified 2026-12-21)
+
+- Each entry requires string values for `identifier` and `type` and exactly one of `url` or `data`. A minimal catalog
+  can omit `host` and each entry's `displayName`.
+- The probe checks the basic required structure in `agent.ai-catalog`. It does not validate the contents of the
+  referenced artifacts or all optional fields.
+- The [isitagentready.com fix guide](https://isitagentready.com/.well-known/agent-skills/ard/SKILL.md) expects a
+  non-empty `entries` array and recommends `specVersion`. The probe reports a valid empty catalog with a separate
+  `agent.ai-catalog-scanner` warning. A missing `specVersion` fails the structure check even with a non-empty array.
 
 API catalog example:
 

@@ -227,6 +227,73 @@ test("a well-formed site passes site and page checks through a local origin", as
   expect(report.summary.fail).toBe(0);
 });
 
+const catalogEntry = { identifier: "fixture", type: "application/json", url: "https://fixture.example/artifact" };
+
+test.each([
+  { name: "empty catalog", catalog: { specVersion: "0.9", entries: [] }, expected: "pass", scannerWarn: true },
+  { name: "missing version", catalog: { entries: [catalogEntry] }, expected: "fail" },
+  { name: "numeric version", catalog: { specVersion: 0.9, entries: [] }, expected: "fail" },
+  { name: "patch version", catalog: { specVersion: "0.9.1", entries: [] }, expected: "fail" },
+  { name: "missing entries", catalog: { specVersion: "0.9" }, expected: "fail" },
+  { name: "non-array entries", catalog: { specVersion: "0.9", entries: {} }, expected: "fail" },
+  { name: "minimal catalog", catalog: { specVersion: "0.9", entries: [catalogEntry] }, expected: "pass" },
+  {
+    name: "inline artifact",
+    catalog: { specVersion: "0.9", entries: [{ identifier: "inline", type: "custom", data: false }] },
+    expected: "pass",
+  },
+  { name: "null entry", catalog: { specVersion: "0.9", entries: [null] }, expected: "fail" },
+  {
+    name: "empty identifier",
+    catalog: { specVersion: "0.9", entries: [{ ...catalogEntry, identifier: "" }] },
+    expected: "fail",
+  },
+  {
+    name: "non-string type",
+    catalog: { specVersion: "0.9", entries: [{ ...catalogEntry, type: 42 }] },
+    expected: "fail",
+  },
+  {
+    name: "both content fields",
+    catalog: { specVersion: "0.9", entries: [{ ...catalogEntry, data: null }] },
+    expected: "fail",
+  },
+  {
+    name: "no content field",
+    catalog: { specVersion: "0.9", entries: [{ identifier: "fixture", type: "custom" }] },
+    expected: "fail",
+  },
+  {
+    name: "non-string URL",
+    catalog: { specVersion: "0.9", entries: [{ ...catalogEntry, url: 42 }] },
+    expected: "fail",
+  },
+])("AI Catalog reports $name", async ({ catalog, expected, scannerWarn }) => {
+  let catalogRequests = 0;
+  const site = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/.well-known/ai-catalog.json") {
+        catalogRequests++;
+        return Response.json(catalog);
+      }
+      if (pathname === "/") return text("<!doctype html><title>Fixture</title>", "text/html");
+      return notFound();
+    },
+  });
+  try {
+    const { code, report } = await probe(site.url.href, "--sample", "0");
+    expect(code).toBe(0);
+    expect(catalogRequests).toBe(1);
+    expect(statuses(report.site)["agent.ai-catalog"]).toBe(expected);
+    expect(statuses(report.site)["agent.ai-catalog-scanner"]).toBe(scannerWarn ? "warn" : undefined);
+    if (scannerWarn) expect(detail(report.site, "agent.ai-catalog-scanner")).toContain("isitagentready.com");
+  } finally {
+    site.stop(true);
+  }
+});
+
 test("the public probe keeps sitemap paths and redirects on the target origin and bounds failed requests", async () => {
   let outsideRequests = 0;
   const outside = Bun.serve({

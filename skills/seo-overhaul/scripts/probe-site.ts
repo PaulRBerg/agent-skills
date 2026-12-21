@@ -67,7 +67,9 @@ type Fetched = {
   truncated: boolean;
   challenged: boolean;
 };
-type Validator = (file: Fetched) => string | null;
+/** A string describes a failure. A passing file can also supply a separate advisory check. */
+type Validation = string | null | Check;
+type Validator = (file: Fetched) => Validation;
 type Options = { target: string; pages: string[]; sample: number; timeout: number };
 type Rule = { allow: boolean; path: string };
 type Group = { agents: string[]; rules: Rule[] };
@@ -646,7 +648,7 @@ async function markdownCheck(urls: string[]): Promise<Check> {
   return check("agent.markdown-negotiation", "pass", `${detail}, each with Vary: Accept`);
 }
 
-function json(validate: (value: Record<string, unknown>) => string | null): Validator {
+function json(validate: (value: Record<string, unknown>) => Validation): Validator {
   return (file) => {
     try {
       const value: unknown = JSON.parse(file.body);
@@ -667,6 +669,32 @@ function requires(strings: string[], lists: string[] = []): Validator {
     return absent.length > 0 ? `missing or empty: ${absent.join(", ")}` : null;
   });
 }
+
+const validateAiCatalog = json((value) => {
+  if (typeof value.specVersion !== "string" || !/^\d+\.\d+$/.test(value.specVersion)) {
+    return "specVersion must be a Major.Minor string";
+  }
+  if (!Array.isArray(value.entries)) return "entries must be an array";
+  for (const [index, entry] of value.entries.entries()) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return `entries[${index}] must be an object`;
+    if (typeof entry.identifier !== "string" || !entry.identifier.trim()) {
+      return `entries[${index}].identifier must be a non-empty string`;
+    }
+    if (typeof entry.type !== "string" || !entry.type.trim()) {
+      return `entries[${index}].type must be a non-empty string`;
+    }
+    const hasUrl = Object.hasOwn(entry, "url");
+    if (hasUrl === Object.hasOwn(entry, "data")) {
+      return `entries[${index}] must contain exactly one of url or data`;
+    }
+    if (hasUrl && (typeof entry.url !== "string" || !entry.url.trim())) {
+      return `entries[${index}].url must be a non-empty string`;
+    }
+  }
+  return value.entries.length === 0
+    ? check("agent.ai-catalog-scanner", "warn", "isitagentready.com expects a non-empty entries array")
+    : null;
+});
 
 /** Optional discovery files. An absent file is `info`, because each one applies only to some site types. */
 const AGENT_FILES: [id: string, path: string, valid: Validator][] = [
@@ -689,21 +717,21 @@ const AGENT_FILES: [id: string, path: string, valid: Validator][] = [
     }),
   ],
   ["agent.a2a-agent-card", "/.well-known/agent-card.json", requires(["name", "version"], ["supportedInterfaces"])],
-  ["agent.ai-catalog", "/.well-known/ai-catalog.json", requires(["specVersion"], ["entries"])],
+  ["agent.ai-catalog", "/.well-known/ai-catalog.json", validateAiCatalog],
   ["agent.oauth-protected-resource", "/.well-known/oauth-protected-resource", requires(["resource"])],
   ["agent.oauth-authorization-server", "/.well-known/oauth-authorization-server", requires(["issuer"])],
   ["agent.openid-configuration", "/.well-known/openid-configuration", requires(["issuer"])],
   ["agent.web-bot-auth", "/.well-known/http-message-signatures-directory", requires([], ["keys"])],
 ];
 
-async function fileCheck(id: string, path: string, valid: Validator): Promise<Check> {
+async function fileChecks(id: string, path: string, valid: Validator): Promise<Check[]> {
   const file = await get(new URL(path, base), "*/*");
-  if (file?.challenged) return check(id, "info", `${path} unverified (bot challenge)`);
-  if (!file || file.status !== 200 || isHtml(file)) return check(id, "info", `${path} absent`);
-  const problem = valid(file);
-  return problem
-    ? check(id, "fail", `${path}: ${problem}`)
-    : check(id, "pass", `${path} (${file.type || "unknown type"})`);
+  if (file?.challenged) return [check(id, "info", `${path} unverified (bot challenge)`)];
+  if (!file || file.status !== 200 || isHtml(file)) return [check(id, "info", `${path} absent`)];
+  const result = valid(file);
+  if (typeof result === "string") return [check(id, "fail", `${path}: ${result}`)];
+  const pass = check(id, "pass", `${path} (${file.type || "unknown type"})`);
+  return result ? [pass, result] : [pass];
 }
 
 /** Validate the Agent Skills discovery index, and compare each digest with the artifact that the site serves. */
@@ -789,7 +817,7 @@ if (pages.length > 1) {
 
 site.push(linkCheck(home.headers.get("link")), await markdownCheck(targets));
 site.push(await skillsCheck(sitemapOrigin(sitemap).origin?.origin ?? null));
-site.push(...(await mapPool(AGENT_FILES, ([id, path, valid]) => fileCheck(id, path, valid))));
+site.push(...(await mapPool(AGENT_FILES, ([id, path, valid]) => fileChecks(id, path, valid))).flat());
 if (crossOriginRedirects.size) {
   const paths = [...crossOriginRedirects].join(", ");
   site.push(check("site.cross-origin-redirect", "warn", `redirects to other origins were not followed: ${paths}`));

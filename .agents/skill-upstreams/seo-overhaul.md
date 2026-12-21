@@ -66,6 +66,12 @@ Preserve these local decisions:
 - The skill refuses composite scores, citation promises, fabricated facts, and discovery files for services that do not
   exist.
 - The AI training policy stays an owner decision.
+- For AI Catalog, the probe checks the required structure in the
+  [specification](https://github.com/Agent-Card/ai-catalog/blob/main/specification/ai-catalog.md). It requires
+  `specVersion`, permits empty `entries`, and checks the required entry fields. The
+  [scanner fix guide](https://isitagentready.com/.well-known/agent-skills/ard/SKILL.md) expects non-empty entries and
+  recommends a version. Report a valid empty catalog with a separate scanner warning. These AI Catalog facts were
+  verified on 2026-12-21.
 
 Review future source changes for useful guidance only. Do not merge content from any source or infer a baseline from the
 markers. When a review changes a fact, verify it against the primary source first, and update the verification date in
