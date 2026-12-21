@@ -35,8 +35,10 @@ Replace all sample content. Keep all keys. Write plain text in the string fields
 - For other users, use only the name and email they provide for the reports. If either detail is unavailable, set
   `author` to `null` and report the missing attribution in chat. Never use the site's contact or the example identity.
 - Translate `labels.author` ("Report by") and `labels.contact` ("For questions or feedback, email").
-- Set `url` to the public target, `date` to the audit date (`YYYY-MM-DD`), and `language` to a BCP 47 tag. List the
-  sampled URLs in `urls`. Distinguish attempted and accessible pages in the evidence.
+- Set `url` to the public target, `date` to the audit date (`YYYY-MM-DD`) for filenames, and `language` to a BCP 47 tag.
+  Set `display_date` to the same date in the format customary in the site's target region. Use the report language for
+  month names. For example, use `21 decembrie 2026` for Romania. If the region is unclear, use the report locale. List
+  the sampled URLs in `urls`. Distinguish attempted and accessible pages in the evidence.
 - Give the PDF a specific `title`. Use `intro` to explain why the audit matters for this site's customers. In `summary`,
   state the main observed result and consequence. Explain each grade in its `description`. In `method`, state the sample
   size and explain how the verified criteria determine each grade out of 10. Use an empty string for `limitations` only
@@ -101,8 +103,8 @@ cat <markdown-path>
 
 Inspect every preview at reading size. Check the logo, typography, glyphs, spacing, score bars, contrast, and page
 breaks. Aim for one balanced page without clipping. Compare the extracted text and Markdown with the evidence. Verify
-both scores, counts, language, URLs, limitations, and retests. Check the byline in both reports and the feedback email
-link in Markdown only. Correct defects and rebuild before delivery.
+both scores, counts, language, localized audit date, URLs, limitations, and retests. Check the byline in both reports
+and the feedback email link in Markdown only. Correct defects and rebuild before delivery.
 
 ### Message for the site owner
 

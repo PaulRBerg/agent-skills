@@ -1,6 +1,7 @@
 {
   "url": "https://atelier.example/",
   "date": "2026-10-08",
+  "display_date": "8 octombrie 2026",
   "language": "ro-RO",
   "author": { "name": "Ana Popescu", "email": "ana@example.com" },
   "brand": "Atelier de lut",

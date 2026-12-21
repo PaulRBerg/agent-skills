@@ -32,6 +32,7 @@ class ReportTests(unittest.TestCase):
         markdown = report.developer_markdown(self.data, scores)
         for text in (
             "Recomandari pentru dezvoltatori",
+            "8 octombrie 2026",
             "Raport realizat de **Ana Popescu**",
             "Pentru intrebari sau feedback, scrieti la <ana@example.com>.",
             "SEO — 8/10 · 4/5 criterii indeplinite",
@@ -42,6 +43,21 @@ class ReportTests(unittest.TestCase):
             "`https://atelier.example/curs`",
         ):
             self.assertIn(text, markdown)
+        self.assertNotIn("2026-10-08", markdown)
+
+    def test_display_dates(self):
+        for language, display_date in (("en-GB", "8 October 2026"), ("en-US", "October 8, 2026")):
+            with self.subTest(language=language):
+                self.data.update(language=language, display_date=display_date)
+                markdown = report.developer_markdown(self.data, report.validate_and_score(self.data))
+                self.assertIn(display_date, markdown)
+                self.assertNotIn("2026-10-08", markdown)
+        self.data["display_date"] = ""
+        with self.assertRaisesRegex(ValueError, "display_date"):
+            report.validate_and_score(self.data)
+        del self.data["display_date"]
+        markdown = report.developer_markdown(self.data, report.validate_and_score(self.data))
+        self.assertIn("2026-10-08", markdown)
 
     def test_grades_out_of_ten(self):
         self.data["language"] = "en-US"

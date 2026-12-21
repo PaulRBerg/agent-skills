@@ -53,6 +53,8 @@ def validate_urls(urls: list) -> None:
 def validate_and_score(data: dict) -> dict:
     require_text(data, "url date language brand title intro summary method")
     date.fromisoformat(data["date"])
+    if "display_date" in data:
+        require_text(data, "display_date")
     if not re.fullmatch(r"[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*", data["language"]):
         raise ValueError("Expected a language tag such as ro or en-US")
     if not isinstance(data.get("limitations"), str):
@@ -141,7 +143,7 @@ def developer_markdown(data: dict, scores: dict) -> str:
     lines = [
         f"# {prose(data['brand'])} — {labels['developer']}",
         "",
-        f"{literal(data['url'])} · {data['date']}",
+        f"{literal(data['url'])} · {prose(data.get('display_date', data['date']))}",
         "",
     ]
     if author := data["author"]:
