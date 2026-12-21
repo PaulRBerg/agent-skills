@@ -9,16 +9,19 @@
   [raven/xcode-agent-skills](https://github.com/raven/xcode-agent-skills/tree/main/skills/device-interaction) mirrors
   Apple's exports. It is a third-party mirror, not an Apple repository.
 - **Last reconciled mirror commit:** `a335ce50fa28a9b81d4a0c64b4fba2ee7eb4bf99`.
-- **Base evidence:** the mirror's `skills/device-interaction/SKILL.md` matches the official export except for the order
-  of the `name` and `description` frontmatter fields. The Markdown body is byte-identical.
-- **Official export SHA-256:** `fa6cc5115c15f43fd5b2718c8705bec6cc0d6932309bf0df47ede28c0592b044`.
+- **Original base evidence:** the mirror's `skills/device-interaction/SKILL.md` matches the Xcode 27.2 export except for
+  the order of the `name` and `description` frontmatter fields. The Markdown body is byte-identical.
+- **Previous official export SHA-256 (27B52):** `fa6cc5115c15f43fd5b2718c8705bec6cc0d6932309bf0df47ede28c0592b044`.
+- **Last reconciled official export:** Xcode 27.3 (build `27C47`), exported on 2026-12-21. SHA-256:
+  `946c39b0184985b1498dd721c83d2591caaa1bdcbdd1bcb39f9c153db2b76534`.
 - **Mirror base SHA-256:** `584d29b72201066f2acca85de958eb477d4f25e87e5c795d4ba870625f6173bc`.
 - **Apple Git revision:** unknown. Xcode exports a skill bundle, not a public Apple Git commit.
 
 ## Mapping and Local Behavior
 
-Map the mirror's `skills/device-interaction/SKILL.md` to the local `skills/apple-device-integration/SKILL.md`. The local
-`agents/openai.yaml` is catalog metadata and has no upstream mapping.
+Map Apple's `device-interaction/SKILL.md` and the mirror's `skills/device-interaction/SKILL.md` to the local
+`skills/apple-device-integration/SKILL.md`. The local `agents/openai.yaml` is catalog metadata and has no upstream
+mapping.
 
 Preserve these local changes:
 
@@ -33,6 +36,12 @@ Preserve these local changes:
 - `DeviceInteractionSynthesize`, matching the live MCP catalog, instead of the export's `DeviceEventSynthesize`.
 - Safe runtime diagnostics instead of instructions to add temporary print statements.
 - The completion report and the distinction between simulator verification and physical-device installation.
+
+## Xcode 27.3 Update
+
+The Apple export added `hinge <degrees>` and the `hinge 90` example for foldable devices. The live
+`DeviceInteractionSynthesize` catalog confirms hinge control in degrees. The mirror still has the original entrypoint.
+Keep the local frontmatter order and description because the catalog explicitly covers both simulators and devices.
 
 ## Safe Update Boundary
 
