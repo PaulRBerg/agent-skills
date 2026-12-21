@@ -137,6 +137,20 @@ the requested result, then close only those tabs unless the user asked to leave 
   wait for running calls and block later calls. Separate agent servers still share browser state. Preserve causal order
   and page ownership across concurrent work.
 
+### Local AppKit filter
+
+Apply this filter to routine verification reports only when the project authorizes it for the current loopback origin.
+Read the raw console and network entries for the same page load. Omit a pair only when both conditions hold.
+
+- **Network** — The request matches `^GET https://rpc\.walletconnect\.org/v1/identity/\?st=appkit(?:&|$)` and fails with
+  `net::ERR_FAILED`. Match from the method after the request ID.
+- **Console** — The CORS message names that exact URL and the current origin
+  (`^http://(?:localhost|127\.0\.0\.1):5001$`). It reports a missing `Access-Control-Allow-Origin` header.
+
+Omit a companion resource error only if you can tie it to that request. Keep ambiguous errors, identity paths with an
+address, and all deployed-site failures. Bypass the filter for wallet debugging, AppKit changes, broken interactions,
+and requests for raw logs. Preserve browser security settings and the original DevTools logs.
+
 ## Website Sign-In with 1Password
 
 When the requested task needs website authentication, task authorization covers signing in to the intended account.
