@@ -87,14 +87,16 @@ and Pillow. Omit `--logo` only for the documented fallback.
 uv run <skill-dir>/scripts/report.py build <scratch>/audit.json --logo <local-raster>
 ```
 
-The helper prints two absolute paths in a new system temporary directory. Use their parent as `<output-directory>`. Keep
-the two deliverables there. Run these checks before delivery.
+The helper prints the absolute paths for the PDF and Markdown file in a new system temporary directory. Both names start
+with the site's hostname and include the audit date. For example, the Romanian sample produces
+`atelier.example-Audit-SEO-AEO-2026-10-08.pdf` and `atelier.example-Audit-SEO-AEO-2026-10-08-Tehnic.md`. Other languages
+use `-Developer.md`. Keep both files together in `<output-directory>`. Use the printed paths for these checks.
 
 ```sh
-qpdf --check <output-directory>/seo-aeo.pdf
-pdftotext -layout <output-directory>/seo-aeo.pdf -
-pdftocairo -png -r 144 <output-directory>/seo-aeo.pdf <scratch>/preview
-cat <output-directory>/developer.md
+qpdf --check <pdf-path>
+pdftotext -layout <pdf-path> -
+pdftocairo -png -r 144 <pdf-path> <scratch>/preview
+cat <markdown-path>
 ```
 
 Inspect every preview at reading size. Check the logo, typography, glyphs, spacing, score bars, contrast, and page

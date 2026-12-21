@@ -23,7 +23,10 @@ CHECKS = {
     "aeo": {"access", "html", "answers", "structure", "attribution"},
 }
 STATUSES = ("pass", "fail", "unverified", "na")
-FILES = ("seo-aeo.pdf", "developer.md")
+
+
+def is_romanian(language: str) -> bool:
+    return language.partition("-")[0].lower() == "ro"
 
 
 def require_text(obj: dict, fields: str) -> None:
@@ -93,7 +96,7 @@ def validate_and_score(data: dict) -> dict:
         grade = None
         if verified:
             grade = f"{round(10 * passed / verified, 1):g}/10"
-            if data["language"].split("-")[0].lower() == "ro":
+            if is_romanian(data["language"]):
                 grade = grade.replace(".", ",")
         scores[group] = {"passed": passed, "verified": verified, "grade": grade}
     return scores
@@ -195,9 +198,39 @@ def developer_markdown(data: dict, scores: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def report_names(data: dict) -> tuple[str, str]:
+    host = urlsplit(data["url"]).hostname or ""
+    # Keep path separators out of filenames and leave room for the suffix on long domains.
+    site = re.sub(r"[^a-z0-9.-]+", "-", host.encode("idna").decode("ascii").lower()).strip(".-")[:200]
+    if not site:
+        raise ValueError("Expected a site hostname for the report filenames")
+    stem = f"{site}-Audit-SEO-AEO-{date.fromisoformat(data['date'])}"
+    audience = "Tehnic" if is_romanian(data["language"]) else "Developer"
+    return f"{stem}.pdf", f"{stem}-{audience}.md"
+
+
+def report_files(directory: Path) -> tuple[Path, Path]:
+    pdfs = [
+        file
+        for file in directory.iterdir()
+        if file.name == "seo-aeo.pdf" or re.fullmatch(r"[a-z0-9.-]+-Audit-SEO-AEO-\d{4}-\d{2}-\d{2}\.pdf", file.name)
+    ]
+    if len(pdfs) != 1:
+        raise ValueError("Expected exactly one audit PDF in the report directory")
+    pdf = pdfs[0]
+    if pdf.name == "seo-aeo.pdf":
+        return pdf, directory / "developer.md"
+    candidates = [directory / f"{pdf.stem}-{suffix}.md" for suffix in ("Tehnic", "Developer")]
+    matches = [file for file in candidates if file.exists()]
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one technical report matching the audit PDF")
+    return pdf, matches[0]
+
+
 def build(audit: Path, logo: Path | None) -> Path:
     data = json.loads(audit.read_text(encoding="utf-8"))
     scores = validate_and_score(data)
+    pdf_name, markdown_name = report_names(data)
     if not logo and not data["limitations"].strip():
         raise ValueError("Document the missing logo in limitations or pass --logo")
     png = logo_png(logo) if logo else None
@@ -210,8 +243,8 @@ def build(audit: Path, logo: Path | None) -> Path:
         raise ValueError("Set TMPDIR to a temporary directory outside a Git checkout")
     directory = Path(tempfile.mkdtemp(prefix="seo-aeo-", dir=root))
     try:
-        (directory / FILES[0]).write_bytes(pdf)
-        (directory / FILES[1]).write_text(markdown, encoding="utf-8")
+        (directory / pdf_name).write_bytes(pdf)
+        (directory / markdown_name).write_text(markdown, encoding="utf-8")
     except OSError:
         shutil.rmtree(directory)
         raise
@@ -262,7 +295,7 @@ def main() -> int:
             directory = build(args.audit, args.logo)
         else:
             directory = args.directory.resolve()
-        files = [directory / name for name in FILES]
+        files = report_files(directory)
         for file in files:
             if file.is_symlink() or not file.is_file() or not file.stat().st_size:
                 raise ValueError(f"Expected a nonempty regular file: {file}")
