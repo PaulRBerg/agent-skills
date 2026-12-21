@@ -218,9 +218,10 @@ access needed for the fixes. Do not claim a fix or show a final measurement. Mak
 
 **Live site.** Complete [External reports](references/external-reports.md) even when access fails. Create the localized
 PDF with the site logo and SEO and AEO scores, plus the technical Markdown report. Credit the author in both reports.
-Include the feedback email only in Markdown. Verify both files in the system temporary directory. Run `deliver` to copy
-both absolute paths together and open the final PDF on macOS. Print both paths in chat. Put the full audit in the files
-and summarize the outcome in chat. End read-only audits here.
+Include the feedback email only in Markdown. Verify both files in the system temporary directory. Write a short,
+friendly message from the user to the owner in the site's language. Run `deliver` with `--message` to copy only that
+message and open the final PDF on macOS. Show the exact message in chat. Keep both absolute paths and the audit summary
+separate from the message. End read-only audits here.
 
 For an implementation, include only the sections that have content:
 

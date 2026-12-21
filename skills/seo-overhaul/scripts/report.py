@@ -218,7 +218,9 @@ def build(audit: Path, logo: Path | None) -> Path:
     return directory
 
 
-def copy_paths(paths: str) -> None:
+def copy_text(text: str) -> None:
+    if not text.strip():
+        raise ValueError("Expected a nonempty message")
     pairs = [
         (["pbcopy"], ["pbpaste"]),
         (["wl-copy"], ["wl-paste", "--no-newline"]),
@@ -226,7 +228,7 @@ def copy_paths(paths: str) -> None:
     ]
     for write, read in pairs:
         if shutil.which(write[0]) and shutil.which(read[0]):
-            payload = paths.encode()
+            payload = text.encode()
             subprocess.run(
                 write, input=payload, check=True, timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
@@ -243,8 +245,13 @@ def main() -> int:
     create = commands.add_parser("build")
     create.add_argument("audit", type=Path)
     create.add_argument("--logo", type=Path)
-    commands.add_parser("copy").add_argument("directory", type=Path)
-    commands.add_parser("deliver", help="Copy paths and open the PDF on macOS").add_argument("directory", type=Path)
+    for name, description in (
+        ("copy", "Copy the owner message or report paths"),
+        ("deliver", "Copy the owner message or report paths and open the PDF on macOS"),
+    ):
+        delivery = commands.add_parser(name, help=description)
+        delivery.add_argument("directory", type=Path)
+        delivery.add_argument("--message", help="Copy this message instead of the report paths")
     args = parser.parse_args()
     try:
         if args.command == "build":
@@ -267,9 +274,13 @@ def main() -> int:
     if args.command == "build":
         return 0
 
+    text = paths
+    if args.message is not None:
+        text = args.message
+        print(text, flush=True)
     failed = False
     try:
-        copy_paths(paths)
+        copy_text(text)
     except (ValueError, OSError, subprocess.SubprocessError) as error:
         print(f"copy failed: {error}", file=sys.stderr)
         failed = True

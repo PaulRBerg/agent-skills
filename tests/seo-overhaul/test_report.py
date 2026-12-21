@@ -124,8 +124,9 @@ class ReportTests(unittest.TestCase):
         markdown = self.root / "developer.md"
         pdf.write_bytes(b"%PDF-")
         markdown.write_text("# Audit")
-        self.enterContext(patch.object(sys, "argv", ["report.py", "deliver", str(self.root)]))
-        copy = self.enterContext(patch.object(report, "copy_paths"))
+        message = "Salut! Am verificat SEO și ți-am pregătit un PDF și un raport tehnic."
+        self.enterContext(patch.object(sys, "argv", ["report.py", "deliver", str(self.root), "--message", message]))
+        copy = self.enterContext(patch.object(report, "copy_text"))
         run = self.enterContext(patch.object(report.subprocess, "run"))
         for platform, failure in (("linux", None), ("darwin", None), ("darwin", "copy"), ("darwin", "open PDF")):
             with (
@@ -139,8 +140,8 @@ class ReportTests(unittest.TestCase):
                 copy.side_effect = ValueError("clipboard unavailable") if failure == "copy" else None
                 run.side_effect = OSError("no viewer") if failure == "open PDF" else None
                 self.assertEqual(report.main(), int(bool(failure)))
-                self.assertEqual(out.getvalue(), f"{pdf}\n{markdown}\n")
-                copy.assert_called_once_with(f"{pdf}\n{markdown}")
+                self.assertEqual(out.getvalue(), f"{pdf}\n{markdown}\n{message}\n")
+                copy.assert_called_once_with(message)
                 if platform == "darwin":
                     run.assert_called_once_with(["/usr/bin/open", pdf], check=True, timeout=10)
                 else:
@@ -152,15 +153,20 @@ class ReportTests(unittest.TestCase):
         pdf = self.root / "seo-aeo.pdf"
         markdown = self.root / "developer.md"
         pdf.write_bytes(b"%PDF-")
-        payload = f"{pdf}\n{markdown}"
-        self.enterContext(patch.object(sys, "argv", ["report.py", "copy", str(self.root)]))
+        paths = f"{pdf}\n{markdown}"
+        message = "Salut! Ți-am pregătit un rezumat al auditului SEO și un raport tehnic."
+        argv = ["report.py", "copy", str(self.root)]
         run = self.enterContext(patch.object(report.subprocess, "run"))
         which = self.enterContext(patch.object(report.shutil, "which"))
-        with redirect_stderr(io.StringIO()):
+        with patch.object(sys, "argv", argv), redirect_stderr(io.StringIO()):
             self.assertEqual(report.main(), 1)
         run.assert_not_called()
         markdown.write_text("# Audit")
-        for installed, readback, expected in ((True, payload.encode(), 0), (True, b"private", 1), (False, None, 1)):
+        with patch.object(sys, "argv", argv), patch.object(report, "copy_text") as copy, redirect_stdout(io.StringIO()):
+            self.assertEqual(report.main(), 0)
+            copy.assert_called_once_with(paths)
+        self.enterContext(patch.object(sys, "argv", [*argv, "--message", message]))
+        for installed, readback, expected in ((True, message.encode(), 0), (True, b"private", 1), (False, None, 1)):
             with (
                 self.subTest(installed=installed, expected=expected),
                 redirect_stdout(io.StringIO()) as out,
@@ -170,13 +176,13 @@ class ReportTests(unittest.TestCase):
                 which.return_value = installed
                 run.return_value.stdout = readback
                 self.assertEqual(report.main(), expected)
-                self.assertEqual(out.getvalue(), payload + "\n")
+                self.assertEqual(out.getvalue(), f"{paths}\n{message}\n")
                 self.assertNotIn("private", err.getvalue())
                 self.assertEqual(bool(err.getvalue()), bool(expected))
                 if installed:
                     write, read = run.call_args_list
                     self.assertEqual(write.args[0], ["pbcopy"])
-                    self.assertEqual(write.kwargs["input"], payload.encode())
+                    self.assertEqual(write.kwargs["input"], message.encode())
                     self.assertEqual(read.args[0], ["pbpaste"])
                 else:
                     run.assert_not_called()

@@ -85,7 +85,7 @@ uv run <skill-dir>/scripts/report.py build <scratch>/audit.json --logo <local-ra
 ```
 
 The helper prints two absolute paths in a new system temporary directory. Use their parent as `<output-directory>`. Keep
-the two deliverables there. Run these checks before copying paths.
+the two deliverables there. Run these checks before delivery.
 
 ```sh
 qpdf --check <output-directory>/seo-aeo.pdf
@@ -99,14 +99,28 @@ breaks. Aim for one balanced page without clipping. Compare the extracted text a
 both scores, counts, language, URLs, limitations, and retests. Check the byline in both reports and the feedback email
 link in Markdown only. Correct defects and rebuild before delivery.
 
+### Message for the site owner
+
+Write one or two short, casual sentences in the first person as the user. Address the owner directly in the language of
+the audited page. If the language is unclear, use the report language. Say you reviewed the site's SEO. Mention that you
+prepared a PDF summary for the owner and a technical report for their developer. If access limited the review, say what
+you could check. If no page was accessible, describe the attempt.
+
+Example for the Romanian site
+
+> Salut! Am făcut un audit SEO pentru site-ul tău și ți-am pregătit un rezumat în PDF, plus un raport tehnic pentru
+> programator.
+
+Set `message` to the plain text for the owner. Keep file paths and delivery details outside the message.
+
 ```sh
-uv run <skill-dir>/scripts/report.py deliver <output-directory>
+uv run <skill-dir>/scripts/report.py deliver <output-directory> --message "$message"
 ```
 
-The helper copies both absolute paths as one newline-separated value, PDF first. It checks clipboard readback with
-`pbcopy` and `pbpaste` on macOS, `wl-copy` and `wl-paste` on Wayland, or `xclip` on X11. On macOS, `deliver` then opens
-the final PDF in the default viewer, even if copying fails. Use `copy` instead if the user declines automatic opening.
+The helper copies only the message. It checks clipboard readback with `pbcopy` and `pbpaste` on macOS, `wl-copy` and
+`wl-paste` on Wayland, or `xclip` on X11. On macOS, `deliver` then opens the final PDF even if copying fails. If the
+user declines automatic opening, replace `deliver` with `copy` and keep `--message`.
 
-Print the same two paths on separate lines in chat, even if copying fails. Confirm clipboard success only after verified
-readback. If a step remains blocked, state the specific failure and deliver every available file. Never claim an
-unavailable file or an unchecked result.
+Show the exact message in chat as a separate paragraph, even if copying fails. Print both absolute paths on separate
+lines. Confirm clipboard success only after verified readback. If a step remains blocked, state the specific failure and
+deliver every available file. Never claim an unavailable file or an unchecked result.
