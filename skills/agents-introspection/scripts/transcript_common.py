@@ -6,6 +6,7 @@ import itertools
 import json
 import os
 import re
+import struct
 from collections import Counter, deque
 from collections.abc import Iterable
 from compression import zstd
@@ -611,6 +612,40 @@ def tool_failure_status_and_text(value: Any) -> tuple[str | None, str]:
 def is_context_envelope(text: str) -> bool:
     stripped = text.lstrip()
     return any(stripped.startswith(prefix) for prefix in CONTEXT_PREFIXES)
+
+
+def encode_claude_project(project: Path) -> str:
+    # Claude Code sanitizes and hashes JavaScript strings one UTF-16 code unit at a time.
+    data = str(project).encode("utf-16-le", "surrogatepass")
+    units = [unit for (unit,) in struct.iter_unpack("<H", data)]
+    name = re.sub(r"[^A-Za-z0-9]", "-", "".join(map(chr, units)))
+    if len(name) <= 200:
+        return name
+
+    value = 0
+    for unit in units:
+        value = (31 * value + unit) & 0xFFFFFFFF
+    if value >= 2**31:
+        value = 2**32 - value  # Absolute value of the signed 32-bit hash.
+    suffix = ""
+    while value:
+        value, digit = divmod(value, 36)
+        suffix = "0123456789abcdefghijklmnopqrstuvwxyz"[digit] + suffix
+    return f"{name[:200]}-{suffix or '0'}"
+
+
+def pinned_claude_project() -> str | None:
+    name = os.environ.get("CLAUDE_CODE_PROJECT_DIR_NAME", "")
+    if not os.environ.get("CLAUDE_CONFIG_DIR") or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):
+        return None
+    if re.fullmatch(r"CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9]", name.upper()):
+        return None
+    return name
+
+
+def claude_project_keys(project: Path) -> set[str]:
+    # Keep both the untruncated and slash-only encodings for historical sessions.
+    return {encode_claude_project(project), re.sub(r"[^A-Za-z0-9]", "-", str(project)), str(project).replace("/", "-")}
 
 
 @functools.lru_cache(maxsize=4096)

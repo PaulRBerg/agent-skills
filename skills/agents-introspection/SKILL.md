@@ -17,6 +17,9 @@ This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 Before doing any work, identify the current chat host. If it is not Claude Code or Codex CLI, stop with this error:
 `This skill only works in Claude Code or Codex CLI.`
 
+CLI versions checked: Claude Code `2.1.353` and Codex CLI `0.179.0` for project directory names, rollout metadata, and
+transcript ownership.
+
 If a slash or dollar invocation already placed these instructions in the conversation, follow them directly. In that
 case, do not invoke this skill again through a skill tool.
 
@@ -65,8 +68,9 @@ scope in `🗂 Historical coverage`.
    (`--keyword 'a|b'`) rather than separate `--keyword` flags. The reference defines inflection matching and the excerpt
    budget. When `excerpts_truncated` is `true`, use the inspector for candidates without excerpts.
 2. Treat source ownership as a miner invariant. The miner assigns every candidate once from source-native cwd,
-   directory, and history metadata, never from transcript content. Review `ownership`. Reject a candidate only when
-   fallback ownership such as `turn_context.cwd` remains materially ambiguous for the task. The miner excludes
+   directory, and history metadata, never from transcript content. A pinned Claude directory requires
+   [cwd or history evidence](references/transcript-sources.md#source-layouts). Review `ownership`. Reject a candidate
+   only when fallback ownership such as `turn_context.cwd` remains materially ambiguous for the task. The miner excludes
    conflicting ownership evidence and the live session by default. The miner also excludes known guardian approval
    sessions before relevance ranking. Review `session_kind` and `parent_session_id` before treating candidates as
    independent sessions. Explicit guardian paths remain available through the inspector.

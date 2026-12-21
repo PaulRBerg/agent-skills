@@ -143,6 +143,7 @@ class MinerFixture:
         )
         env.pop("CODEX_THREAD_ID", None)
         env.pop("CLAUDE_CODE_SESSION_ID", None)
+        env.pop("CLAUDE_CODE_PROJECT_DIR_NAME", None)
         env.update(env_updates or {})
         result = subprocess.run(command, text=True, capture_output=True, check=False, env=env)
         if result.returncode != 0:
@@ -382,6 +383,78 @@ class TranscriptMinerTests(unittest.TestCase):
         self.assertEqual([Path(session["path"]).stem for session in claude_sessions], ["old"])
         self.assertEqual(coverage_by_project(report)[project]["claude_scanned"], 71)
         self.assertEqual(coverage_by_project(report)[project]["claude_tool_result_files"], 1)
+
+    def test_hashed_claude_keys_cover_utf16_boundary_and_long_paths(self) -> None:
+        cases = {
+            Path("/" + "a" * 199): "-" + "a" * 199,
+            Path("/" + "a" * 198 + "\U0001f680"): "-" + "a" * 198 + "--b5wp72",
+            Path("/" + "a" * 150 + "/" + "b" * 170): "-" + "a" * 150 + "-" + "b" * 48 + "-8chon4",
+        }
+        for project, key in cases.items():
+            path = self.fixture.claude_home / "projects" / key / "test.jsonl"
+            write_jsonl(path, [claude_message("user", "test", project, "needle")])
+        report = self.fixture.run([self.fixture.project("current")], ["needle"], historical_projects=list(cases))
+        sessions = report["candidate_sessions"]
+        self.assertEqual({Path(s["project"]): Path(s["path"]).parent.name for s in sessions}, cases)
+
+    def test_shared_pin_requires_consistent_native_ownership_and_keeps_old_layouts(self) -> None:
+        parent = self.fixture.project("proj_one")
+        child = self.fixture.project("nested", parent)
+        other = self.fixture.project("proj_one-other")
+        self.fixture.claude_session(parent, "derived", parent, user="needle")
+        store = self.fixture.claude_home / "projects"
+        legacy = store / str(parent).replace("/", "-")
+        write_jsonl(legacy / "legacy.jsonl", [claude_message("user", "legacy", parent, "needle")])
+        pin = store / "work_1"
+        no_cwd = claude_message("user", "no-cwd", parent, f"needle {parent}")
+        del no_cwd["cwd"]
+        write_jsonl(pin / "no-cwd.jsonl", [no_cwd])
+        write_jsonl(pin / "history.jsonl", [{**no_cwd, "sessionId": "history"}])
+        write_jsonl(pin / "cwd.jsonl", [claude_message("user", "cwd", child / "src", "needle")])
+        write_jsonl(pin / "foreign.jsonl", [claude_message("user", "foreign", other, f"needle {parent}")])
+        write_jsonl(pin / "conflict.jsonl", [claude_message("user", "conflict", parent, "needle")])
+        write_jsonl(pin / "mixed.jsonl", [claude_message("user", "mixed", parent, "needle"), {"cwd": str(other)}])
+        (pin / "symlink.jsonl").symlink_to(pin / "cwd.jsonl")
+        self.fixture.history(
+            [
+                {"project": str(parent), "sessionId": "history", "display": "needle"},
+                {"project": str(child), "sessionId": "conflict", "display": "needle"},
+            ]
+        )
+        report = self.fixture.run([parent, child], ["needle"], env_updates={"CLAUDE_CODE_PROJECT_DIR_NAME": pin.name})
+        sessions = {Path(s["path"]).stem: s["ownership"] for s in report["candidate_sessions"]}
+        self.assertEqual(set(sessions), {"derived", "legacy", "history", "cwd"})
+        self.assertEqual(sessions["history"]["matched_via"], "history.project")
+        self.assertEqual(sessions["history"]["project"], str(parent))
+        self.assertEqual(sessions["cwd"]["matched_via"], "transcript.cwd")
+        self.assertEqual(sessions["cwd"]["project"], str(child))
+
+    def test_pin_cannot_use_derived_name_as_evidence_or_escape_the_store(self) -> None:
+        current = self.fixture.project("current")
+        project = Path("/shared")
+        store = self.fixture.claude_home / "projects"
+        pin = store / encode_claude_project(project)
+        record = claude_message("user", "empty", project, "needle")
+        del record["cwd"]
+        write_jsonl(pin / "empty.jsonl", [record])
+        names = [pin.name]
+        if (store / pin.name.upper()).exists():
+            names.append(pin.name.upper())
+        for name in names:
+            report = self.fixture.run(
+                [current], ["needle"], historical_projects=[project], env_updates={"CLAUDE_CODE_PROJECT_DIR_NAME": name}
+            )
+            self.assertEqual(report["candidate_sessions"], [])
+        for name in ("../outside", "CoM0", "lpT9", "a" * 65, "work.dir"):
+            with self.subTest(name=name):
+                write_jsonl(store / name / "unwanted.jsonl", [claude_message("user", "unwanted", project, "needle")])
+                report = self.fixture.run(
+                    [current],
+                    ["needle"],
+                    historical_projects=[project],
+                    env_updates={"CLAUDE_CODE_PROJECT_DIR_NAME": name},
+                )
+                self.assertEqual([Path(s["path"]).stem for s in report["candidate_sessions"]], ["empty"])
 
     def test_conflicting_claude_ownership_is_ambiguous(self) -> None:
         project_a = self.fixture.project("claude-a")

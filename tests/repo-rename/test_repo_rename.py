@@ -67,6 +67,7 @@ class RepoRenameTests(unittest.TestCase):
             "PATH": f"{self.bin}:{os.environ['PATH']}",
         }
         self.env.pop("CLAUDE_CONFIG_DIR", None)
+        self.env.pop("CLAUDE_CODE_PROJECT_DIR_NAME", None)
         self.env.pop("CODEX_HOME", None)
         Path(self.env["HOME"]).mkdir()
 
@@ -688,6 +689,157 @@ class RepoRenameTests(unittest.TestCase):
         files = [codex / "config.toml"]
         with patch.dict(os.environ, {"PATH": f"{bad}:{os.environ['PATH']}"}):
             self.assertEqual(HELPER.prefilter(files, [codex], ((b"x", b"y"),)), files)
+
+    def test_claude_project_keys_use_utf16_and_signed_hash_of_full_path(self) -> None:
+        cases = {
+            "/a_é\U0001f680": "-a----",
+            "/" + "a" * 199: "-" + "a" * 199,
+            "/" + "a" * 200: "-" + "a" * 199 + "-b6ymvl",
+            "/" + "a" * 198 + "\U0001f680": "-" + "a" * 198 + "--b5wp72",
+            "/" + "X" * 199 + "-Y": "-" + "X" * 199 + "-kz7rv9",
+        }
+        for root, expected in cases.items():
+            with self.subTest(root=root):
+                self.assertEqual(HELPER.claude_project_name(Path(root)), expected)
+
+    def test_pin_requires_explicit_config_home_and_safe_name(self) -> None:
+        with patch.dict(os.environ, {"CLAUDE_CODE_PROJECT_DIR_NAME": "work"}, clear=True):
+            self.assertIsNone(HELPER.pinned_claude_project())
+            os.environ["CLAUDE_CONFIG_DIR"] = ""
+            self.assertIsNone(HELPER.pinned_claude_project())
+            os.environ["CLAUDE_CONFIG_DIR"] = str(self.root)
+            for name in ("", "a" * 65, "../work", ".work", "é", "cOn", "prn", "aux", "nul", "COM0", "lPt9"):
+                os.environ["CLAUDE_CODE_PROJECT_DIR_NAME"] = name
+                self.assertIsNone(HELPER.pinned_claude_project(), name)
+            for name in ("a" * 64, "COM10", "Work_1-2"):
+                os.environ["CLAUDE_CODE_PROJECT_DIR_NAME"] = name
+                self.assertEqual(HELPER.pinned_claude_project(), name)
+
+    def test_pinned_store_requires_native_cwd_and_stays_in_place(self) -> None:
+        old = self.repo.resolve()
+        home = self.root / "custom-claude"
+        self.env.update(CLAUDE_CONFIG_DIR=str(home), CLAUDE_CODE_PROJECT_DIR_NAME="work_1")
+        project = home / "projects/work_1"
+        project.mkdir(parents=True)
+        unrelated = project / "other.jsonl"
+        unrelated.write_text(json.dumps({"cwd": f"{old}-other", "message": {"cwd": str(old)}}))
+        outside = self.root / "outside.jsonl"
+        outside.write_text(json.dumps({"cwd": str(old)}))
+        (project / "symlink.jsonl").symlink_to(outside)
+        result = self.run_script("new-repo", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads(result.stdout)["mutations"][-1]["files"], [{"path": str(old / "README.md"), "occurrences": 1}]
+        )
+
+        transcript = project / "session.jsonl"
+        transcript.write_text('{"type":"queue-operation"}\n' + json.dumps({"cwd": str(old / "src")}))
+        unrelated.write_text(json.dumps({"cwd": f"{old}-other"}))
+        result = self.run_script("new-repo", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        preview = json.loads(result.stdout)
+        move = next(m for m in preview["mutations"] if m["kind"] == "claude-project-folder")
+        self.assertFalse(move["enabled"])
+        self.assertEqual(move["from"], str(project.resolve()))
+        self.assertEqual(move["to"], move["from"])
+        result = self.run_script("new-repo", "--apply", "--confirm", preview["confirmation_token"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads(transcript.read_text().splitlines()[-1])["cwd"], str(old.with_name("new-repo") / "src")
+        )
+        self.assertEqual(json.loads(unrelated.read_text())["cwd"], f"{old}-other")
+        self.assertEqual(json.loads(outside.read_text())["cwd"], str(old))
+
+    def test_claude_memory_nested_and_symlinked_files_do_not_activate_continuity(self) -> None:
+        old = str(self.repo.resolve())
+        project = Path(self.env["HOME"]) / ".claude/projects" / re.sub(r"[^A-Za-z0-9]", "-", old)
+        memory = project / "memory"
+        memory.mkdir(parents=True)
+        (memory / "MEMORY.md").write_text(old)
+        nested = memory / "nested.jsonl"
+        nested.write_text(json.dumps({"cwd": old}))
+        (project / "session.jsonl").symlink_to(nested)
+        result = self.run_script("new-repo", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        mutations = json.loads(result.stdout)["mutations"]
+        self.assertFalse(next(m for m in mutations if m["kind"] == "claude-project-folder")["enabled"])
+        self.assertEqual(mutations[-1]["files"], [{"path": str(self.repo.resolve() / "README.md"), "occurrences": 1}])
+
+    def test_foreign_only_derived_directory_neither_moves_nor_activates_continuity(self) -> None:
+        old = self.repo.resolve()
+        other = old.with_name("old_repo")
+        project = Path(self.env["HOME"]) / ".claude/projects" / re.sub(r"[^A-Za-z0-9]", "-", str(other))
+        project.mkdir(parents=True)
+        foreign = project / "other.jsonl"
+        original = json.dumps({"cwd": str(other), "message": str(old)})
+        foreign.write_text(original)
+        (project / "unknown.jsonl").write_text("{}")
+        result = self.run_script("new-repo", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        preview = json.loads(result.stdout)
+        self.assertFalse(preview["shared_claude_directory"])
+        self.assertFalse(next(m for m in preview["mutations"] if m["kind"] == "claude-project-folder")["enabled"])
+        result = self.run_script("new-repo", "--apply", "--confirm", preview["confirmation_token"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(foreign.read_text(), original)
+
+    def test_shared_derived_directory_stays_in_place_and_updates_matching_paths(self) -> None:
+        old = self.repo.resolve()
+        new = old.with_name("new-repo")
+        projects = Path(self.env["HOME"]) / ".claude/projects"
+        shared = projects / re.sub(r"[^A-Za-z0-9]", "-", str(old))
+        shared.mkdir(parents=True)
+        (projects / re.sub(r"[^A-Za-z0-9]", "-", str(new))).mkdir()
+        matching = shared / "matching.jsonl"
+        matching.write_text(json.dumps({"cwd": str(old / "src")}))
+        foreign = shared / "foreign.jsonl"
+        original = json.dumps({"cwd": str(old.with_name("old_repo"))})
+        foreign.write_text(original)
+        result = self.run_script("new-repo", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        preview = json.loads(result.stdout)
+        self.assertTrue(preview["shared_claude_directory"])
+        self.assertFalse(next(m for m in preview["mutations"] if m["kind"] == "claude-project-folder")["enabled"])
+        result = self.run_script("new-repo", "--apply", "--confirm", preview["confirmation_token"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(json.loads(result.stdout)["shared_claude_directory"])
+        self.assertEqual(json.loads(matching.read_text())["cwd"], str(new / "src"))
+        self.assertEqual(foreign.read_text(), original)
+
+    def test_only_derived_directories_can_move_without_cwd_evidence(self) -> None:
+        old = str(self.repo.resolve())
+        home = self.root / "custom-claude"
+        self.env["CLAUDE_CONFIG_DIR"] = str(home)
+        project = home / "projects" / re.sub(r"[^A-Za-z0-9]", "-", old)
+        project.mkdir(parents=True)
+        (project / "session.jsonl").write_text(json.dumps({"message": old}))
+        result = self.run_script("new-repo", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        mutations = json.loads(result.stdout)["mutations"]
+        self.assertTrue(next(m for m in mutations if m["kind"] == "claude-project-folder")["enabled"])
+        pin = home / "projects/work"
+        project.rename(pin)
+        self.env["CLAUDE_CODE_PROJECT_DIR_NAME"] = "work"
+        result = self.run_script("new-repo", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads(result.stdout)["mutations"][-1]["files"],
+            [{"path": str(self.repo.resolve() / "README.md"), "occurrences": 1}],
+        )
+
+    def test_equal_derived_key_updates_in_place_and_distinct_existing_key_blocks(self) -> None:
+        old = str(self.repo.resolve())
+        project = Path(self.env["HOME"]) / ".claude/projects" / re.sub(r"[^A-Za-z0-9]", "-", old)
+        project.mkdir(parents=True)
+        transcript = project / "session.jsonl"
+        transcript.write_text(json.dumps({"cwd": old}))
+        project.with_name(project.name.removesuffix("old-repo") + "new-repo").mkdir()
+        result = self.run_script("new-repo", "--dry-run")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("target Claude project directory exists", result.stderr)
+        result = self.run_script("old_repo", "--apply", "--confirm", "owner/old-repo->owner/old_repo")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(transcript.read_text())["cwd"], str((self.root / "old_repo").resolve()))
 
     def test_custom_claude_project_is_moved(self) -> None:
         claude = self.root / "custom-claude"

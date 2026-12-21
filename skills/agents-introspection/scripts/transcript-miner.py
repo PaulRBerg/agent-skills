@@ -22,10 +22,12 @@ from transcript_common import (
     THEME_PATTERNS,
     VERIFICATION_PATTERNS,
     SessionKind,
+    claude_project_keys,
     count_keywords,
     count_patterns,
     count_privacy_gaps,
     deduplicate_messages,
+    encode_claude_project,
     extract_record_channels,
     extract_session_lineage,
     extract_strings,
@@ -39,6 +41,7 @@ from transcript_common import (
     normalize_path,
     parse_jsonl_lines,
     parse_utc_timestamp,
+    pinned_claude_project,
     raw_prescan_eligible,
     read_codex_metadata_head,
     read_jsonl,
@@ -501,6 +504,8 @@ def codex_session_ids(metadata: list[Any], path: Path) -> set[str]:
 
 def load_claude_history(path: Path) -> dict[str, list[dict[str, str]]]:
     records: dict[str, list[dict[str, str]]] = defaultdict(list)
+    if path.is_symlink():
+        return records
     for item in read_jsonl(path):
         if not isinstance(item, dict):
             continue
@@ -511,7 +516,7 @@ def load_claude_history(path: Path) -> dict[str, list[dict[str, str]]]:
             continue
         records[session_id].append(
             {
-                "project": str(normalize_path(project)),
+                "project": project,
                 "display": display.strip() if isinstance(display, str) else "",
             }
         )
@@ -530,30 +535,37 @@ def mine_claude_sessions(
     include_excerpts: bool,
 ) -> list[SessionSummary]:
     directory_projects: dict[Path, set[Path]] = defaultdict(set)
+    store = claude_home / "projects"
+    if store.is_symlink():
+        return []
+    pinned = pinned_claude_project()
     for project in projects:
         for key in claude_project_keys(project):
-            project_dir = claude_home / "projects" / key
-            if project_dir.is_dir():
-                directory_projects[project_dir.resolve(strict=False)].add(project)
+            directory_projects[store / key].add(project)
+    pinned_dir = store / pinned if pinned else None
+    if pinned_dir and not pinned_dir.is_symlink() and pinned_dir.is_dir():
+        # A pinned directory supplies no ownership evidence, even if it matches a derived key.
+        directory_projects[pinned_dir] = set()
+    else:
+        pinned_dir = None
 
-    path_directory_projects: dict[Path, set[Path]] = defaultdict(set)
+    path_directory_projects: dict[Path, set[Path]] = {}
     for project_dir, possible_projects in directory_projects.items():
-        paths = list(project_dir.glob("*.jsonl"))
+        if project_dir.is_symlink() or not project_dir.is_dir():
+            continue
+        if pinned_dir and project_dir != pinned_dir and project_dir.samefile(pinned_dir):
+            continue  # Case-insensitive filesystems can expose the same pin under a derived name.
+        paths = [path for path in project_dir.glob("*.jsonl") if not path.is_symlink() and path.is_file()]
         if since is not None:
             paths = [
                 path
                 for path in paths
                 if not prune_if_stale(path, since, "claude_files_pruned", "claude_files_pruned_by_timestamp")
             ]
-        # Claude Code stores spilled tool output beside each transcript in <session-id>/tool-results/.
-        tool_result_files = sum(
-            1 for path in paths for result in (project_dir / path.stem / "tool-results").rglob("*") if result.is_file()
-        )
-        for project in possible_projects:
+        for project in possible_projects or projects:
             coverage[project]["claude_scanned"] += len(paths)
-            coverage[project]["claude_tool_result_files"] += tool_result_files
         for path in paths:
-            path_directory_projects[path.resolve(strict=False)].update(possible_projects)
+            path_directory_projects[path] = possible_projects
 
     sessions: list[SessionSummary] = []
     current_id = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
@@ -563,9 +575,12 @@ def mine_claude_sessions(
         history_records = history.get(session_id, [])
         ownership, ambiguous_projects = claude_ownership(metadata, directory_candidates, history_records, projects)
         if ownership is None:
-            mark_ambiguous(coverage, ambiguous_projects or directory_candidates)
+            mark_ambiguous(coverage, ambiguous_projects)
             continue
         owner = Path(ownership.project)
+        results = path.parent / path.stem / "tool-results"
+        if not results.parent.is_symlink() and not results.is_symlink():
+            coverage[owner]["claude_tool_result_files"] += sum(1 for result in results.rglob("*") if result.is_file())
         if current_id and session_id == current_id and not include_current:
             coverage[owner]["current_sessions_excluded"] += 1
             continue
@@ -602,38 +617,25 @@ def claude_ownership(
     history_records: list[dict[str, str]],
     projects: list[Path],
 ) -> tuple[Ownership | None, set[Path]]:
-    cwd_values: set[Path] = set()
-    for item in metadata:
-        if isinstance(item, dict):
-            cwd = item.get("cwd")
-            if isinstance(cwd, str) and cwd.strip():
-                cwd_values.add(normalize_path(cwd))
-    cwd_owners = {owner for cwd in cwd_values if (owner := most_specific_project(cwd, projects)) is not None}
-    history_paths = {normalize_path(record["project"]) for record in history_records}
-    history_owners = {
-        owner for project_path in history_paths if (owner := most_specific_project(project_path, projects)) is not None
-    }
-    evidence = [set(directory_candidates)]
-    if cwd_values:
-        evidence.append(cwd_owners)
-    if history_records:
-        evidence.append(history_owners)
-    implicated = set().union(*evidence)
-    if any(len(values) != 1 for values in evidence):
-        return None, implicated
-    owners = set().union(*evidence)
-    if len(owners) != 1:
-        return None, implicated
+    cwds = {item["cwd"] for item in metadata if isinstance(item, dict) and isinstance(item.get("cwd"), str)}
+    history = {record["project"] for record in history_records}
+    if any(not Path(value).is_absolute() or "\0" in value for value in cwds | history):
+        return None, directory_candidates
+    paths = {value: normalize_path(value) for value in cwds | history}
+    matches = {most_specific_project(path, projects) for path in paths.values()}
+    owners = directory_candidates | (matches - {None})
+    if None in matches or len(owners) != 1:
+        return None, owners
     owner = next(iter(owners))
-    if cwd_values:
-        cwd = min(cwd_values, key=str)
-        matched_via = "transcript.cwd+encoded-directory"
-    else:
-        cwd = owner
-        matched_via = "encoded-directory"
+    cwd = min((paths[value] for value in cwds), key=str, default=owner)
+    evidence = []
+    if cwds:
+        evidence.append("transcript.cwd")
+    if directory_candidates:
+        evidence.append("encoded-directory")
     if history_records:
-        matched_via += "+history.project"
-    return Ownership(matched_via, str(cwd), str(owner)), set()
+        evidence.append("history.project")
+    return Ownership("+".join(evidence), str(cwd), str(owner)), set()
 
 
 def claude_session_id(metadata: list[Any], path: Path) -> str:
@@ -865,18 +867,6 @@ def title_for_codex_path(path: Path, codex_index: dict[str, Any]) -> str | None:
 def claude_config_dir() -> Path:
     config_dir = os.environ.get("CLAUDE_CONFIG_DIR") or os.environ.get("CLAUDE_HOME") or "~/.claude"
     return Path(os.path.expanduser(config_dir)).resolve(strict=False)
-
-
-def claude_project_keys(project: Path) -> list[str]:
-    return list(dict.fromkeys([encode_claude_project(project), legacy_encode_claude_project(project)]))
-
-
-def encode_claude_project(project: Path) -> str:
-    return re.sub(r"[^A-Za-z0-9]", "-", str(project))
-
-
-def legacy_encode_claude_project(project: Path) -> str:
-    return str(project).replace("/", "-")
 
 
 def select_sessions(sessions: list[SessionSummary], max_sessions: int) -> list[SessionSummary]:

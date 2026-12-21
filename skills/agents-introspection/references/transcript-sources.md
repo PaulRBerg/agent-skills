@@ -11,7 +11,7 @@ Resolve paths once and reuse them:
 ```sh
 project_path="$(pwd -P)"
 home_dir="$(cd ~ && pwd -P)"
-claude_config_dir="${CLAUDE_CONFIG_DIR:-$home_dir/.claude}"
+claude_config_dir="${CLAUDE_CONFIG_DIR:-${CLAUDE_HOME:-$home_dir/.claude}}"
 codex_home="${CODEX_HOME:-$home_dir/.codex}"
 skill_dir="${AGENTS_INTROSPECTION_SKILL_DIR:-}"
 if [ -z "$skill_dir" ]; then
@@ -99,7 +99,8 @@ Source ownership is structural and precedes relevance scoring:
 - For Codex, the helper uses `session_meta.payload.cwd`. When that field is absent, the helper accepts sampled
   `turn_context.cwd` values only when all resolve under one requested project.
 - For Claude, the helper reconciles the encoded project directory, top-level transcript `cwd`, and
-  `history.jsonl.project` when a history record exists. The helper excludes conflicts rather than guessing.
+  `history.jsonl.project` when a history record exists. A pinned directory supplies no ownership evidence. The helper
+  excludes conflicts.
 - A cwd equal to or below multiple requested roots belongs to the longest, most-specific root. A transcript is emitted
   at most once, and project strings in messages, context, tool inputs, or tool outputs never establish ownership.
 
@@ -182,9 +183,9 @@ Add `--search-zip` so that `rg` also reads compressed Codex rollouts. With `-l`,
 match. The decompressor can then print a broken-pipe message, and `rg` can exit with status 2. The printed filenames
 remain valid. Use `-c` when you need a reliable exit status.
 
-For Claude, search the exact encoded project directory. For Codex, first select files whose source-native metadata
-establishes project ownership. Verify ownership before inspecting each match. Do not search unrelated projects or treat
-the miner's ranked session limit as complete coverage.
+For Claude, use the [project directories](#source-layouts) for the requested roots. For pinned Claude directories and
+Codex rollouts, first select files whose native metadata establishes project ownership. Verify ownership before
+inspecting each match. Do not search unrelated projects or treat the miner's ranked session limit as complete coverage.
 
 Inspect each matching file with the inspector first. If its sampled digest omits the match, decode only the matching
 records and the minimum adjacent context. Redact secrets before emitting text. When a parent identifies a relevant child
@@ -215,18 +216,22 @@ for diagnostics. Keep the same secret handling and external-disclosure boundary.
 
 ## Source Layouts
 
-Claude Code uses `CLAUDE_CONFIG_DIR` when set and otherwise defaults to `~/.claude`. Project transcripts normally live
-under:
+Claude Code stores [transcripts](https://code.claude.com/docs/en/sessions.md#where-transcripts-are-stored) under
+`<claude-config>/projects/<key>/*.jsonl`. Claude Code uses `CLAUDE_CONFIG_DIR` or defaults to `~/.claude`. For
+compatibility, the miner also checks `CLAUDE_HOME` before it uses the default.
 
-```text
-<claude-config>/projects/<absolute-path-with-nonalphanumerics-replaced-by-dashes>/
-```
+- Derive the key from the absolute path. Keep ASCII letters and digits. Replace each other UTF-16 code unit with `-`.
+  For keys longer than 200 units, Claude Code keeps the first 200 and appends `-` and a hash of the full path. The miner
+  also checks untruncated names and legacy names that replace only slashes with `-`.
+- With a nonempty `CLAUDE_CONFIG_DIR`, the miner also checks a valid `CLAUDE_CODE_PROJECT_DIR_NAME`. This pin accepts
+  1–64 ASCII letters, digits, hyphens, or underscores. Exclude Windows device names such as `CON` and `COM1`. The
+  directory can contain unrelated sessions. Require a top-level transcript `cwd` or a matching `history.jsonl` record
+  with a `project` path. Reject conflicts, even when the pinned name matches a derived key.
 
 The helper parses `<claude-config>/history.jsonl` once, indexing source-native `project`, `sessionId`, and user-authored
 `display` fields. History relevance preselects sessions before the helper samples their transcript bodies. Thus, an
 older relevant session remains discoverable behind any number of newer irrelevant files. For sessions without history
-records, the helper uses bounded head/tail transcript sampling. The helper also checks the legacy slash-only project
-encoding and excludes directory, cwd, or history disagreements.
+records, the helper uses bounded head/tail transcript sampling.
 
 Codex uses `CODEX_HOME`, defaulting to `~/.codex`:
 
@@ -246,8 +251,9 @@ JSON-aware inspection of the smallest relevant record range to keep retrieval bo
 Use this only when the helper is missing or fails. Preserve the same relevant-project and retrieval bounds, secret
 handling, and external-disclosure boundary.
 
-1. For Claude Code, compute the encoded directory from the exact absolute project path and inspect newest JSONL files
-   there.
+1. For Claude Code, check the [derived, legacy, and pinned directories](#source-layouts). Skip symlinks. For a long key,
+   use its first 200 units to locate candidates with a hash suffix. In shared directories or for prefix matches, verify
+   ownership from `cwd` or history before searching transcript content. Check the newest matching JSONL files first.
 2. For Codex, search unarchived transcript metadata for the exact absolute project path. Include compressed rollouts
    with `rg --search-zip`. Search archives only after the unarchived pass is insufficient.
 3. If exact matching is suspiciously empty, use the repository basename only to identify candidates. Then reject every

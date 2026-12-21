@@ -9,6 +9,9 @@ description:
 
 # Repo Rename
 
+CLI versions checked: Claude Code `2.1.353` and Codex CLI `0.179.0` for Claude project directories, Codex rollout
+metadata, and `codex resume -C`.
+
 If a slash or dollar invocation already added these instructions to the conversation, follow them directly. In that
 case, do not invoke this skill again through a skill tool.
 
@@ -24,8 +27,9 @@ Do not list replacement paths or per-file counts unless the user explicitly requ
 - If the repository has no Git remotes, rename only local state: the folder, continuity references, and repository
   content. The helper then skips the GitHub rename and the `origin` update. A repository with any remote still requires
   a valid GitHub context.
-- When the repository has an active Claude Code or Codex transcript, update literal old paths in `~/.claude/projects`,
-  `~/claude/projects` when present, and `~/.codex/config.toml`.
+- When the repository has an active Claude Code or Codex transcript, update literal old paths in
+  `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`, `~/claude/projects` when present, and
+  `${CODEX_HOME:-~/.codex}/config.toml`.
 - Treat Codex rollouts, archives, and SQLite state as read-only. Use active rollout metadata to find threads that can
   resume from the destination workspace.
 - Update absolute repository paths, exact name fields, whole-line repository names or headings, and GitHub URLs for the
@@ -44,8 +48,18 @@ Do not list replacement paths or per-file counts unless the user explicitly requ
 
 1. Resolve the source repository from the first of two path arguments, or from the current directory for a rename. Use
    the helper's preview to check the continuity scope.
-   - For Claude Code, the helper checks for a nonempty project directory under
-     `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`.
+   - For Claude Code, the helper requires a regular `*.jsonl` file directly inside the
+     [project directory](https://code.claude.com/docs/en/sessions.md#where-transcripts-are-stored). The helper skips
+     symlinks. Claude Code keeps ASCII letters and digits in the absolute path. It replaces each other UTF-16 code unit
+     with `-`. For names longer than 200 units, it keeps the first 200 and appends `-` and a hash of the full path.
+   - With a nonempty `CLAUDE_CONFIG_DIR`, a valid `CLAUDE_CODE_PROJECT_DIR_NAME` pins the directory. Otherwise the
+     helper uses the derived name. Different repositories can share a derived name, such as `foo-bar` and `foo_bar`.
+   - The helper checks top-level `cwd` values in the first 100 lines, up to 4 MiB per file. A transcript matches if its
+     working directories all resolve to the repository or its subdirectories. A pinned directory requires a match. A
+     derived directory also qualifies if no transcript supplies a `cwd`.
+   - The helper updates paths in place for pinned directories, identical derived names, and derived directories with
+     both matching and unrelated transcripts. If a different destination directory already exists for a move, the helper
+     stops.
    - For Codex, the helper reads `session_meta` from `.jsonl` and `.jsonl.zst` rollouts in
      `${CODEX_HOME:-~/.codex}/sessions`. The saved working directory must be the repository root or a subdirectory. The
      helper requires a valid thread ID.
@@ -85,7 +99,8 @@ Do not list replacement paths or per-file counts unless the user explicitly requ
    creation.
 
    Report the number of Codex thread IDs in `codex_resume`. Keep the IDs and their destination directories in the helper
-   output unless the user requests them.
+   output unless the user requests them. If `shared_claude_directory` is true, report that the helper will leave the
+   shared Claude directory in place.
 
 5. Pass the preview's exact token to the helper internally:
 
@@ -112,9 +127,13 @@ incomplete, stop and lead with `### ⛔ Rollback incomplete`, then report every 
 anything else. On success, use `### ✅ Repository renamed` and a surface/expected/verified table. Keep helper JSON,
 confirmation tokens, commands, paths, URLs, and rollback errors exact and undecorated.
 
+If `shared_claude_directory` is true, report that the helper kept sessions from multiple repositories in the original
+directory. Give the user `claude --resume <session-id>` to
+[resume by ID across project directories](https://code.claude.com/docs/en/sessions.md#resume-by-session-id-or-name).
+
 Report the number of Codex thread IDs in the apply result. A folder-filtered session list can still use the previous
 working directory. To resume a specific thread from the moved workspace, give the user the
 [Codex resume command](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-resume) in the form
-`codex resume -C '<destination-cwd>' '<thread-id>'`. Use the ID and its destination directory from `codex_resume`. If an
-ID has multiple destination directories, use the directory for the workspace the user wants to resume. Shell-quote both
-arguments and verify that the destination directory exists.
+`codex resume -C '<destination-cwd>' '<thread-id>'`. The explicit `-C` overrides `tui.resume_cwd`. Use the ID and its
+destination directory from `codex_resume`. If an ID has multiple destination directories, use the directory for the
+workspace the user wants to resume. Shell-quote both arguments and verify that the destination directory exists.
