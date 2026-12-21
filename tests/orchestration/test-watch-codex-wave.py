@@ -303,6 +303,28 @@ class WatchCodexWaveTests(unittest.TestCase):
                 },
                 {"type": "collab_tool_call", "tool": "spawn_agent", "status": "completed"},
             ),
+            "tool_call": (
+                {"type": "item.started", "item": {"type": "tool_call", "tool": "private tool"}},
+                {"type": "tool_call"},
+            ),
+            "function_call_output": (
+                {
+                    "type": "item.completed",
+                    "item": {"type": "function_call_output", "name": "private function"},
+                },
+                {"type": "function_call_output"},
+            ),
+            "hook_prompt": (
+                {"type": "item.started", "item": {"type": "hook_prompt", "id": "private hook id"}},
+                {"type": "hook_prompt"},
+            ),
+            "sub_agent_activity": (
+                {
+                    "type": "item.completed",
+                    "item": {"type": "sub_agent_activity", "kind": "completed", "id": "private item id"},
+                },
+                {"type": "sub_agent_activity"},
+            ),
             "web_search": (
                 {"type": "item.completed", "item": {"type": "web_search", "query": "private query"}},
                 {"type": "web_search"},

@@ -25,11 +25,12 @@ Codex emits one JSON object per line. Each has a top-level `type`
 | `item.started` / `item.updated` / `item.completed` | Work items. `item.type` identifies the activity                        |
 | `error`                                            | Unrecoverable stream error. The wrapper still owns settlement          |
 
-Item types in Codex CLI 0.156.1: `agent_message` (assistant text), `reasoning`, `command_execution` (has `command` and
-`status`), `file_change`, `mcp_tool_call`, `collab_tool_call`, `web_search`, `todo_list` (plan updates), and `error`
-(non-fatal item error)
-([0.156.1 event definitions](https://github.com/openai/codex/blob/rust-v0.156.1/codex-rs/exec/src/exec_events.rs)).
-Example:
+The
+[Codex CLI 0.179.0 event definitions](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec/src/exec_events.rs)
+specify these implementation item types: `agent_message` (assistant text), `reasoning`, `command_execution` (has
+`command` and `status`), `file_change`, `mcp_tool_call`, `collab_tool_call`, `web_search`, `todo_list` (plan updates),
+`error` (non-fatal item error), `tool_call`, `function_call_output`, `hook_prompt`, and `sub_agent_activity`. Treat
+these implementation details as version-specific. Example:
 
 ```json
 { "type": "item.completed", "item": { "id": "item_3", "type": "agent_message", "text": "Repo contains docs and sdk." } }
@@ -39,10 +40,10 @@ Example:
 
 The app-server protocol documents separate `model/safetyBuffering/updated` and `model/rerouted` notifications
 ([turn events](https://learn.chatgpt.com/docs/app-server#turn-events)), but they are not part of the documented
-`codex exec --json` event set. This distinction was verified against Codex CLI 0.156.1. Later versions may differ. Treat
-the forwarded event set as version-dependent, not guaranteed. Do not invent equivalent JSONL events or infer a safety
-check from silence. A quiet period may be ordinary work or transient buffering, and an independent server-side policy
-reroute may leave the responding model unknowable.
+`codex exec --json` event set. The tagged Codex CLI 0.179.0 event definitions also omit these notifications. Treat the
+forwarded event set as version-dependent, not guaranteed. Do not invent equivalent JSONL events or infer a safety check
+from silence. A quiet period may be ordinary work or transient buffering, and an independent server-side policy reroute
+may leave the responding model unknowable.
 
 In status digests, say `no recent activity` and keep watching until the wrapper sentinel or configured timeout. Do not
 cancel, retry, extend, downgrade to a suggested faster model, or relaunch because the stream is quiet. Preserve normal
@@ -93,7 +94,8 @@ TERM, the watcher emits `watcher.cancelled` with the settled counts and exits `1
 `watcher.digest.lastActivity` is deliberately privacy-minimal. It carries only `type` for messages, reasoning, web
 searches, todo lists, and item or stream errors. It carries `type` plus `status` for file changes. It carries `type`,
 `command`, and `status` for command execution. It carries `type`, `server`, `tool`, and `status` for MCP calls. It
-carries `type`, `tool`, and `status` for collaboration calls.
+carries `type`, `tool`, and `status` for collaboration calls. It also carries only `type` for `tool_call`,
+`function_call_output`, `hook_prompt`, and `sub_agent_activity` items.
 
 The watcher omits missing fields. Never include message or reasoning text, search queries, arguments, results, prompts,
 thread IDs, agent states, or error messages. Neither a stream `error` nor an item `error` settles an agent. Only the
