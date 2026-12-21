@@ -50,7 +50,8 @@ rules in addition to the steps below:
 - Read the table row when present and every source or component in the provenance record. Check all recorded upstream
   relationships, not only the first table URL. Preserve each relationship's mappings and merge boundary. Do not ask
   questions.
-- Edit only `skills/<name>/` and `.agents/skill-upstreams/<name>.md`.
+- Edit only `skills/<name>/`, `tests/<name>/`, and `.agents/skill-upstreams/<name>.md`.
+- Add or update regression tests in `tests/<name>/` when necessary. Run the affected tests required by `AGENTS.md`.
 - When a step requires a user decision or approval, make no repository edits. Return status `needs-decision` with each
   exact question. These steps include an ambiguous source, an unrecoverable base, a two-way baseline, a conflict in
   meaning, a file deletion, and a required edit outside the permitted paths.
