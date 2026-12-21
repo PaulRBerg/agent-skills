@@ -15,6 +15,8 @@ description:
 
 # GitHub Contribution Workflows
 
+CLI versions checked: Codex CLI `0.179.0` for `codex doctor --json` and current thread metadata.
+
 This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 
 Create or update GitHub contributions from repository evidence, using the matching workflow's templates, idempotency

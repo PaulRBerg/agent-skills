@@ -15,6 +15,8 @@ description:
 
 # Task Handoff
 
+CLI versions checked: Codex CLI `0.179.0` for `codex -C` and Plan mode.
+
 This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 
 If a slash or dollar invocation already added these instructions, follow them directly. In that case, do not invoke this

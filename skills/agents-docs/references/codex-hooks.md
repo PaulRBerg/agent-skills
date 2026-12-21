@@ -20,10 +20,12 @@ installed `codex --version` and generated schema.
 `--dangerously-bypass-hook-trust` bypasses hook trust for one Codex invocation. It does not grant persistent trust. Do
 not recommend it as a replacement for a narrowly authorized configuration update.
 
-## Local implementation notes: Codex CLI 0.163.0
+## Local implementation notes: Codex CLI 0.179.0
 
-Everything in this section was verified against `codex-cli 0.163.0`, its generated app-server JSON Schema, and a live
-stdio exchange. This verification does not promise the same behavior in older or newer versions.
+The protocol and config-write procedure below were checked against `codex-cli 0.179.0`, its generated app-server JSON
+Schema, and a live stdio exchange. The test used one synthetic user command hook in an isolated temporary home and
+working directory. It verified that the expected version prevents a stale write and that a fresh process reports the
+same hook hash with `trustStatus: trusted`. No hook ran. These observations apply to the tested version.
 
 Start the app-server over stdio and exchange JSONL. Send `initialize` and wait for its response. Then send the
 `initialized` notification before using the v2 methods below. When exact request or response shapes matter, generate a

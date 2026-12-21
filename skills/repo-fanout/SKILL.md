@@ -15,6 +15,9 @@ description:
 
 # Repo Fan-out
 
+CLI versions checked: Claude Code `2.1.353` and Codex CLI `0.179.0` for personal skill paths when a host omits a skill
+from its list.
+
 If a slash or dollar invocation already placed these instructions in the conversation, follow them directly. In that
 case, do not invoke this skill again through a skill tool.
 

@@ -10,6 +10,8 @@ description: Copy the active Claude Code or Codex CLI chat transcript path to th
 
 # Copy Transcript Path
 
+CLI versions checked: Claude Code `2.1.353` and Codex CLI `0.179.0` for session variables and transcript filenames.
+
 Copy the active chat's transcript path to the clipboard.
 
 This skill is coordination-exempt: skip the ai-coord gate for its declared work.

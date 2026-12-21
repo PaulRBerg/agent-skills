@@ -16,6 +16,8 @@ description:
 
 # Wrap Up
 
+CLI versions checked: Claude Code `2.1.353` and Codex CLI `0.179.0` for native agent listing and messaging.
+
 This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 
 If a slash or dollar invocation already added these instructions to the conversation, follow them directly. In that
