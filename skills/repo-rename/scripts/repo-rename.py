@@ -209,7 +209,9 @@ def continuity_paths() -> tuple[Path, Path]:
     )
 
 
-def codex_resume_cwds(sessions: Path, old_root: Path, new_root: Path) -> dict[str, list[str]]:
+def codex_resume_cwds(
+    sessions: Path, old_root: Path, new_root: Path, *, renamed_from: Path | None = None
+) -> dict[str, list[str]]:
     """Map metadata thread IDs to relocated workspace paths using only active rollout headers."""
     candidates: dict[str, set[str]] = {}
     for path in readable_files(sessions):
@@ -228,7 +230,10 @@ def codex_resume_cwds(sessions: Path, old_root: Path, new_root: Path) -> dict[st
             thread_id, cwd = payload.get("id"), payload.get("cwd")
             if not isinstance(thread_id, str) or not isinstance(cwd, str) or "\0" in cwd:
                 continue
-            relative = Path(os.path.normpath(cwd)).relative_to(old_root)
+            workspace = Path(os.path.normpath(cwd))
+            # A preceding rename leaves the original workspace in read-only rollout headers.
+            root = renamed_from if renamed_from is not None and workspace.is_relative_to(renamed_from) else old_root
+            relative = workspace.relative_to(root)
             candidates.setdefault(str(UUID(thread_id)), set()).add(str(new_root / relative))
         except OSError, EOFError, ValueError, RecursionError, zstd.ZstdError:
             continue
@@ -302,7 +307,13 @@ def collect_replacements(
     return sorted(replacements, key=lambda item: str(item.path))
 
 
-def preflight(new_name: str, destination: str | None = None, *, include_local_state: bool = False) -> dict[str, object]:
+def preflight(
+    new_name: str,
+    destination: str | None = None,
+    *,
+    include_local_state: bool = False,
+    renamed_from: Path | None = None,
+) -> dict[str, object]:
     source = Path(new_name).expanduser().resolve() if destination is not None else None
     if destination is None and (not new_name or new_name.startswith(".") or "/" in new_name):
         raise RenameError(f"invalid repo name: {new_name!r}")
@@ -310,6 +321,10 @@ def preflight(new_name: str, destination: str | None = None, *, include_local_st
     old_root = Path(run("git", "rev-parse", "--show-toplevel", cwd=source)).resolve()
     if source is not None and source != old_root:
         raise RenameError(f"source must be the repository root: {old_root}")
+    if renamed_from is not None and (
+        source is None or renamed_from.parent != old_root.parent or renamed_from.exists() or renamed_from.is_symlink()
+    ):
+        raise RenameError("--renamed-from requires a move and the absolute path of a vacated sibling directory")
     status = run("git", "status", "--short", cwd=old_root)
     if status:
         raise RenameError(f"working tree is not clean:\n{status}")
@@ -360,7 +375,8 @@ def preflight(new_name: str, destination: str | None = None, *, include_local_st
             new_remote = f"git@github.com:{owner}/{new_name}.git"
 
     if destination is not None:
-        token = f"move:{old_root}->{new_root}"
+        prior = f"{renamed_from}->" if renamed_from is not None else ""
+        token = f"move:{prior}{old_root}->{new_root}"
     claude_projects, codex_home = continuity_paths()
     pinned = pinned_claude_project()
     old_claude = claude_projects / (pinned or claude_project_name(old_root))
@@ -379,7 +395,7 @@ def preflight(new_name: str, destination: str | None = None, *, include_local_st
     if move_claude and (new_claude.exists() or new_claude.is_symlink()):
         raise RenameError(f"target Claude project directory exists: {new_claude}")
 
-    codex_resume = codex_resume_cwds(codex_home / "sessions", old_root, new_root)
+    codex_resume = codex_resume_cwds(codex_home / "sessions", old_root, new_root, renamed_from=renamed_from)
     replacements = collect_replacements(
         old_root,
         new_root,
@@ -596,13 +612,21 @@ def main() -> int:
     mode.add_argument("--apply", action="store_true")
     parser.add_argument("--confirm")
     parser.add_argument(
+        "--renamed-from", type=Path, help="also match Codex rollouts from the immediately preceding rename's old_root"
+    )
+    parser.add_argument(
         "--include-local-state",
         action="store_true",
         help="include explicitly authorized notes, dependencies, caches, and generated files",
     )
     args = parser.parse_args()
     try:
-        plan = preflight(args.new_name, args.destination, include_local_state=args.include_local_state)
+        plan = preflight(
+            args.new_name,
+            args.destination,
+            include_local_state=args.include_local_state,
+            renamed_from=args.renamed_from,
+        )
         if args.apply and args.confirm != plan["confirm"]:
             raise RenameError(f"--apply requires --confirm {plan['confirm']!r}")
         result = apply(plan) if args.apply else preview(plan)

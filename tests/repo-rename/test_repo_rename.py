@@ -474,6 +474,59 @@ class RepoRenameTests(unittest.TestCase):
         self.assertEqual(config.read_text(), f'project = "{new_root}"\nother = "old-repo"\n')
         self.assertEqual(session.read_bytes(), before)
 
+    def test_move_after_rename_preserves_codex_only_continuity(self) -> None:
+        original = self.repo.resolve()
+        destination = original / "new-repo"
+        subprocess.run(["git", "remote", "remove", "origin"], cwd=original, check=True)
+        codex = Path(self.env["HOME"]) / ".codex"
+        session = codex / "sessions" / "before.jsonl.zst"
+        (original / "src").mkdir()
+        before = self.write_rollout(session, original / "src")
+        config = codex / "config.toml"
+        config.write_text(f'project = "{original}"\n')
+        reference = Path(self.env["HOME"]) / ".claude" / "projects" / "other" / "session.jsonl"
+        reference.parent.mkdir(parents=True)
+        reference.write_text(json.dumps({"text": f"{original}/src"}))
+        result = self.run_script("new-repo", "--apply", "--confirm", "local:old-repo->new-repo")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.repo = Path(json.loads(result.stdout)["root"])
+        subprocess.run(["git", "commit", "-qam", "rename"], cwd=self.repo, check=True)
+        move = (str(self.repo), str(destination))
+        normal = json.loads(self.run_script(*move, "--dry-run").stdout)
+        self.assertEqual(normal["codex_resume"], {})
+        args = (*move, "--renamed-from", str(original))
+        preview = self.run_script(*args, "--dry-run")
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        plan = json.loads(preview.stdout)
+        self.assertEqual(plan["confirmation_token"], f"move:{original}->{self.repo}->{destination}")
+        expected = {THREAD_ID: [str(destination / "src")]}
+        self.assertEqual(plan["codex_resume"], expected)
+        self.assertEqual(self.run_script(*args, "--apply", "--confirm", normal["confirmation_token"]).returncode, 64)
+        self.assertEqual(config.read_text(), f'project = "{self.repo}"\n')
+        self.assertFalse(original.exists())
+        result = self.run_script(*args, "--apply", "--confirm", plan["confirmation_token"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["codex_resume"], expected)
+        self.assertEqual(config.read_text(), f'project = "{destination}"\n')
+        self.assertEqual(json.loads(reference.read_text())["text"], f"{destination}/src")
+        self.assertEqual(session.read_bytes(), before)
+
+    def test_renamed_from_requires_a_move_and_a_vacated_sibling(self) -> None:
+        root = self.repo.resolve().parent
+        link = root / "dangling"
+        link.symlink_to(root / "absent")
+        move = (str(self.repo), str(root / "work" / self.repo.name))
+        for args, previous in [
+            (("new-repo",), root / "before"),
+            (move, root / "bin"),
+            (move, link),
+            (move, root / "elsewhere" / "before"),
+        ]:
+            with self.subTest(previous=previous):
+                result = self.run_script(*args, "--renamed-from", str(previous), "--dry-run")
+                self.assertEqual(result.returncode, 64)
+                self.assertIn("--renamed-from", result.stderr)
+
     def test_resume_reports_stable_ids_and_destination_cwds_for_same_name_move(self) -> None:
         sessions = Path(self.env["HOME"]) / ".codex" / "sessions"
         source = self.repo.resolve()

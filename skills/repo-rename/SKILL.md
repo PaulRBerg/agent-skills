@@ -86,6 +86,11 @@ Do not list replacement paths or per-file counts unless the user explicitly requ
    coverage. Same-name moves use `move:<absolute-source>-><absolute-destination>` tokens. Linked worktrees and external
    Git directories are unsupported.
 
+   If a rename reported Codex threads, use `--renamed-from <old_root>` only on the move immediately after that rename.
+   Pass the rename preview's absolute `old_root` to both the move preview and apply. That sibling path must still be
+   vacant. The helper also matches rollout headers at the original path. The token becomes
+   `move:<old_root>-><absolute-source>-><absolute-destination>`.
+
 3. If `--dry-run` was requested, summarize the preview as described below and stop. A successful dry run must not change
    the GitHub repo, remote, folder, config, transcripts, or repository files.
 
