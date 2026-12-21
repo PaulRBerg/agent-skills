@@ -60,8 +60,16 @@ async function browserFetch() {
   // PATHS already includes /sitemap.xml.
   const sitemaps = await Promise.all(sitemapPaths.slice(0, MAX_SITEMAP_FILES - 1).map((path) => read(path)));
   const listed = [files[1], ...sitemaps]
-    .filter((file) => file.status === 200 && /<urlset\b/i.test(file.body))
-    .flatMap((file) => [...file.body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((match) => onOrigin(match[1])));
+    .filter((file) => file.status === 200 && !file.challenged)
+    .flatMap(({ body, type }) => {
+      if (/<urlset\b/i.test(body)) return [...body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((match) => match[1]);
+      if (type !== "text/plain") return [];
+      return body
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => /^https?:\/\/\S+$/i.test(line) && URL.canParse(line));
+    })
+    .map(onOrigin);
   const pagePaths = [...new Set(listed.filter((path) => path && path !== "/"))].slice(0, MAX_SITEMAP_PAGES);
   const pages = await Promise.all(pagePaths.map((path) => read(path)));
   const markdown = await Promise.all(["/", ...pagePaths].map((path) => read(path, "text/markdown")));

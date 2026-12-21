@@ -59,6 +59,7 @@ const CHALLENGE_HEADERS = ["cf-mitigated", "x-vercel-mitigated"];
 type Status = "pass" | "warn" | "fail" | "info";
 type Check = { id: string; status: Status; detail: string };
 type Fetched = {
+  pathname: string;
   status: number;
   type: string;
   headers: Headers;
@@ -74,7 +75,7 @@ type Options = { target: string; pages: string[]; sample: number; timeout: numbe
 type Rule = { allow: boolean; path: string };
 type Group = { agents: string[]; rules: Rule[] };
 type Robots = { groups: Group[]; sitemaps: string[]; signals: string[] };
-type Sitemap = { entries: { loc: string; lastmod: boolean }[]; files: number; problems: string[]; partial: boolean };
+type Sitemap = { entries: { loc: string; lastmod?: boolean }[]; files: number; problems: string[]; partial: boolean };
 type PageFacts = {
   lang: string | null;
   titles: string[];
@@ -180,6 +181,7 @@ async function get(url: string | URL, accept = "text/html,application/xhtml+xml,
     const challenged = CHALLENGE_HEADERS.some((name) => response.headers.get(name)?.toLowerCase() === "challenge");
     if (challenged) challengedPaths.add(new URL(url).pathname);
     return {
+      pathname: new URL(response.url).pathname,
       status: response.status,
       type: type.trim().toLowerCase(),
       headers: response.headers,
@@ -354,8 +356,8 @@ async function loadSitemap(declared: string[]): Promise<Sitemap> {
   for (let attempts = 0; queue.length > 0 && attempts < MAX_SITEMAP_FILES; attempts++) {
     const location = queue.shift() ?? "";
     const url = onBase(location);
-    const file = url ? await get(url, "application/xml,text/xml,*/*;q=0.8") : null;
-    if (!file || file.status !== 200 || isHtml(file)) {
+    const file = url ? await get(url, "application/xml,text/xml,text/plain,*/*;q=0.8") : null;
+    if (!file || file.status !== 200 || file.challenged || isHtml(file)) {
       sitemap.problems.push(`${location}: ${describeResponse(file)}`);
       continue;
     }
@@ -368,6 +370,19 @@ async function loadSitemap(declared: string[]): Promise<Sitemap> {
         const loc = locations(block)[0];
         if (loc !== undefined) sitemap.entries.push({ loc, lastmod: /<lastmod>/i.test(block) });
       }
+    } else if (file.type === "text/plain") {
+      const lines = file.body.split("\n");
+      if (file.truncated) lines.pop();
+      let invalid = 0;
+      for (const line of lines) {
+        const loc = line.trim();
+        if (!loc) continue;
+        if (/\s/.test(loc) || !httpUrl(loc)) invalid++;
+        else sitemap.entries.push({ loc });
+      }
+      if (invalid) sitemap.problems.push(`${location}: ${plural(invalid, "invalid text sitemap line")}`);
+      else if (!file.body.trim()) sitemap.problems.push(`${location}: empty text sitemap`);
+      if (!file.pathname.endsWith(".txt")) sitemap.problems.push(`${location}: text sitemap URL should end in .txt`);
     } else sitemap.problems.push(`${location}: no <urlset> or <sitemapindex> element`);
   }
   if (queue.length) sitemap.problems.push(`stopped at the ${MAX_SITEMAP_FILES}-file sitemap limit`);
@@ -400,10 +415,13 @@ function sitemapChecks(sitemap: Sitemap): Check[] {
   else if (origin.origin !== base.origin && !isLoopback(base.hostname)) {
     checks.push(check("sitemap.origin", "warn", `entries use ${list}, not the probed origin ${base.origin}`));
   } else checks.push(check("sitemap.origin", "pass", list));
-  const dated = entries.filter((entry) => entry.lastmod).length;
-  checks.push(
-    check("sitemap.lastmod", dated === entries.length ? "pass" : "warn", `${dated}/${entries.length} have <lastmod>`),
-  );
+  const xml = entries.filter((entry) => entry.lastmod !== undefined);
+  if (xml.length) {
+    const dated = xml.filter((entry) => entry.lastmod).length;
+    checks.push(
+      check("sitemap.lastmod", dated === xml.length ? "pass" : "warn", `${dated}/${xml.length} have <lastmod>`),
+    );
+  }
   return checks;
 }
 

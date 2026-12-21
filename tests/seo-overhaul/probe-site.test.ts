@@ -422,6 +422,40 @@ test("a bot challenge is reported, and the checks that read it are not judged as
   expect(detail(page?.checks ?? [], "page.status")).toBe("status 429, type text/html, bot challenge");
 });
 
+test("the probe and browser sample text sitemaps without treating them as undated XML", async () => {
+  let route = "/catalog.txt";
+  let body = "https://fixture.example/first\r\nhttps://fixture.example/colțare?q=2\r\n";
+  const server = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/robots.txt") return text(`User-agent: *\nSitemap: ${route}\n`);
+      if (pathname === route) return text(body);
+      return text("<title>Fixture</title>", "text/html");
+    },
+  });
+  try {
+    const { report } = await probe(server.url.href);
+    expect(statuses(report.site)).toMatchObject({ "sitemap.valid": "pass", "sitemap.origin": "pass" });
+    expect(statuses(report.site)["sitemap.lastmod"]).toBeUndefined();
+    const paths = ["/", "/first", "/col%C8%9Bare?q=2"];
+    expect(report.pages.map(({ url }) => url)).toEqual(paths.map((path) => server.url.origin + path));
+
+    route = "/catalog";
+    body += "/relative\nnot a URL\n";
+    const mixed = await probe(server.url.href);
+    expect(statuses(mixed.report.site)["sitemap.valid"]).toBe("warn");
+    expect(detail(mixed.report.site, "sitemap.valid")).toContain(".txt");
+    expect(detail(mixed.report.site, "sitemap.valid")).toContain("2 invalid");
+    expect(mixed.report.pages).toHaveLength(3);
+    const run = new Function("fetch", "location", `return (${snippet})();`);
+    const result = await run(fetch, server.url);
+    expect(result.markdown.map((row: { path: string }) => row.path)).toEqual(paths);
+  } finally {
+    server.stop(true);
+  }
+});
+
 test("the browser snippet reads the challenged paths through the page's own fetch", async () => {
   // In a browser that passed the challenge, the same deployment answers every unknown path with the home document.
   const shell = "<!doctype html><html><head><title>Shell</title></head><body></body></html>";
