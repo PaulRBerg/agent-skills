@@ -9,7 +9,7 @@ description:
 
 # Repo Rename
 
-CLI versions checked: Claude Code `2.1.353` and Codex CLI `0.179.0` for Claude project directories, Codex rollout
+CLI versions checked: Claude Code `2.1.355` and Codex CLI `0.179.0` for Claude project directories, Codex rollout
 metadata, and `codex resume -C`.
 
 If a slash or dollar invocation already added these instructions to the conversation, follow them directly. In that
