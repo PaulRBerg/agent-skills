@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.1] - 2026-12-23
+
+### Fixed
+
+- Fix `--wait` running until its timeout when sessions wait on each other: the latest expansion now ends at once and names the scopes to release ([`b2fb903`](https://github.com/PaulRBerg/agent-skills/commit/b2fb9039b5e27c2f63c753499f77e053beab6649))
+- Fix `READY` omitting the stale-dirt advisory when the background waker promoted the work first ([`b2fb903`](https://github.com/PaulRBerg/agent-skills/commit/b2fb9039b5e27c2f63c753499f77e053beab6649))
+- Fix the `--wait` stale-dirt advisory omitting deleted files after such a promotion ([`b2fb903`](https://github.com/PaulRBerg/agent-skills/commit/b2fb9039b5e27c2f63c753499f77e053beab6649))
+
 ## [1.2.0] - 2026-12-23
 
 ### Changed
@@ -109,6 +117,7 @@
 
 _First release._
 
+[1.2.1]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.2.1
 [1.2.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.2.0
 [1.1.4]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.4
 [1.1.3]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.3
