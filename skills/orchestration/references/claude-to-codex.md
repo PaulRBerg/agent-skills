@@ -111,8 +111,8 @@ wakes the session. In that case, apply the shared wake handling and never end th
 reconciliation, required polish, and commit. The parent claim authorizes each delegate's assigned writes and is not a
 conflict.
 
-One work item per session requires the full union at the start. When follow-on work expands the scope, resubmit
-`ai-coord start` with the complete updated scope union, as the shared Failure Classification requires.
+One work item per session requires the full union at the start. When follow-on work expands the scope, add the new paths
+with `ai-coord extend --wait`, as the shared Failure Classification requires.
 
 For every agent, create separate per-agent artifact paths ending in `<agent-id>.progress.jsonl`,
 `<agent-id>.result.json`, and `<agent-id>.stderr.log` under `${TMPDIR:-/tmp}`. Convert its configured whole-minute
@@ -148,8 +148,8 @@ turn. Pass the same `--coord-identity` on every fresh or resumed implementation 
 Research launches omit it because read-only agents make no writes and remain separately visible.
 
 Delegates launched with `--coord-identity` share the orchestrating session's coordination identity. The guard rejects a
-delegate's `ai-coord draft`, `ai-coord start`, `ai-coord bundle draft`, `ai-coord bundle start`, `ai-coord wait`, or
-`ai-coord done` with exit 64 and
+delegate's `ai-coord draft`, `ai-coord start`, `ai-coord extend`, `ai-coord release`, `ai-coord bundle draft`,
+`ai-coord bundle start`, `ai-coord wait`, or `ai-coord done` with exit 64 and
 `lifecycle commands are not allowed from a delegate of <client>/<session>; the parent's claim covers this work`. Every
 implementation prompt must state the shared lifecycle prohibition and permitted `ai-coord` commands explicitly.
 

@@ -86,8 +86,8 @@ each brief. Do not add artificial timeout budgets. The harness owns native agent
 
 The ai-coord session that performs writes owns the claim. Native Codex subagents inherit the parent session identity, so
 the parent owns the coordination claim for every delegated write scope. When the guard recognizes the delegate, it
-rejects `ai-coord draft`, `ai-coord start`, `ai-coord bundle draft`, `ai-coord bundle start`, `ai-coord wait`, or
-`ai-coord done` with exit 64 and
+rejects `ai-coord draft`, `ai-coord start`, `ai-coord extend`, `ai-coord release`, `ai-coord bundle draft`,
+`ai-coord bundle start`, `ai-coord wait`, or `ai-coord done` with exit 64 and
 `lifecycle commands are not allowed from a delegate of <client>/<session>; the parent's claim covers this work`. Every
 worker prompt must forbid those lifecycle commands and permit only `ai-coord status`, `ai-coord touched`,
 `ai-coord inbox`, `ai-coord msg`, and `ai-coord finding`. Include this fact in every worker prompt so the parent's claim

@@ -324,8 +324,10 @@ not start dependents or polish, and do not silently take over implementation.
 - A `status: blocked` result identifying a related in-repository fix or evidence change outside the worker's scope that
   is necessary for the requested outcome is follow-on work under the Contract's scope-expansion authority. It does not
   require fresh authorization. Let already-started independent agents finish. Gate dependents. Extend the manifest with
-  the smallest sufficient scope. Resubmit `ai-coord start` with the complete updated scope union. A `start` that lists
-  only the new paths replaces the existing claim and leaves running agents unclaimed.
+  the smallest sufficient scope. Add the new paths to the held claim with `ai-coord extend --wait '<path>'...`, and
+  require `READY`. Do not use `ai-coord start` for this. A `start` that lists only the new paths replaces the existing
+  claim and leaves running agents unclaimed. `extend` cannot add a repository. For a new Git root, resubmit
+  `ai-coord bundle start` with the complete updated scope union.
 
   Launch a new or reused implementation agent. Repeat until the outcome is complete or a genuine authorization boundary
   is reached.
