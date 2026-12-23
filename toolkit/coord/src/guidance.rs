@@ -89,6 +89,39 @@ pub(crate) fn outcome_guidance(outcome: &Outcome, client: Option<Client>, next: 
     }
 }
 
+/// Guidance for the commands that can wait with `--wait`. Paths are relative only when they resolve
+/// against `cwd`.
+pub(crate) fn acquire_guidance(outcome: &Outcome, cwd: &Path, client: Option<Client>, next: NextAttempt) -> String {
+    let Some(deadlock) = &outcome.deadlock else {
+        return outcome_guidance(outcome, client, next);
+    };
+    let display = |repo_root: &str, path: &str| {
+        if Path::new(repo_root) == cwd { path.to_owned() } else { qualify_path(repo_root, path) }
+    };
+    let held = deadlock
+        .held
+        .iter()
+        .flat_map(|claim| claim.scopes.iter().map(|scope| display(&claim.repo_root, &scope.path)))
+        .collect::<Vec<_>>();
+    let uncommitted = deadlock.uncommitted.iter().map(|(repo_root, path)| display(repo_root, path));
+    let kept = held.iter().cloned().chain(uncommitted).collect::<Vec<_>>();
+    let retry = next.instruction();
+    let step = if held.is_empty() {
+        format!(", then {retry}")
+    } else if deadlock.whole_claim {
+        let start = if deadlock.held.len() > 1 { "bundle start" } else { "start" };
+        format!(", then join the queue with `ai-coord done` and `ai-coord {start}` with the full scope")
+    } else {
+        format!(", run `{}`, then {retry}", scope_command("release", None, &[], None, &held))
+    };
+    format!(
+        "ai-coord: The old edit scope remains active, but waiting cannot grant this expansion while {} in turn {} for {}; commit your changes there{step}.",
+        deadlock.waiters.join(", "),
+        if deadlock.waiters.len() == 1 { "waits" } else { "wait" },
+        kept.join(", ")
+    )
+}
+
 /// Resolve the client used only to pick guidance wording. A resolution error
 /// (for example a transient ledger error) must never turn a printed outcome's
 /// exit code into a generic error exit, so it falls back to the non-Claude
@@ -178,6 +211,7 @@ pub(crate) fn drop_hint(outcome: &Outcome, cwd: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::{ClaimScopes, Deadlock, Scope, ScopeKind};
 
     #[test]
     fn wait_ready_still_requires_a_fresh_matching_start() {
@@ -249,6 +283,39 @@ mod tests {
             "{guidance}"
         );
         assert!(guidance.contains("`ai-coord wait` does not recheck a pending expansion"), "{guidance}");
+    }
+
+    #[test]
+    fn deadlock_guidance_names_the_command_that_frees_the_waiting_session() {
+        let guidance = |held: &[&str], uncommitted: &[&str], whole_claim| {
+            let scope = |path: &&str| Scope { path: (*path).to_owned(), kind: ScopeKind::Exact };
+            let mut refused = Outcome::new(OutcomeKind::Active, 3, "update-blocked:peer");
+            refused.deadlock = Some(Box::new(Deadlock {
+                waiters: vec!["peer".to_owned()],
+                held: vec![ClaimScopes { repo_root: "/repo".to_owned(), scopes: held.iter().map(scope).collect() }],
+                uncommitted: uncommitted.iter().map(|path| ("/repo".to_owned(), (*path).to_owned())).collect(),
+                whole_claim,
+            }));
+            ["/repo", "/repo/src"].map(|cwd| acquire_guidance(&refused, Path::new(cwd), None, NextAttempt::Rerun))
+        };
+        let retry = "then re-run the same command with `--wait`.";
+
+        let [at_root, beneath] = guidance(&["a.rs", "it's.rs"], &[], false);
+        assert!(at_root.contains("while peer in turn waits for a.rs, it's.rs; commit your changes there"), "{at_root}");
+        assert!(at_root.ends_with(&format!("run `ai-coord release 'a.rs' 'it'\"'\"'s.rs'`, {retry}")), "{at_root}");
+        assert!(beneath.contains("run `ai-coord release '/repo/a.rs'"), "{beneath}");
+
+        // `release` refuses to give back a whole claim, and there is nothing to release for old dirt.
+        let [whole, _] = guidance(&["a.rs"], &[], true);
+        assert!(
+            whole.ends_with("join the queue with `ai-coord done` and `ai-coord start` with the full scope."),
+            "{whole}"
+        );
+        let [dirt, _] = guidance(&[], &["old.rs"], false);
+        assert!(dirt.ends_with(&format!("waits for old.rs; commit your changes there, {retry}")), "{dirt}");
+        for sentence in [at_root, beneath, whole, dirt] {
+            assert!(sentence.starts_with("ai-coord: ") && !sentence.contains('\n'), "{sentence}");
+        }
     }
 
     #[test]

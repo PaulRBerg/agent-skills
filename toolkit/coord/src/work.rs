@@ -1,6 +1,7 @@
 //! Atomic work arbitration over provider, process, and Git evidence.
 
 mod bundle;
+mod deadlock;
 mod dirt;
 mod messages;
 mod soft;
@@ -15,13 +16,14 @@ use crate::{
     domain::{DroppedClaim, DroppedScopes, Identity, Scope, ScopeKind, WorkState},
     error::{AppError, Result},
     host::{
-        UNHASHABLE_BLOB_HASH, WorkClaimRequest, any_overlap, git_blob_hashes, git_dirty_paths, git_last_commit_times,
-        normalize_scopes, overlaps_outside_coverage, path_text, relevant_dirty, scopes_contain_path, scopes_cover,
+        WorkClaimRequest, any_overlap, git_blob_hashes, git_dirty_paths, git_last_commit_times, normalize_scopes,
+        overlaps_outside_coverage, path_text, relevant_dirty, scopes_contain_path, scopes_cover,
     },
     state::{BaselineRow, DirtObservationRow, ResidualOwnerRow, Store, WorkRow},
 };
 
 pub(crate) use bundle::{requests_from_work, stale_dirt_detail};
+pub(crate) use deadlock::find_deadlock;
 pub(crate) use dirt::{UnclaimedDirt, unclaimed_dirt};
 pub(crate) use messages::{MAX_MESSAGE_CHARS, ReleaseNotice};
 pub(crate) use soft::{is_idle_holder, overlapping_scopes, untouched_overlap};
@@ -284,11 +286,10 @@ fn benign_dirt_scopes(root: &Path) -> Vec<Scope> {
         .collect()
 }
 
+/// A path without a blob, such as a deleted file, keeps `UNHASHABLE_BLOB_HASH` as its OID, so that
+/// the recorded advisory stays complete.
 fn write_baselines(root: &Path, paths: &[String]) -> Vec<BaselineRow> {
-    git_blob_hashes(root, paths, true)
-        .into_iter()
-        .filter_map(|(path, oid)| (oid != UNHASHABLE_BLOB_HASH).then_some(BaselineRow { path, oid }))
-        .collect()
+    git_blob_hashes(root, paths, true).into_iter().map(|(path, oid)| BaselineRow { path, oid }).collect()
 }
 
 fn merge_baselines(current: &mut Vec<BaselineRow>, additional: Vec<BaselineRow>) {

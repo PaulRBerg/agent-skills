@@ -8,8 +8,8 @@ use crate::{
     domain::{Client, Identity, Outcome, OutcomeKind, ProcessLiveness, Scope, ScopeKind, WorkState, sanitize},
     error::{AppError, ErrorKind, Result},
     host::{
-        WorkClaimRequest, any_overlap, git_blob_hashes, git_dirty_paths, git_root, normalize_work_claim_bundle,
-        normalize_work_scopes, probe_confirms_self, process_sweep, relevant_dirty,
+        UNHASHABLE_BLOB_HASH, WorkClaimRequest, any_overlap, git_blob_hashes, git_dirty_paths, git_root,
+        normalize_work_claim_bundle, normalize_work_scopes, probe_confirms_self, process_sweep, relevant_dirty,
     },
     state::{
         BaselineRow, DraftClaimRow, DraftClaimUpdate, DraftOwner, DraftRow, EndedObservation, Store, TouchedPaths,
@@ -594,7 +594,10 @@ impl Coordinator {
             return Ok(Vec::new());
         };
         if work.claim(&repo_root).is_some() {
-            return store.baselines_in_repo(identity, &repo_root);
+            // A path without a blob has no baseline that a commit could exclude.
+            let mut baselines = store.baselines_in_repo(identity, &repo_root)?;
+            baselines.retain(|row| row.oid != UNHASHABLE_BLOB_HASH);
+            return Ok(baselines);
         }
         if work.claims.len() > 1 {
             return Err(AppError::operational(format!(

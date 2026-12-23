@@ -426,7 +426,7 @@ ai-coord extend --wait=120 'src/parser.rs'
 
 The command submits once and returns `READY`, incomplete coverage, failed inspection, and errors at once. Otherwise, it
 blocks until the deadline, which counts from the start of the command. Unlike `ai-coord wait`, its `READY` authorizes
-edits. That `READY` keeps the `stale-dirt` advisory, even when the background waker promoted the work first.
+edits.
 
 Queued work waits on its recorded row, as `ai-coord wait` does. The command never submits a queued request again,
 because each submission wakes the other waiters. After `TIMEOUT`, the work stays queued, and a repeated command with
@@ -437,10 +437,23 @@ A refused expansion of active work records nothing, so the command retries it:
 
 - Settling dirt: when the reported settle time ends.
 - `update-blocked`: when a work row of another session changes, and at least every 20 seconds. The generation counter is
-  not a trigger, because two sessions that wait on each other could then keep waking each other.
+  not a trigger, because it also changes for activity that frees no scope.
 
 On timeout, the result is the last `ACTIVE update-…`, and the old scope stays held. If the session's own work row
 changes or disappears, the command exits 3 with the transient retry error. It never recreates the work.
+
+A refused expansion can be part of a deadlock: the sessions that it waits for wait, directly or through other sessions,
+for its own session. Queued work and other `--wait` expansions count as waiting. In a deadlock, the command does not
+wait for its deadline. It returns the last `ACTIVE update-…` within about one second. The guidance names the waiting
+sessions, the paths that they need, and the `ai-coord release` command that gives those paths back. If they need the
+whole claim, the guidance names `done` and then `start` instead. Commit the changes in those paths first, because
+residual dirt keeps blocking the other sessions.
+
+If a cycle contains several `--wait` expansions, only the one that started last gives up. The others continue to wait.
+
+The ledger does not record a refused expansion. Instead, the command publishes its request in a locked file in the
+`expansion-waits` directory until it ends. The kernel drops the lock when a process dies. Therefore, a file without a
+lock is a leftover, and the next reader removes it.
 
 A message or recommendation that arrives during either wait causes one last arbitration. If that does not grant the
 scopes, the result is `MESSAGE`. Two kinds of notices never end the wait:
@@ -486,10 +499,15 @@ payload and observes only that root's queued row. There is no bundle waker: Clau
 Sessions whose hooks report plan mode are labeled `planning` in `status` and the dashboard, so peers can distinguish
 planning presence from active implementation work.
 
-When `READY` includes `stale-dirt:<paths>`, preserve those pre-existing hunks byte-for-byte. `ai-commit prepare` asks
-`ai-coord baseline` for these baselines and excludes their pre-existing portions automatically. `baseline` is a stable
-machine contract: zero or more `path<TAB>oid` records, with normalized repository-relative paths and empty output when
-no baselines exist.
+When `READY` includes `stale-dirt:<paths>`, preserve those pre-existing hunks byte-for-byte. Every `READY` from `start`,
+`bundle start`, and `extend` lists the stale dirt recorded for the whole active claim, up to 32 paths for a bundle. The
+list is the same when the background waker promoted the work first. It includes deleted files, although no baseline can
+exclude their deletion from a commit.
+
+`ai-commit prepare` asks `ai-coord baseline` for the recorded baselines and excludes their pre-existing portions
+automatically. `baseline` is a stable machine contract: zero or more `path<TAB>oid` records, with normalized
+repository-relative paths and empty output when no baselines exist. A path without a blob, such as a deleted file, has
+no `baseline` record. The ledger records it with the OID `<deleted-or-unhashable>`.
 
 A session that finishes with uncommitted dirt, narrows dirty paths out of its claim, or makes an observed post-tool
 write to a dirty path outside every active claim retains residual ownership. It reclaims that dirt immediately as its
@@ -819,7 +837,8 @@ subagents must voluntarily honor the rule above instead of relying on enforcemen
 
 State lives at `$XDG_STATE_HOME/ai-coord/state.db`, defaulting to `~/.local/state/ai-coord/state.db`. Set
 `AI_COORD_STATE_DIR` to isolate development and validation. The directory is mode `0700` and the database is mode
-`0600`. SQLite uses WAL, foreign keys, and atomic immediate transactions.
+`0600`. SQLite uses WAL, foreign keys, and atomic immediate transactions. The `expansion-waits` directory beside the
+database holds only the requests of running `--wait` commands.
 
 A fresh database uses internal schema v19 directly. ai-coord rejects any other nonzero schema, including v18, without
 migration, import, deletion, or replacement. The public `status --json` schema is v8. This is an isolated-state break

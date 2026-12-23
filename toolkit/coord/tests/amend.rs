@@ -1,11 +1,14 @@
 #![cfg(unix)]
 
-//! CLI coverage for `extend`, `release`, and the hint for scopes that a `start` leaves out.
+//! CLI coverage for `extend`, `release`, their mutual waits, and the hint for scopes that a `start`
+//! leaves out.
 
 use std::{
     fs,
     path::{Path, PathBuf},
-    process::{Command, Output},
+    process::{Command, Output, Stdio},
+    thread,
+    time::{Duration, Instant},
 };
 
 use rusqlite::Connection;
@@ -201,4 +204,36 @@ fn bundle_and_subdirectory_hints_use_absolute_paths() {
     let (_, _, stderr) = fixture.run(&["bundle", "start", "work", &kept, &c]);
     assert!(stderr.contains("re-run `ai-coord bundle start`"), "{stderr}");
     assert_eq!(suggested_command(&stderr), format!("'{b}'"));
+}
+
+#[test]
+fn of_two_processes_that_extend_into_each_other_one_gives_up_and_its_release_grants_the_other() {
+    let fixture = Fixture::new();
+    for (session, path) in [("owner", "a.rs"), ("peer", "b.rs")] {
+        let started = fixture.run_as("codex", session, &["start", session, path, &format!("src/{session}.rs")]);
+        assert_eq!(started.status.code(), Some(0));
+    }
+    let mut command = Command::new(BINARY);
+    fixture.configure(&mut command, "codex", "peer", &fixture.root);
+    let peer =
+        command.args(["extend", "--wait=60", "a.rs"]).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    let requests = fixture.temporary.path().join("state/expansion-waits");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while !fs::read_dir(&requests)
+        .is_ok_and(|mut entries| entries.any(|entry| entry.unwrap().path().extension().is_some()))
+    {
+        assert!(Instant::now() < deadline, "the peer never published its request");
+        thread::sleep(Duration::from_millis(20));
+    }
+
+    let (code, stdout, stderr) = fixture.run(&["extend", "--wait=60", "b.rs"]);
+
+    assert_eq!(code, Some(3), "{stderr}");
+    assert_eq!(stdout, "ACTIVE\tupdate-blocked:codex/peer\ta.rs\tsrc/owner.rs\n");
+    assert!(stderr.contains("while codex/peer in turn waits for a.rs"), "{stderr}");
+    let release = stderr.split('`').find(|part| part.starts_with("ai-coord release")).unwrap();
+    let (code, _, stderr) = fixture.paste(&fixture.root, release);
+    assert_eq!(code, Some(0), "{stderr}");
+    let (code, stdout, stderr) = streams(&peer.wait_with_output().unwrap());
+    assert_eq!((code, stdout.as_str()), (Some(0), "READY\tb.rs\tsrc/peer.rs\ta.rs\n"), "{stderr}");
 }

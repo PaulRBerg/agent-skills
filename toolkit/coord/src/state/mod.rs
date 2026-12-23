@@ -1,4 +1,5 @@
 mod model;
+mod pending_expansions;
 mod schema;
 mod store;
 mod store_communications;
@@ -11,6 +12,9 @@ mod store_triage;
 mod store_work;
 
 pub(crate) use model::*;
+pub(crate) use pending_expansions::PendingExpansion;
+#[cfg(test)]
+pub(crate) use pending_expansions::PublishedExpansion;
 pub(crate) use schema::SCHEMA_VERSION;
 #[cfg(test)]
 pub(crate) use store::MAX_INBOX_MESSAGES;

@@ -31,7 +31,9 @@ use crate::{
         FindingKind, FindingState, FindingSummary, Outcome, OutcomeKind, client_name, short_identity, terminal_field,
     },
     error::{AppError, ErrorKind, Result},
-    guidance::{NextAttempt, drop_hint, guidance_client, outcome_guidance, release_guidance, wait_guidance},
+    guidance::{
+        NextAttempt, acquire_guidance, drop_hint, guidance_client, outcome_guidance, release_guidance, wait_guidance,
+    },
     hooks::{
         config::{ConfigError, default_hook_path, inspect_hooks, link_default_hooks},
         runtime::{HookRuntime, noop_stdout},
@@ -173,7 +175,7 @@ fn execute(command: Command) -> Result<u8> {
                 eprintln!("{hint}");
             }
             let next = NextAttempt::after_start(arguments.draft.is_some());
-            eprintln!("{}", outcome_guidance(&outcome, guidance_client(&coordinator), next));
+            eprintln!("{}", acquire_guidance(&outcome, &cwd, guidance_client(&coordinator), next));
             Ok(outcome.code)
         }
         Command::Bundle(arguments) => {
@@ -219,7 +221,7 @@ fn execute(command: Command) -> Result<u8> {
                 }
                 // Claude's waker hook filter never matches `ai-coord bundle start`, so a
                 // bundle outcome always gets foreground guidance, regardless of client.
-                eprintln!("{}", outcome_guidance(&outcome, None, next));
+                eprintln!("{}", acquire_guidance(&outcome, &cwd, None, next));
             }
             Ok(outcome.code)
         }
@@ -235,7 +237,7 @@ fn execute(command: Command) -> Result<u8> {
                 arguments.wait.seconds,
             )?;
             println!("{}", outcome.line());
-            eprintln!("{}", outcome_guidance(&outcome, None, NextAttempt::Rerun));
+            eprintln!("{}", acquire_guidance(&outcome, &cwd, None, NextAttempt::Rerun));
             Ok(outcome.code)
         }
         Command::Release(arguments) => {

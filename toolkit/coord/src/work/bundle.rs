@@ -17,7 +17,7 @@ use super::{
 #[cfg(test)]
 use crate::state::WorkClaimRow;
 use crate::{
-    domain::{Identity, InventoryResult, Outcome, OutcomeKind, Scope, WorkState},
+    domain::{ClaimScopes, Identity, InventoryResult, Outcome, OutcomeKind, Scope, WorkState},
     error::{AppError, Result},
     host::{WorkClaimRequest, relevant_dirty, scopes_contain_path},
     state::{
@@ -331,8 +331,14 @@ impl WorkCoordinator<'_> {
                     )
                 };
                 if evaluations.iter().any(|evaluation| evaluation.reason.is_some()) {
-                    return blocked_outcome(&claims, &evaluations, transaction, Some((existing, qualified)))
-                        .map(ArbitrationStep::Complete);
+                    let mut refused = blocked_outcome(&claims, &evaluations, transaction, Some((existing, qualified)))?;
+                    refused.requested = claims
+                        .iter()
+                        .map(|claim| {
+                            Ok(ClaimScopes { repo_root: path_text(&claim.repo_root)?, scopes: claim.scopes.clone() })
+                        })
+                        .collect::<Result<_>>()?;
+                    return Ok(ArbitrationStep::Complete(refused));
                 }
                 let missing = missing_advisory_baselines(&claims, &evaluations, &attempted_baselines);
                 if !missing.is_empty() {
@@ -731,27 +737,12 @@ fn blocked_outcome(
                 paths.truncate(MAX_BUNDLE_CONFLICT_PATHS);
             }
             if active.is_some() {
-                Ok(Outcome {
-                    kind: OutcomeKind::Active,
-                    code: 3,
-                    detail: format!("update-blocked:{}", holders.join(",")),
-                    paths: old_paths,
-                    holders,
-                    broad_paths,
-                    settles_in: None,
-                    dropped: None,
-                })
+                let detail = format!("update-blocked:{}", holders.join(","));
+                let refused = Outcome::new(OutcomeKind::Active, 3, detail).with_paths(old_paths);
+                Ok(Outcome { holders, broad_paths, ..refused })
             } else {
-                Ok(Outcome {
-                    kind: OutcomeKind::Blocked,
-                    code: 3,
-                    detail: holders.join(","),
-                    paths,
-                    holders,
-                    broad_paths,
-                    settles_in: None,
-                    dropped: None,
-                })
+                let blocked = Outcome::new(OutcomeKind::Blocked, 3, holders.join(",")).with_paths(paths);
+                Ok(Outcome { holders, broad_paths, ..blocked })
             }
         }
         _ => unreachable!("unknown blocker reason"),

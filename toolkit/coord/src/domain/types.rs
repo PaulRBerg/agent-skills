@@ -87,6 +87,29 @@ pub(crate) struct Outcome {
     pub(crate) settles_in: Option<u64>,
     /// Held scopes that this submission stopped protecting; guidance only, never printed to stdout.
     pub(crate) dropped: Option<DroppedScopes>,
+    /// The claim vector of a refused expansion of active work, for `--wait`; never printed to stdout.
+    pub(crate) requested: Vec<ClaimScopes>,
+    /// Why waiting cannot grant a refused expansion; guidance only, never printed to stdout.
+    pub(crate) deadlock: Option<Box<Deadlock>>,
+}
+
+/// The scopes of one repository in a claim vector.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub(crate) struct ClaimScopes {
+    pub(crate) repo_root: String,
+    pub(crate) scopes: Vec<Scope>,
+}
+
+/// What this session keeps from sessions that its own refused expansion waits for.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Deadlock {
+    /// Display names of those sessions.
+    pub(crate) waiters: Vec<String>,
+    pub(crate) held: Vec<ClaimScopes>,
+    /// `(repository root, path)` of this session's residual dirt.
+    pub(crate) uncommitted: Vec<(String, String)>,
+    /// `held` is everything that this session holds.
+    pub(crate) whole_claim: bool,
 }
 
 /// Held scopes that a new claim vector no longer covers.
@@ -119,6 +142,8 @@ impl Outcome {
             broad_paths: Vec::new(),
             settles_in: None,
             dropped: None,
+            requested: Vec::new(),
+            deadlock: None,
         }
     }
 

@@ -115,7 +115,7 @@ fn create_private_dir(path: &Path) -> Result<()> {
     Ok(())
 }
 
-fn create_directory(path: &Path) -> Result<()> {
+pub(super) fn create_directory(path: &Path) -> Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::DirBuilderExt;

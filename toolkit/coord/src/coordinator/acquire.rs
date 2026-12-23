@@ -9,8 +9,8 @@ use std::{collections::HashSet, path::Path, time::Duration};
 use crate::{
     domain::{Identity, Outcome, OutcomeKind, WorkState},
     error::{AppError, ErrorKind, Result},
-    state::{Store, WorkRow},
-    work::{WorkCoordinator, WorkPin, stale_dirt_detail, work_paths},
+    state::{PendingExpansion, Store, WorkRow},
+    work::{WorkCoordinator, WorkPin, find_deadlock, stale_dirt_detail, work_paths},
 };
 
 use super::{
@@ -36,21 +36,30 @@ impl Coordinator {
         wait: Option<u64>,
         submit: impl Fn(Option<WorkPin>) -> Result<Outcome>,
     ) -> Result<Outcome> {
-        let Some(timeout_seconds) = wait else {
-            return submit(None);
+        let outcome = match wait {
+            Some(timeout_seconds) => self.submit_and_wait(identity, timeout_seconds, submit)?,
+            None => submit(None)?,
         };
+        self.with_recorded_advisory(identity, outcome)
+    }
+
+    fn submit_and_wait(
+        &self,
+        identity: &Identity,
+        timeout_seconds: u64,
+        submit: impl Fn(Option<WorkPin>) -> Result<Outcome>,
+    ) -> Result<Outcome> {
         let started = self.clock.monotonic();
         let before = self.before_submission(identity)?;
         let outcome = submit(None)?;
-        let outcome = if is_queued(&outcome) {
+        if is_queued(&outcome) {
             let window = WaitWindow { started, timeout_seconds, poll_seconds: POLL_SECONDS };
-            self.await_grant(identity, window, &before.notices)?
+            self.await_grant(identity, window, &before.notices)
         } else if is_refused_expansion(&outcome) {
-            self.await_expansion(identity, before, started + timeout_seconds as f64, outcome, submit)?
+            self.await_expansion(identity, before, started + timeout_seconds as f64, outcome, submit)
         } else {
-            outcome
-        };
-        self.with_recorded_advisory(identity, outcome)
+            Ok(outcome)
+        }
     }
 
     fn before_submission(&self, identity: &Identity) -> Result<Before> {
@@ -60,7 +69,7 @@ impl Coordinator {
         Ok(Before {
             work: store.work(identity)?.as_ref().map(WorkPin::of),
             notices: messages.chain(recommendations).collect(),
-            peers: peer_pins(&store, identity)?,
+            peers: peer_pins(&store.works()?, identity),
         })
     }
 
@@ -111,7 +120,8 @@ impl Coordinator {
         }
     }
 
-    /// Repeat a refused expansion when its blocker can have changed.
+    /// Repeat a refused expansion when its blocker can have changed. Give up when its blocker waits
+    /// for this session in turn.
     fn await_expansion(
         &self,
         identity: &Identity,
@@ -123,18 +133,30 @@ impl Coordinator {
         let Before { work: pin, notices: earlier, mut peers } = before;
         let pin = pin.ok_or_else(work_changed)?;
         let mut retry_at = self.clock.monotonic() + retry_seconds(&refused);
+        let expansion = PendingExpansion {
+            identity: identity.clone(),
+            since: self.clock.wall(),
+            claims: std::mem::take(&mut refused.requested),
+        };
+        // Publish before the first check, so that of two concurrent waits at least one sees the other.
+        let _published = self.store()?.publish_expansion(&expansion)?;
         loop {
             let mut store = self.store()?;
             let work = pinned_work(&store, identity, pin)?;
+            let all_work = store.works()?;
+            if let Some(deadlock) = find_deadlock(&store, &all_work, &expansion, &store.pending_expansions()?)? {
+                refused.deadlock = Some(Box::new(deadlock));
+                return Ok(refused);
+            }
             store.refresh_recommendations(self.clock.wall())?;
             let wake = WakeOn::NewNotice(&earlier);
             let notices = match wake.recommendations(&store, identity)? {
                 0 => wake.messages(&store, identity, &work)?.waking,
                 recommendations => recommendations,
             };
-            // The ledger generation also changes for activity that frees no scope, so two sessions
-            // that wait on each other could keep waking each other. Only peer work rows count.
-            let current_peers = peer_pins(&store, identity)?;
+            // The ledger generation also changes for activity that frees no scope, such as the retry
+            // of another blocked session. Only peer work rows count.
+            let current_peers = peer_pins(&all_work, identity);
             drop(store);
             let unblocked = refused.settles_in.is_none() && current_peers != peers;
             if notices > 0 || unblocked || self.clock.monotonic() >= retry_at {
@@ -164,14 +186,14 @@ impl Coordinator {
     }
 
     /// Another process of this session, such as the Claude waker, can promote the row before or
-    /// during this command. A READY that finds the row already active carries no stale-dirt
-    /// advisory, so restore it from the recorded baselines.
+    /// during this command, and then this submission finds nothing left to arbitrate. The recorded
+    /// baselines list the stale dirt of the whole claim in every case.
     fn with_recorded_advisory(&self, identity: &Identity, mut outcome: Outcome) -> Result<Outcome> {
-        if outcome.kind != OutcomeKind::Ready || !outcome.detail.is_empty() {
+        if outcome.kind != OutcomeKind::Ready {
             return Ok(outcome);
         }
         let store = self.store()?;
-        if let Some(work) = store.work(identity)? {
+        if let Some(work) = store.work(identity)?.filter(|work| work.state == WorkState::Active) {
             let qualified = work.claims.len() > 1;
             let mut advisory = Vec::new();
             for claim in &work.claims {
@@ -212,6 +234,6 @@ fn retry_seconds(refused: &Outcome) -> f64 {
     refused.settles_in.map_or(FULL_REFRESH_SECONDS, |seconds| seconds as f64)
 }
 
-fn peer_pins(store: &Store, identity: &Identity) -> Result<Vec<WorkPin>> {
-    Ok(store.works()?.iter().filter(|work| work.identity != *identity).map(WorkPin::of).collect())
+fn peer_pins(work: &[WorkRow], identity: &Identity) -> Vec<WorkPin> {
+    work.iter().filter(|work| work.identity != *identity).map(WorkPin::of).collect()
 }
