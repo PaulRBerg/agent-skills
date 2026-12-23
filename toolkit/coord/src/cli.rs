@@ -23,6 +23,16 @@ pub(crate) enum Command {
     Start(StartArgs),
     /// Coordinate one atomic work item spanning multiple Git repositories.
     Bundle(BundleArgs),
+    /// Add scopes to this session's active or queued work and keep the held ones.
+    ///
+    /// Return READY after acquiring the added PATHS. Relative paths resolve against the
+    /// current directory. Every path must be in a repository that the work already claims.
+    Extend(ExtendArgs),
+    /// Give back every held scope equal to or beneath each PATH and keep the rest.
+    ///
+    /// Release nothing when any PATH matches no held scope. Never split a recursive scope.
+    /// Use `done` to release the whole work item.
+    Release(ReleaseArgs),
     /// Return when queued work is ready or another wake event occurs.
     ///
     /// Messages, unknown coverage, work release, and timeout are
@@ -166,6 +176,22 @@ pub(crate) struct BundleStartArgs {
     pub(crate) label: Option<String>,
 
     #[arg(value_name = "ABSOLUTE_PATH", conflicts_with = "draft")]
+    pub(crate) paths: Vec<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct ExtendArgs {
+    /// Explicitly add a directory prefix; repeat for multiple directories.
+    #[arg(long = "recursive", value_name = "DIR")]
+    pub(crate) recursive_paths: Vec<PathBuf>,
+
+    #[arg(value_name = "PATH")]
+    pub(crate) paths: Vec<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct ReleaseArgs {
+    #[arg(value_name = "PATH", required = true)]
     pub(crate) paths: Vec<PathBuf>,
 }
 

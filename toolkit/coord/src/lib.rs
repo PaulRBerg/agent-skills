@@ -2,6 +2,7 @@ mod cli;
 mod coordinator;
 mod domain;
 mod error;
+mod guidance;
 mod hooks;
 mod host;
 mod recommendations;
@@ -27,10 +28,10 @@ use crate::{
     },
     coordinator::Coordinator,
     domain::{
-        Client, FindingKind, FindingState, FindingSummary, Outcome, OutcomeKind, client_name, short_identity,
-        terminal_field,
+        FindingKind, FindingState, FindingSummary, Outcome, OutcomeKind, client_name, short_identity, terminal_field,
     },
     error::{AppError, ErrorKind, Result},
+    guidance::{drop_hint, guidance_client, outcome_guidance, release_guidance, wait_guidance},
     hooks::{
         config::{ConfigError, default_hook_path, inspect_hooks, link_default_hooks},
         runtime::{HookRuntime, noop_stdout},
@@ -104,7 +105,7 @@ fn report_exit(result: Result<u8>) -> ExitCode {
 fn rendered_error(error: &AppError) -> String {
     if matches!(error.kind, ErrorKind::Retry | ErrorKind::WaitArbitrationRetry) {
         return format!(
-            "transient coordination race: {}\ninspect current coordination state with:\n  ai-coord status\n  ai-coord inbox\nthen retry the matching lifecycle command; only a fresh matching `ai-coord start` or `ai-coord bundle start` returning READY authorizes edits",
+            "transient coordination race: {}\ninspect current coordination state with:\n  ai-coord status\n  ai-coord inbox\nthen retry the matching lifecycle command; only a fresh matching `ai-coord start`, `ai-coord bundle start`, or `ai-coord extend` returning READY authorizes edits",
             error.message
         );
     }
@@ -165,6 +166,9 @@ fn execute(command: Command) -> Result<u8> {
                     outcome.broad_paths.join(", ")
                 );
             }
+            if let Some(hint) = drop_hint(&outcome, &std::env::current_dir()?) {
+                eprintln!("{hint}");
+            }
             eprintln!("{}", outcome_guidance(&outcome, guidance_client(&coordinator)));
             Ok(outcome.code)
         }
@@ -202,10 +206,29 @@ fn execute(command: Command) -> Result<u8> {
                         outcome.broad_paths.join(", ")
                     );
                 }
+                if let Some(hint) = drop_hint(&outcome, &std::env::current_dir()?) {
+                    eprintln!("{hint}");
+                }
                 // Claude's waker hook filter never matches `ai-coord bundle start`, so a
                 // bundle outcome always gets foreground guidance, regardless of client.
                 eprintln!("{}", outcome_guidance(&outcome, None));
             }
+            Ok(outcome.code)
+        }
+        // The waker hook filter matches neither `extend` nor `release`, so both always get
+        // foreground guidance, like `bundle start`.
+        Command::Extend(arguments) => {
+            let cwd = std::env::current_dir()?;
+            reject_positional_directory(&arguments.paths, &arguments.recursive_paths, "extend", None, None, &cwd)?;
+            let outcome = Coordinator::open_default()?.extend(&arguments.paths, &arguments.recursive_paths, &cwd)?;
+            println!("{}", outcome.line());
+            eprintln!("{}", outcome_guidance(&outcome, None));
+            Ok(outcome.code)
+        }
+        Command::Release(arguments) => {
+            let outcome = Coordinator::open_default()?.release(&arguments.paths, &std::env::current_dir()?)?;
+            println!("{}", outcome.line());
+            eprintln!("{}", release_guidance(&outcome));
             Ok(outcome.code)
         }
         Command::Wait(arguments) => {
@@ -382,64 +405,6 @@ fn execute(command: Command) -> Result<u8> {
     }
 }
 
-fn outcome_guidance(outcome: &Outcome, client: Option<Client>) -> String {
-    match outcome.kind {
-        OutcomeKind::Ready if outcome.detail.starts_with("stale-dirt:") =>
-            "ai-coord: Editing is authorized; preserve stale-dirt hunks byte-for-byte, and use `ai-coord baseline` as the commit exclusion fallback before `ai-coord done`.".to_owned(),
-        OutcomeKind::Ready =>
-            "ai-coord: Editing is authorized for the listed scopes; run `ai-coord done` when the work is complete.".to_owned(),
-        OutcomeKind::Blocked if client == Some(Client::Claude) =>
-            "ai-coord: No edit scope is owned; keep reading or planning only, use `ai-coord recommend send` when your planned replacement makes a holder's effort obsolete, and let the Claude waker wake this session when ownership may be available.".to_owned(),
-        OutcomeKind::Blocked =>
-            "ai-coord: No edit scope is owned; keep reading or planning only, use `ai-coord recommend send` when your planned replacement makes a holder's effort obsolete, then run `ai-coord wait` in the foreground.".to_owned(),
-        OutcomeKind::Unknown if outcome.detail == "coverage" =>
-            "ai-coord: Ownership cannot be established; do not edit, and after coverage recovers re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY.".to_owned(),
-        OutcomeKind::Unknown if outcome.detail.starts_with("dirty-settling:") =>
-            match client {
-                Some(Client::Claude) =>
-                    "ai-coord: Unattributed dirt is settling for at most about 90 seconds; do not edit or escalate it, and let the Claude waker re-arbitrate.".to_owned(),
-                _ =>
-                    "ai-coord: Unattributed dirt is settling for at most about 90 seconds; do not edit or escalate it, and run `ai-coord wait`.".to_owned(),
-            },
-        OutcomeKind::Active if outcome.detail.starts_with("update-unknown:dirty-settling:") => {
-            let window = outcome.settles_in.map_or_else(
-                || "for at most about 90 seconds".to_owned(),
-                |seconds| format!("in about {seconds} seconds (90 seconds after ai-coord first observed it)"),
-            );
-            format!(
-                "ai-coord: The old edit scope remains active; unattributed dirt in the requested expansion settles {window}, so edit only the listed scopes and re-run the same start after that; `ai-coord wait` does not recheck a pending expansion."
-            )
-        }
-        OutcomeKind::Active if outcome.detail.starts_with("update-blocked:") =>
-            "ai-coord: The old edit scope remains active and the blocked expansion is not queued, so `ai-coord wait` returns for the old scope without waiting for it; edit only the listed scopes, and when you need the expansion run `ai-coord done` and then the same start to queue the full scope (uncommitted edits keep residual ownership).".to_owned(),
-        OutcomeKind::Active =>
-            "ai-coord: The old edit scope remains active because the requested expansion failed; inspect the result before retrying.".to_owned(),
-        OutcomeKind::Message =>
-            "ai-coord: A message woke this wait; inspect `ai-coord inbox` and `ai-coord recommend list` in each claimed repository, then re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY to recheck ownership.".to_owned(),
-        OutcomeKind::Released | OutcomeKind::Timeout =>
-            "ai-coord: This wake did not grant an edit scope; inspect with `ai-coord status` and `ai-coord inbox`, then re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY.".to_owned(),
-        OutcomeKind::Done if !outcome.holders.is_empty() =>
-            "ai-coord: Coordination was released, but uncommitted dirt retains residual ownership until it is resolved.".to_owned(),
-        OutcomeKind::Done => "ai-coord: Coordination work is released.".to_owned(),
-        _ => "ai-coord: Inspect this outcome before continuing.".to_owned(),
-    }
-}
-
-/// Resolve the client used only to pick guidance wording. A resolution error
-/// (for example a transient ledger error) must never turn a printed outcome's
-/// exit code into a generic error exit, so it falls back to the non-Claude
-/// wording rather than propagating.
-fn guidance_client(coordinator: &Coordinator) -> Option<Client> {
-    coordinator.identity(false).ok().flatten().map(|value| value.client)
-}
-
-fn wait_guidance(outcome: &Outcome, client: Option<Client>) -> String {
-    if outcome.kind == OutcomeKind::Ready {
-        return "ai-coord: This wait recheck found the work ready but did not grant an edit scope; re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY.".to_owned();
-    }
-    outcome_guidance(outcome, client)
-}
-
 fn validate_scopes(
     files: &[PathBuf],
     recursive: &[PathBuf],
@@ -453,11 +418,9 @@ fn validate_scopes(
     let cwd = std::env::current_dir()?;
     let root =
         host::git_root(&cwd).ok_or_else(|| AppError::operational(format!("{operation} requires a Git worktree")))?;
-    if let Some((directory, command)) =
-        corrected_directory_command(files, recursive, operation, label, name, &cwd, &root)?
-    {
-        return Err(AppError::usage(format!("directory scope requires --recursive: {directory}\nre-run: {command}")));
-    }
+    host::normalize_scopes(files, &cwd, &root)?;
+    host::normalize_scopes(recursive, &cwd, &root)?;
+    reject_positional_directory(files, recursive, operation, Some(label), name, &cwd)?;
     if let Some((misordered_label, command)) =
         corrected_recursive_order(files, recursive, operation, label, name, &cwd, &root)?
     {
@@ -468,32 +431,36 @@ fn validate_scopes(
     host::normalize_work_scopes(files, recursive, &cwd, &root).map(|_| ())
 }
 
-fn corrected_directory_command(
+/// Reject a directory passed as an exact scope and print the caller's command with `--recursive`.
+/// The corrected paths keep the caller's spelling, so they still resolve against `cwd`.
+fn reject_positional_directory(
     files: &[PathBuf],
     recursive: &[PathBuf],
     operation: &str,
-    label: &str,
+    label: Option<&str>,
     name: Option<&str>,
     cwd: &Path,
-    root: &Path,
-) -> Result<Option<(String, String)>> {
-    let files = host::normalize_scopes(files, cwd, root)?;
-    let recursive = host::normalize_scopes(recursive, cwd, root)?;
-    let directories = files
-        .iter()
-        .filter(|path| {
-            let candidate = root.join(path);
-            !std::fs::symlink_metadata(&candidate).is_ok_and(|metadata| metadata.file_type().is_symlink()) &&
-                candidate.is_dir()
-        })
-        .cloned()
-        .collect::<Vec<_>>();
-    let Some(directory) = directories.first().cloned() else {
-        return Ok(None);
+) -> Result<()> {
+    let is_directory = |raw: &PathBuf| {
+        let candidate = cwd.join(expand_tilde(raw));
+        !std::fs::symlink_metadata(&candidate).is_ok_and(|metadata| metadata.file_type().is_symlink()) &&
+            candidate.is_dir()
     };
-    let exact = files.into_iter().filter(|path| !directories.contains(path)).collect::<Vec<_>>();
-    let recursive = recursive.into_iter().chain(directories).collect::<Vec<_>>();
-    Ok(Some((directory, corrected_command(operation, name, &recursive, label, &exact))))
+    let (directories, exact) = files.iter().partition::<Vec<_>, _>(|raw| is_directory(raw));
+    let Some(directory) = directories.first() else {
+        return Ok(());
+    };
+    let recursive = recursive
+        .iter()
+        .chain(directories.iter().copied())
+        .map(|raw| host::path_text(raw))
+        .collect::<Result<Vec<_>>>()?;
+    let exact = exact.into_iter().map(|raw| host::path_text(raw)).collect::<Result<Vec<_>>>()?;
+    Err(AppError::usage(format!(
+        "directory scope requires --recursive: {}\nre-run: {}",
+        directory.display(),
+        scope_command(operation, name, &recursive, label, &exact)
+    )))
 }
 
 fn corrected_recursive_order(
@@ -529,25 +496,32 @@ fn corrected_recursive_order(
         .filter(|path| path != &misordered_label)
         .chain(std::iter::once(directory.clone()))
         .collect::<Vec<_>>();
-    let command = corrected_command(operation, name, &corrected_recursive, &misordered_label, &files);
+    let command = scope_command(operation, name, &corrected_recursive, Some(&misordered_label), &files);
     Ok(Some((misordered_label, command)))
 }
 
-fn corrected_command(
+/// A copy-pasteable command that passes `recursive` and `files` as shell-quoted scopes.
+fn scope_command(
     operation: &str,
     name: Option<&str>,
     recursive: &[String],
-    label: &str,
+    label: Option<&str>,
     files: &[String],
 ) -> String {
     let name = name.map(|value| format!("--name {}", shell_quote(value))).unwrap_or_default();
     let recursive = recursive.iter().map(|path| format!("--recursive {}", shell_quote(path))).collect::<Vec<_>>();
     let files = files.iter().map(|path| shell_quote(path)).collect::<Vec<_>>();
-    [format!("ai-coord {operation}"), name, recursive.join(" "), shell_quote(label), files.join(" ")]
-        .into_iter()
-        .filter(|part| !part.is_empty())
-        .collect::<Vec<_>>()
-        .join(" ")
+    [
+        format!("ai-coord {operation}"),
+        name,
+        recursive.join(" "),
+        label.map(shell_quote).unwrap_or_default(),
+        files.join(" "),
+    ]
+    .into_iter()
+    .filter(|part| !part.is_empty())
+    .collect::<Vec<_>>()
+    .join(" ")
 }
 
 fn shell_quote(value: &str) -> String {
@@ -875,80 +849,9 @@ mod tests {
     }
 
     #[test]
-    fn wait_ready_still_requires_a_fresh_matching_start() {
-        let guidance = wait_guidance(&Outcome::new(OutcomeKind::Ready, 0, ""), Some(Client::Codex));
-        assert!(guidance.contains("did not grant an edit scope"));
-        assert!(guidance.contains("matching `ai-coord start` or `ai-coord bundle start`"));
-        assert!(guidance.contains("require READY"));
-    }
-
-    #[test]
-    fn message_and_coverage_guidance_require_the_matching_start_form() {
-        for outcome in [Outcome::new(OutcomeKind::Message, 3, "1"), Outcome::new(OutcomeKind::Unknown, 2, "coverage")] {
-            let guidance = outcome_guidance(&outcome, Some(Client::Codex));
-            assert!(guidance.contains("matching `ai-coord start` or `ai-coord bundle start`"), "{guidance}");
-            assert!(guidance.contains("require READY"), "{guidance}");
-        }
-        let message = outcome_guidance(&Outcome::new(OutcomeKind::Message, 3, "1"), Some(Client::Codex));
-        assert!(message.contains("ai-coord recommend list"), "{message}");
-    }
-
-    #[test]
     fn lexical_paths_collapse_parent_components() {
         let base = std::env::current_dir().unwrap();
         assert_eq!(lexical_absolute(Path::new("one/../two")).unwrap(), base.join("two"));
-    }
-
-    #[test]
-    fn lifecycle_outcomes_have_single_line_protocol_guidance() {
-        let cases = [
-            (Outcome::new(OutcomeKind::Ready, 0, ""), Some(Client::Codex)),
-            (Outcome::new(OutcomeKind::Ready, 0, "stale-dirt:README.md"), Some(Client::Claude)),
-            (Outcome::new(OutcomeKind::Blocked, 3, "conflict"), Some(Client::Codex)),
-            (Outcome::new(OutcomeKind::Blocked, 3, "conflict"), Some(Client::Claude)),
-            (Outcome::new(OutcomeKind::Unknown, 2, "coverage"), None),
-            (Outcome::new(OutcomeKind::Unknown, 2, "dirty-settling:README.md"), None),
-            (Outcome::new(OutcomeKind::Active, 3, "update-blocked:holder"), None),
-            (Outcome::new(OutcomeKind::Active, 3, "update-unknown:coverage"), None),
-            (Outcome::new(OutcomeKind::Message, 3, "1"), None),
-            (Outcome::new(OutcomeKind::Released, 3, ""), None),
-            (Outcome::new(OutcomeKind::Timeout, 3, "300"), None),
-            (Outcome::new(OutcomeKind::Done, 0, "released"), None),
-        ];
-        for (outcome, client) in cases {
-            let guidance = outcome_guidance(&outcome, client);
-            assert!(guidance.starts_with("ai-coord: "), "{guidance}");
-            assert!(!guidance.contains('\n'), "{guidance}");
-        }
-    }
-
-    #[test]
-    fn dirty_settling_guidance_routes_codex_to_wait() {
-        let guidance =
-            outcome_guidance(&Outcome::new(OutcomeKind::Unknown, 2, "dirty-settling:README.md"), Some(Client::Codex));
-        assert_eq!(
-            guidance,
-            "ai-coord: Unattributed dirt is settling for at most about 90 seconds; do not edit or escalate it, and run `ai-coord wait`."
-        );
-    }
-
-    #[test]
-    fn settling_expansion_guidance_keeps_the_old_scope_and_retries_start() {
-        let mut outcome = Outcome::new(OutcomeKind::Active, 3, "update-unknown:dirty-settling:README.md");
-        outcome.settles_in = Some(42);
-        let guidance = outcome_guidance(&outcome, Some(Client::Claude));
-        assert!(guidance.contains("settles in about 42 seconds"), "{guidance}");
-        assert!(guidance.contains("edit only the listed scopes and re-run the same start"), "{guidance}");
-        assert!(guidance.contains("`ai-coord wait` does not recheck a pending expansion"), "{guidance}");
-    }
-
-    #[test]
-    fn blocked_expansion_guidance_routes_to_done_then_start() {
-        let guidance =
-            outcome_guidance(&Outcome::new(OutcomeKind::Active, 3, "update-blocked:holder"), Some(Client::Claude));
-        assert!(guidance.contains("blocked expansion is not queued"), "{guidance}");
-        assert!(guidance.contains("`ai-coord wait` returns for the old scope without waiting for it"), "{guidance}");
-        assert!(guidance.contains("run `ai-coord done` and then the same start"), "{guidance}");
     }
 
     #[test]

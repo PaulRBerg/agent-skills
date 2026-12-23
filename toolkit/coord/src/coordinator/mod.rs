@@ -1,3 +1,4 @@
+mod amend;
 mod findings;
 mod inventory;
 mod recommendations;
@@ -140,11 +141,11 @@ impl Coordinator {
     }
 
     /// Resolves the caller's identity for the lifecycle-claim commands
-    /// (`start`, `start_bundle`, `draft`, `draft_bundle`, `promote_draft`,
-    /// `promote_bundle_draft`, `wait`, `done`) and the recommendation mutations
-    /// (`send`, `respond`, `withdraw`), rejecting callers whose environment looks
-    /// like a delegate of that identity rather than the session that should hold
-    /// its claims (see `DelegateSignal`). Every other `required_identity()`
+    /// (`start`, `start_bundle`, `extend`, `release`, `draft`, `draft_bundle`,
+    /// `promote_draft`, `promote_bundle_draft`, `wait`, `done`) and the
+    /// recommendation mutations (`send`, `respond`, `withdraw`), rejecting callers
+    /// whose environment looks like a delegate of that identity rather than the
+    /// session that should hold its claims (see `DelegateSignal`). Every other `required_identity()`
     /// caller — messaging, findings, baseline, touched, recommendation reads —
     /// stays unguarded: delegates legitimately use those.
     fn lifecycle_identity(&self) -> Result<Identity> {

@@ -6,8 +6,9 @@ use std::{
 };
 
 use super::{
-    CommittedResiduals, DIRT_HOLD_SECONDS, RepoEvidence, WorkCoordinator, blockers, committed_residuals, evidence_for,
-    existing_claim_scopes, expansion_blockers, foreign_residuals, gather_evidence, merge_baselines,
+    CommittedResiduals, DIRT_HOLD_SECONDS, RepoEvidence, WorkCoordinator, blockers, committed_residuals,
+    dropped_scopes, evidence_for, existing_claim_scopes, expansion_blockers, foreign_residuals, gather_evidence,
+    merge_baselines,
     messages::{MAX_MESSAGE_CHARS, conflict_detail, notify_contenders},
     output_path, partition_dirty, path_text, request_paths, request_work_overlap, require_ordinary_item,
     same_claim_vector, same_work_vectors, soft, unattributed_dirty, validate_claim_vector, work_in_repo, work_paths,
@@ -30,8 +31,20 @@ pub(crate) const MAX_BUNDLE_CONFLICT_PATHS: usize = 32;
 #[derive(Clone, Copy)]
 enum Submission {
     Direct,
-    Draft { id: i64, updated_at: f64, extra_delete: Option<i64> },
-    Wait { id: i64, revision: i64 },
+    Draft {
+        id: i64,
+        updated_at: f64,
+        extra_delete: Option<i64>,
+    },
+    Wait {
+        id: i64,
+        revision: i64,
+    },
+    /// A claim vector computed from the work row at this revision.
+    Amend {
+        id: i64,
+        revision: i64,
+    },
 }
 
 enum ArbitrationStep {
@@ -95,6 +108,19 @@ impl WorkCoordinator<'_> {
         self.submit(identity, &draft.label, claims, inventory, submission, current)
     }
 
+    /// Submit a claim vector computed from `work`, failing when that row has changed since.
+    pub(crate) fn amend(
+        &mut self,
+        identity: &Identity,
+        work: &WorkRow,
+        claims: Vec<WorkClaimRequest>,
+        inventory: &InventoryResult,
+        current: f64,
+    ) -> Result<Outcome> {
+        let submission = Submission::Amend { id: work.id, revision: work.revision };
+        self.submit(identity, &work.label, claims, inventory, submission, current)
+    }
+
     pub(crate) fn wait_recheck(
         &mut self,
         identity: &Identity,
@@ -131,7 +157,7 @@ impl WorkCoordinator<'_> {
         let mut submitted_at = existing
             .as_ref()
             .filter(|work| {
-                matches!(submission, Submission::Direct | Submission::Wait { .. }) &&
+                !matches!(submission, Submission::Draft { .. }) &&
                     work.state == WorkState::Queued &&
                     work_vector_covers_requests(work, &claims)
             })
@@ -343,7 +369,9 @@ impl WorkCoordinator<'_> {
                 })?;
                 delete_promoted_drafts(transaction, submission)?;
                 notify_waiters(transaction, identity, existing, &waiters, qualified, current)?;
-                Ok(ArbitrationStep::Complete(ready_outcome(&claims, &evaluations)))
+                let mut outcome = ready_outcome(&claims, &evaluations);
+                outcome.dropped = dropped_scopes(existing, label, &claims, &released);
+                Ok(ArbitrationStep::Complete(outcome))
             })?;
             match step {
                 ArbitrationStep::Complete(outcome) => return Ok(outcome),
@@ -404,7 +432,7 @@ fn unchanged_queued_recheck(current: Option<&WorkRow>, update: &WorkUpdate) -> b
     })
 }
 
-fn requests_from_work(work: &WorkRow) -> Vec<WorkClaimRequest> {
+pub(crate) fn requests_from_work(work: &WorkRow) -> Vec<WorkClaimRequest> {
     work.claims
         .iter()
         .map(|claim| WorkClaimRequest { repo_root: PathBuf::from(&claim.repo_root), scopes: claim.scopes.clone() })
@@ -426,13 +454,17 @@ fn verify_submission(
     session_draft_exists: bool,
 ) -> Result<()> {
     match submission {
-        Submission::Direct | Submission::Draft { .. } => {
-            if matches!(submission, Submission::Direct) && session_draft_exists {
+        Submission::Direct | Submission::Draft { .. } | Submission::Amend { .. } => {
+            if !matches!(submission, Submission::Draft { .. }) && session_draft_exists {
                 return Err(AppError::operational(
                     "a draft exists; update it with ai-coord draft, then submit it with ai-coord start --draft",
                 ));
             }
-            if current.map(|work| (work.id, work.revision)) != expected.map(|work| (work.id, work.revision)) {
+            let expected = match submission {
+                Submission::Amend { id, revision } => Some((id, revision)),
+                _ => expected.map(|work| (work.id, work.revision)),
+            };
+            if current.map(|work| (work.id, work.revision)) != expected {
                 return Err(AppError::retry("work item changed during arbitration"));
             }
         }
@@ -709,6 +741,7 @@ fn blocked_outcome(
                     holders,
                     broad_paths,
                     settles_in: None,
+                    dropped: None,
                 })
             } else {
                 Ok(Outcome {
@@ -719,6 +752,7 @@ fn blocked_outcome(
                     holders,
                     broad_paths,
                     settles_in: None,
+                    dropped: None,
                 })
             }
         }
@@ -861,104 +895,6 @@ fn notify_waiters(
     }
     Ok(())
 }
+
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::domain::{Client, ScopeKind};
-    fn scope(path: impl Into<String>, recursive: bool) -> Scope {
-        Scope { path: path.into(), kind: if recursive { ScopeKind::Recursive } else { ScopeKind::Exact } }
-    }
-    fn claim(root: &str, scopes: Vec<Scope>) -> WorkClaimRequest {
-        WorkClaimRequest { repo_root: PathBuf::from(root), scopes }
-    }
-    fn work(identity: &str, state: WorkState, claims: Vec<WorkClaimRequest>, submitted_at: f64) -> WorkRow {
-        WorkRow {
-            id: 1,
-            identity: Identity { client: Client::Codex, session_id: identity.to_owned() },
-            label: identity.to_owned(),
-            state,
-            blocked_reason: None,
-            claims: claims
-                .into_iter()
-                .enumerate()
-                .map(|(id, claim)| WorkClaimRow {
-                    id: id as i64,
-                    repo_root: claim.repo_root.to_string_lossy().into_owned(),
-                    blocked_reason: None,
-                    scopes: claim.scopes,
-                })
-                .collect(),
-            submitted_at: Some(submitted_at),
-            updated_at: submitted_at,
-            revision: 1,
-        }
-    }
-    #[test]
-    fn claim_vector_coverage_is_repository_local() {
-        let old = work(
-            "owner",
-            WorkState::Queued,
-            vec![claim("/a", vec![scope("src", true)]), claim("/b", vec![scope("tests", true)])],
-            1.0,
-        );
-        assert!(work_vector_covers_requests(&old, &[claim("/a", vec![scope("src/lib.rs", false)])]));
-        assert!(!work_vector_covers_requests(&old, &[claim("/a", vec![scope("tests/unit.rs", false)])]));
-        assert!(!work_vector_covers_requests(&old, &[claim("/c", vec![scope("src/lib.rs", false)])]));
-    }
-
-    #[test]
-    fn overlap_and_fifo_use_the_contenders_matching_repository_claim() {
-        let owner = Identity { client: Client::Codex, session_id: "owner".to_owned() };
-        let contender = work(
-            "other",
-            WorkState::Queued,
-            vec![claim("/a", vec![scope("unrelated.rs", false)]), claim("/b", vec![scope("src/lib.rs", false)])],
-            1.0,
-        );
-        assert!(
-            blockers(
-                std::slice::from_ref(&contender),
-                &owner,
-                "/a",
-                &[scope("src/lib.rs", false)],
-                WorkState::Queued,
-                Some(2.0),
-            )
-            .is_empty()
-        );
-        assert_eq!(
-            blockers(
-                std::slice::from_ref(&contender),
-                &owner,
-                "/b",
-                &[scope("src/lib.rs", false)],
-                WorkState::Queued,
-                Some(2.0),
-            )
-            .len(),
-            1
-        );
-        assert!(
-            blockers(&[contender], &owner, "/b", &[scope("src/lib.rs", false)], WorkState::Queued, Some(0.5),)
-                .is_empty()
-        );
-    }
-
-    #[test]
-    fn draft_submission_rejects_a_changed_work_revision() {
-        let expected = work("owner", WorkState::Active, vec![claim("/a", vec![scope("a.rs", false)])], 1.0);
-        let current = WorkRow { revision: 2, ..expected.clone() };
-        let submission = Submission::Draft { id: 1, updated_at: 1.0, extra_delete: None };
-        assert!(verify_submission(Some(&expected), Some(&expected), submission, false).is_ok());
-        let error = verify_submission(Some(&current), Some(&expected), submission, false).unwrap_err();
-        assert_eq!(error.to_string(), "work item changed during arbitration");
-    }
-
-    #[test]
-    fn bundle_paths_are_absolute_and_deterministic() {
-        let claims =
-            vec![claim("/a", vec![scope("z.rs", false), scope("a.rs", false)]), claim("/b", vec![scope("src", true)])];
-        assert_eq!(request_paths(&claims, true), ["/a/z.rs", "/a/a.rs", "/b/src"]);
-        assert_eq!(super::super::qualify_path("/a", "."), "/a");
-    }
-}
+mod tests;

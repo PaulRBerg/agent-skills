@@ -85,6 +85,27 @@ pub(crate) struct Outcome {
     pub(crate) broad_paths: Vec<String>,
     /// Whole seconds until relevant unattributed dirt settles; guidance only, never printed to stdout.
     pub(crate) settles_in: Option<u64>,
+    /// Held scopes that this submission stopped protecting; guidance only, never printed to stdout.
+    pub(crate) dropped: Option<DroppedScopes>,
+}
+
+/// Held scopes that a new claim vector no longer covers.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct DroppedScopes {
+    pub(crate) claims: Vec<DroppedClaim>,
+    pub(crate) relabeled: bool,
+    /// Whether the work spans repositories, so that its paths are reported as absolute.
+    pub(crate) qualified: bool,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct DroppedClaim {
+    pub(crate) repo_root: String,
+    pub(crate) scopes: Vec<Scope>,
+    /// Dirty released paths that keep residual ownership.
+    pub(crate) residual_paths: Vec<String>,
+    /// The new claim vector no longer claims this repository at all.
+    pub(crate) repository_dropped: bool,
 }
 
 impl Outcome {
@@ -97,6 +118,7 @@ impl Outcome {
             holders: Vec::new(),
             broad_paths: Vec::new(),
             settles_in: None,
+            dropped: None,
         }
     }
 

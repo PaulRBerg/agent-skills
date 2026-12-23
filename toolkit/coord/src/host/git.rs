@@ -154,18 +154,10 @@ pub(crate) fn normalize_work_claim_bundle(files: &[PathBuf], recursive: &[PathBu
         return Err(AppError::usage("at least one scope is required"));
     }
 
-    let mut grouped = BTreeMap::<PathBuf, (Vec<PathBuf>, Vec<PathBuf>)>::new();
-    for (paths, kind) in [(files, ScopeKind::Exact), (recursive, ScopeKind::Recursive)] {
-        for raw in paths {
-            validate_bundle_input(raw)?;
-            let root = bundle_git_root(raw, kind)?;
-            let entry = grouped.entry(root).or_default();
-            match kind {
-                ScopeKind::Exact => entry.0.push(raw.clone()),
-                ScopeKind::Recursive => entry.1.push(raw.clone()),
-            }
-        }
-    }
+    let grouped = group_by_root(files, recursive, |raw, kind| {
+        validate_bundle_input(raw)?;
+        bundle_git_root(raw, kind)
+    })?;
     if grouped.len() < 2 {
         return Err(AppError::usage("a repository bundle requires at least two distinct Git roots"));
     }
@@ -174,16 +166,38 @@ pub(crate) fn normalize_work_claim_bundle(files: &[PathBuf], recursive: &[PathBu
         .into_iter()
         .map(|(repo_root, (files, recursive))| {
             let mut scopes = normalize_work_scopes(&files, &recursive, &repo_root, &repo_root)?;
-            if scopes.iter().any(|scope| scope.is_recursive() && scope.path == ".") {
-                return Err(AppError::usage(format!(
-                    "recursive scope cannot be the repository root: {}",
-                    repo_root.display()
-                )));
-            }
+            reject_recursive_root(&scopes, &repo_root)?;
             scopes.sort_by(scope_order);
             Ok(WorkClaimRequest { repo_root, scopes })
         })
         .collect()
+}
+
+/// Raw exact and recursive scope literals of one physical Git root.
+type RawScopes = (Vec<PathBuf>, Vec<PathBuf>);
+
+/// Group raw scope literals by the physical Git root that `root_of` resolves for each one.
+pub(crate) fn group_by_root(
+    files: &[PathBuf],
+    recursive: &[PathBuf],
+    root_of: impl Fn(&Path, ScopeKind) -> Result<PathBuf>,
+) -> Result<BTreeMap<PathBuf, RawScopes>> {
+    let mut grouped = BTreeMap::<PathBuf, RawScopes>::new();
+    for raw in files {
+        grouped.entry(root_of(raw, ScopeKind::Exact)?).or_default().0.push(raw.clone());
+    }
+    for raw in recursive {
+        grouped.entry(root_of(raw, ScopeKind::Recursive)?).or_default().1.push(raw.clone());
+    }
+    Ok(grouped)
+}
+
+/// A repository bundle never claims a whole repository.
+pub(crate) fn reject_recursive_root(scopes: &[Scope], repo_root: &Path) -> Result<()> {
+    if scopes.iter().any(|scope| scope.is_recursive() && scope.path == ".") {
+        return Err(AppError::usage(format!("recursive scope cannot be the repository root: {}", repo_root.display())));
+    }
+    Ok(())
 }
 
 /// The UTF-8 text of a user-supplied scope literal, rejecting empty input and `*`/`?` wildcards.
@@ -226,8 +240,12 @@ fn bundle_git_root(path: &Path, kind: ScopeKind) -> Result<PathBuf> {
         }
         _ => {}
     }
+    nearest_git_root(path)
+}
 
-    let mut ancestor = if metadata.as_ref().is_some_and(|metadata| metadata.is_dir()) {
+/// The physical Git root of an absolute `path`, resolved through its nearest existing ancestor.
+pub(crate) fn nearest_git_root(path: &Path) -> Result<PathBuf> {
+    let mut ancestor = if std::fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_dir()) {
         path.to_owned()
     } else {
         path.parent()

@@ -621,7 +621,8 @@ fn scope_watch_fragment(
     if let Some((path, holder)) = peer_offense {
         Some(format!("wrote {path} owned by {}{suffix}.", holder_display(store, holder)))
     } else {
-        unclaimed_offense.map(|path| format!("wrote {path} outside your claim; run ai-coord start{suffix}."))
+        let command = if own_claim.is_some() { "extend" } else { "start" };
+        unclaimed_offense.map(|path| format!("wrote {path} outside your claim; run ai-coord {command}{suffix}."))
     }
 }
 

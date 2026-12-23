@@ -1647,7 +1647,7 @@ fn scope_warning_defers_recommendation_without_consuming_it() {
             "tool_input": {"file_path": repo.join(&outside)}
         }),
     );
-    assert!(warning.contains(&format!("wrote {outside} outside your claim; run ai-coord start")), "{warning}");
+    assert!(warning.contains(&format!("wrote {outside} outside your claim; run ai-coord extend")), "{warning}");
     assert!(!warning.contains("Work recommendations need review"), "{warning}");
     assert!(!warning.contains("unread peer messages"), "{warning}");
     assert_eq!(coordinator.pending_recommendations(&recipient, Some(&root), true).unwrap().len(), 1);

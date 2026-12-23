@@ -11,7 +11,7 @@ use std::{
 };
 
 use crate::{
-    domain::{Identity, Scope, ScopeKind, WorkState},
+    domain::{DroppedClaim, DroppedScopes, Identity, Scope, ScopeKind, WorkState},
     error::{AppError, Result},
     host::{
         UNHASHABLE_BLOB_HASH, WorkClaimRequest, any_overlap, git_blob_hashes, git_dirty_paths, git_last_commit_times,
@@ -20,6 +20,7 @@ use crate::{
     state::{BaselineRow, DirtObservationRow, ResidualOwnerRow, Store, WorkRow},
 };
 
+pub(crate) use bundle::requests_from_work;
 pub(crate) use messages::MAX_MESSAGE_CHARS;
 
 pub(crate) const DIRT_HOLD_SECONDS: f64 = 90.0;
@@ -306,6 +307,41 @@ fn work_vector_covers_requests(work: &WorkRow, requested: &[WorkClaimRequest]) -
             .repo_root
             .to_str()
             .is_some_and(|root| work.claim(root).is_some_and(|existing| scopes_cover(&existing.scopes, &claim.scopes)))
+    })
+}
+
+/// The held scopes that `requested` leaves unprotected, or `None` when it covers all of them.
+/// `residual_paths` lists the released dirty paths per repository root.
+pub(crate) fn dropped_scopes(
+    work: &WorkRow,
+    label: &str,
+    requested: &[WorkClaimRequest],
+    residual_paths: &BTreeMap<String, Vec<String>>,
+) -> Option<DroppedScopes> {
+    let claims = work
+        .claims
+        .iter()
+        .filter_map(|held| {
+            let kept = requested.iter().find(|claim| claim.repo_root.to_str() == Some(held.repo_root.as_str()));
+            let covering = kept.map(|claim| claim.scopes.as_slice()).unwrap_or_default();
+            let scopes = held
+                .scopes
+                .iter()
+                .filter(|scope| !scopes_cover(covering, std::slice::from_ref(scope)))
+                .cloned()
+                .collect::<Vec<_>>();
+            (!scopes.is_empty()).then(|| DroppedClaim {
+                repo_root: held.repo_root.clone(),
+                scopes,
+                residual_paths: residual_paths.get(&held.repo_root).cloned().unwrap_or_default(),
+                repository_dropped: kept.is_none(),
+            })
+        })
+        .collect::<Vec<_>>();
+    (!claims.is_empty()).then(|| DroppedScopes {
+        claims,
+        relabeled: work.label != label,
+        qualified: work.claims.len() > 1 || requested.len() > 1,
     })
 }
 

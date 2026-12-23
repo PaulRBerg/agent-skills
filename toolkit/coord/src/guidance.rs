@@ -1,0 +1,210 @@
+//! Stderr guidance and hints for lifecycle outcomes. Nothing here reaches the stdout TSV contract.
+
+use std::path::Path;
+
+use crate::{
+    coordinator::Coordinator,
+    domain::{Client, DroppedClaim, Outcome, OutcomeKind},
+    scope_command, shell_quote,
+    work::qualify_path,
+};
+
+pub(crate) fn outcome_guidance(outcome: &Outcome, client: Option<Client>) -> String {
+    match outcome.kind {
+        OutcomeKind::Ready if outcome.detail.starts_with("stale-dirt:") =>
+            "ai-coord: Editing is authorized; preserve stale-dirt hunks byte-for-byte, add paths with `ai-coord extend`, and use `ai-coord baseline` as the commit exclusion fallback before `ai-coord done`.".to_owned(),
+        OutcomeKind::Ready =>
+            "ai-coord: Editing is authorized for the listed scopes; add paths with `ai-coord extend`, and run `ai-coord done` when the work is complete.".to_owned(),
+        OutcomeKind::Blocked if client == Some(Client::Claude) =>
+            "ai-coord: No edit scope is owned; keep reading or planning only, use `ai-coord recommend send` when your planned replacement makes a holder's effort obsolete, and let the Claude waker wake this session when ownership may be available.".to_owned(),
+        OutcomeKind::Blocked =>
+            "ai-coord: No edit scope is owned; keep reading or planning only, use `ai-coord recommend send` when your planned replacement makes a holder's effort obsolete, then run `ai-coord wait` in the foreground.".to_owned(),
+        OutcomeKind::Unknown if outcome.detail == "coverage" =>
+            "ai-coord: Ownership cannot be established; do not edit, and after coverage recovers re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY.".to_owned(),
+        OutcomeKind::Unknown if outcome.detail.starts_with("dirty-settling:") =>
+            match client {
+                Some(Client::Claude) =>
+                    "ai-coord: Unattributed dirt is settling for at most about 90 seconds; do not edit or escalate it, and let the Claude waker re-arbitrate.".to_owned(),
+                _ =>
+                    "ai-coord: Unattributed dirt is settling for at most about 90 seconds; do not edit or escalate it, and run `ai-coord wait`.".to_owned(),
+            },
+        OutcomeKind::Active if outcome.detail.starts_with("update-unknown:dirty-settling:") => {
+            let window = outcome.settles_in.map_or_else(
+                || "for at most about 90 seconds".to_owned(),
+                |seconds| format!("in about {seconds} seconds (90 seconds after ai-coord first observed it)"),
+            );
+            format!(
+                "ai-coord: The old edit scope remains active; unattributed dirt in the requested expansion settles {window}, so edit only the listed scopes and re-run the same command after that; `ai-coord wait` does not recheck a pending expansion."
+            )
+        }
+        OutcomeKind::Active if outcome.detail.starts_with("update-blocked:") =>
+            "ai-coord: The old edit scope remains active and the blocked expansion is not queued, so `ai-coord wait` returns for the old scope without waiting for it; edit only the listed scopes, and when you need the expansion run `ai-coord done` and then `ai-coord start` with the full scope to queue it (uncommitted edits keep residual ownership).".to_owned(),
+        OutcomeKind::Active =>
+            "ai-coord: The old edit scope remains active because the requested update failed; inspect the result before retrying.".to_owned(),
+        OutcomeKind::Message =>
+            "ai-coord: A message woke this wait; inspect `ai-coord inbox` and `ai-coord recommend list` in each claimed repository, then re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY to recheck ownership.".to_owned(),
+        OutcomeKind::Released | OutcomeKind::Timeout =>
+            "ai-coord: This wake did not grant an edit scope; inspect with `ai-coord status` and `ai-coord inbox`, then re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY.".to_owned(),
+        OutcomeKind::Done if !outcome.holders.is_empty() =>
+            "ai-coord: Coordination was released, but uncommitted dirt retains residual ownership until it is resolved.".to_owned(),
+        OutcomeKind::Done => "ai-coord: Coordination work is released.".to_owned(),
+        _ => "ai-coord: Inspect this outcome before continuing.".to_owned(),
+    }
+}
+
+/// Resolve the client used only to pick guidance wording. A resolution error
+/// (for example a transient ledger error) must never turn a printed outcome's
+/// exit code into a generic error exit, so it falls back to the non-Claude
+/// wording rather than propagating.
+pub(crate) fn guidance_client(coordinator: &Coordinator) -> Option<Client> {
+    coordinator.identity(false).ok().flatten().map(|value| value.client)
+}
+
+pub(crate) fn wait_guidance(outcome: &Outcome, client: Option<Client>) -> String {
+    if outcome.kind == OutcomeKind::Ready {
+        return "ai-coord: This wait recheck found the work ready but did not grant an edit scope; re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY.".to_owned();
+    }
+    outcome_guidance(outcome, client)
+}
+
+/// The `release` sentence: what was released, then the ordinary guidance for the work that remains.
+pub(crate) fn release_guidance(outcome: &Outcome) -> String {
+    let guidance = outcome_guidance(outcome, None);
+    let Some(dropped) = &outcome.dropped else {
+        return guidance;
+    };
+    let display = |claim: &DroppedClaim, path: &str| {
+        if dropped.qualified { qualify_path(&claim.repo_root, path) } else { path.to_owned() }
+    };
+    let released = dropped
+        .claims
+        .iter()
+        .flat_map(|claim| claim.scopes.iter().map(move |scope| display(claim, &scope.path)))
+        .collect::<Vec<_>>();
+    let residual = dropped
+        .claims
+        .iter()
+        .flat_map(|claim| claim.residual_paths.iter().map(move |path| display(claim, path)))
+        .collect::<Vec<_>>();
+    let mut sentence = format!("ai-coord: Released {}; ", released.join(", "));
+    if !residual.is_empty() {
+        sentence.push_str(&format!(
+            "you keep residual ownership of the still-dirty {}, which blocks peers until committed; ",
+            residual.join(", ")
+        ));
+    }
+    let remaining = guidance.trim_start_matches("ai-coord: ");
+    let (first, rest) = remaining.split_at(1);
+    sentence + &first.to_lowercase() + rest
+}
+
+/// The hint for a `start` or `bundle start` that left held scopes of active work unprotected.
+/// Paths are relative only when they resolve against `cwd`.
+pub(crate) fn drop_hint(outcome: &Outcome, cwd: &Path) -> Option<String> {
+    let dropped = outcome.dropped.as_ref()?;
+    let count = dropped.claims.iter().map(|claim| claim.scopes.len()).sum::<usize>();
+    if dropped.relabeled {
+        return Some(format!(
+            "hint: this start released {count} held scope(s); `ai-coord extend` adds paths without releasing any."
+        ));
+    }
+    let mut recursive = Vec::new();
+    let mut files = Vec::new();
+    for claim in &dropped.claims {
+        for scope in &claim.scopes {
+            let path = if !dropped.qualified && Path::new(&claim.repo_root) == cwd {
+                scope.path.clone()
+            } else {
+                qualify_path(&claim.repo_root, &scope.path)
+            };
+            if scope.is_recursive() { recursive.push(path) } else { files.push(path) }
+        }
+    }
+    let replaced = format!("hint: this start replaced the claim and released {count} held scope(s)");
+    // `extend` never adds a repository, so it cannot restore a claim that was dropped whole.
+    if dropped.claims.iter().any(|claim| claim.repository_dropped) {
+        let recursive = recursive.iter().map(|path| format!("--recursive {}", shell_quote(path)));
+        let scopes = recursive.chain(files.iter().map(|path| shell_quote(path))).collect::<Vec<_>>();
+        return Some(format!(
+            "{replaced}, including a whole repository; to restore them, re-run `ai-coord bundle start` with the current scopes and these:\n  {}",
+            scopes.join(" ")
+        ));
+    }
+    Some(format!("{replaced}; restore them with:\n  {}", scope_command("extend", None, &recursive, None, &files)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wait_ready_still_requires_a_fresh_matching_start() {
+        let guidance = wait_guidance(&Outcome::new(OutcomeKind::Ready, 0, ""), Some(Client::Codex));
+        assert!(guidance.contains("did not grant an edit scope"));
+        assert!(guidance.contains("matching `ai-coord start` or `ai-coord bundle start`"));
+        assert!(guidance.contains("require READY"));
+    }
+
+    #[test]
+    fn message_and_coverage_guidance_require_the_matching_start_form() {
+        for outcome in [Outcome::new(OutcomeKind::Message, 3, "1"), Outcome::new(OutcomeKind::Unknown, 2, "coverage")] {
+            let guidance = outcome_guidance(&outcome, Some(Client::Codex));
+            assert!(guidance.contains("matching `ai-coord start` or `ai-coord bundle start`"), "{guidance}");
+            assert!(guidance.contains("require READY"), "{guidance}");
+        }
+        let message = outcome_guidance(&Outcome::new(OutcomeKind::Message, 3, "1"), Some(Client::Codex));
+        assert!(message.contains("ai-coord recommend list"), "{message}");
+    }
+
+    #[test]
+    fn lifecycle_outcomes_have_single_line_protocol_guidance() {
+        let cases = [
+            (Outcome::new(OutcomeKind::Ready, 0, ""), Some(Client::Codex)),
+            (Outcome::new(OutcomeKind::Ready, 0, "stale-dirt:README.md"), Some(Client::Claude)),
+            (Outcome::new(OutcomeKind::Blocked, 3, "conflict"), Some(Client::Codex)),
+            (Outcome::new(OutcomeKind::Blocked, 3, "conflict"), Some(Client::Claude)),
+            (Outcome::new(OutcomeKind::Unknown, 2, "coverage"), None),
+            (Outcome::new(OutcomeKind::Unknown, 2, "dirty-settling:README.md"), None),
+            (Outcome::new(OutcomeKind::Active, 3, "update-blocked:holder"), None),
+            (Outcome::new(OutcomeKind::Active, 3, "update-unknown:coverage"), None),
+            (Outcome::new(OutcomeKind::Message, 3, "1"), None),
+            (Outcome::new(OutcomeKind::Released, 3, ""), None),
+            (Outcome::new(OutcomeKind::Timeout, 3, "300"), None),
+            (Outcome::new(OutcomeKind::Done, 0, "released"), None),
+        ];
+        for (outcome, client) in cases {
+            let guidance = outcome_guidance(&outcome, client);
+            assert!(guidance.starts_with("ai-coord: "), "{guidance}");
+            assert!(!guidance.contains('\n'), "{guidance}");
+        }
+    }
+
+    #[test]
+    fn dirty_settling_guidance_routes_codex_to_wait() {
+        let guidance =
+            outcome_guidance(&Outcome::new(OutcomeKind::Unknown, 2, "dirty-settling:README.md"), Some(Client::Codex));
+        assert_eq!(
+            guidance,
+            "ai-coord: Unattributed dirt is settling for at most about 90 seconds; do not edit or escalate it, and run `ai-coord wait`."
+        );
+    }
+
+    #[test]
+    fn settling_expansion_guidance_keeps_the_old_scope_and_retries_start() {
+        let mut outcome = Outcome::new(OutcomeKind::Active, 3, "update-unknown:dirty-settling:README.md");
+        outcome.settles_in = Some(42);
+        let guidance = outcome_guidance(&outcome, Some(Client::Claude));
+        assert!(guidance.contains("settles in about 42 seconds"), "{guidance}");
+        assert!(guidance.contains("edit only the listed scopes and re-run the same command"), "{guidance}");
+        assert!(guidance.contains("`ai-coord wait` does not recheck a pending expansion"), "{guidance}");
+    }
+
+    #[test]
+    fn blocked_expansion_guidance_routes_to_done_then_start() {
+        let guidance =
+            outcome_guidance(&Outcome::new(OutcomeKind::Active, 3, "update-blocked:holder"), Some(Client::Claude));
+        assert!(guidance.contains("blocked expansion is not queued"), "{guidance}");
+        assert!(guidance.contains("`ai-coord wait` returns for the old scope without waiting for it"), "{guidance}");
+        assert!(guidance.contains("run `ai-coord done` and then `ai-coord start` with the full scope"), "{guidance}");
+    }
+}

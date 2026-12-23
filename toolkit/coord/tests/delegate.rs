@@ -317,6 +317,8 @@ fn rule_a_delegate_environment_rejects_every_lifecycle_command() {
         &["bundle", "draft", "x", first, second],
         &["bundle", "start", "x", first, second],
         &["bundle", "start", "--draft"],
+        &["extend", "README.md"],
+        &["release", "README.md"],
         &["wait", "-t", "1"],
         &["done"],
     ] {
