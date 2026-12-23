@@ -28,7 +28,7 @@ type Action = Box<dyn FnOnce() + Send>;
 
 /// A fake clock that runs scripted actions once its time reaches their trigger,
 /// modeling concurrent ledger or process changes while a wait sleeps.
-struct ScriptedClock {
+pub(super) struct ScriptedClock {
     inner: FakeClock,
     actions: Mutex<Vec<(f64, Action)>>,
 }
@@ -38,11 +38,11 @@ impl ScriptedClock {
         Self { inner: FakeClock::new(value), actions: Mutex::new(Vec::new()) }
     }
 
-    fn at(&self, time: f64, action: impl FnOnce() + Send + 'static) {
+    pub(super) fn at(&self, time: f64, action: impl FnOnce() + Send + 'static) {
         self.actions.lock().unwrap().push((time, Box::new(action)));
     }
 
-    fn set(&self, value: f64) {
+    pub(super) fn set(&self, value: f64) {
         *self.inner.value.lock().unwrap() = value;
     }
 }
@@ -92,28 +92,28 @@ impl ProviderInventory for RecordingInventory {
     }
 }
 
-struct Fixture {
+pub(super) struct Fixture {
     _temp: TempDir,
-    roots: Vec<PathBuf>,
-    coordinator: Coordinator,
-    clock: Arc<ScriptedClock>,
-    probe: Arc<FakeProbe>,
-    complete: Arc<AtomicBool>,
-    refreshed_at: Arc<Mutex<Vec<f64>>>,
+    pub(super) roots: Vec<PathBuf>,
+    pub(super) coordinator: Coordinator,
+    pub(super) clock: Arc<ScriptedClock>,
+    pub(super) probe: Arc<FakeProbe>,
+    pub(super) complete: Arc<AtomicBool>,
+    pub(super) refreshed_at: Arc<Mutex<Vec<f64>>>,
 }
 
 impl Fixture {
     /// Refresh times observed after the first `skip` refreshes.
-    fn refreshes_after(&self, skip: usize) -> Vec<f64> {
+    pub(super) fn refreshes_after(&self, skip: usize) -> Vec<f64> {
         self.refreshed_at.lock().unwrap()[skip..].to_vec()
     }
 
-    fn store(&self) -> Store {
+    pub(super) fn store(&self) -> Store {
         self.coordinator.store().unwrap()
     }
 }
 
-fn fixture(count: usize, sessions: &[(&Identity, usize, u32)]) -> Fixture {
+pub(super) fn fixture(count: usize, sessions: &[(&Identity, usize, u32)]) -> Fixture {
     let (temp, roots) = repos(count);
     let mut store = Store::open(temp.path().join("state.db")).unwrap();
     let probe = Arc::new(FakeProbe::default());

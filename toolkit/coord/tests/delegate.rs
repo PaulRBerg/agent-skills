@@ -164,7 +164,7 @@ fn rule_a_override_with_differing_host_identity_leaves_read_only_commands_unaffe
     let code = status.status.code().expect("status exit code");
     assert!(matches!(code, 0 | 2), "status exit code: {code}; stderr={}", String::from_utf8_lossy(&status.stderr));
 
-    for command in ["baseline", "scope", "trailer"] {
+    for command in ["baseline", "scope", "trailer", "who"] {
         let output = fixture
             .command()
             .env("AI_COORD_CLIENT", "codex")

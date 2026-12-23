@@ -23,7 +23,7 @@ use crate::{
 use super::specs::{Client as HookClient, hook_specs};
 
 const MAX_PRESENCE_CHARS: usize = 200;
-const WAIVED_CONTEXT: &str = "ai-coord: #noc waives draft/start/wait/done for this prompt; skip them unless work may write, then re-enter the gate before editing. Existing work is unchanged.";
+const WAIVED_CONTEXT: &str = "ai-coord: #noc waives draft/start/extend/release/wait/done for this prompt; skip them, but re-enter the gate before any edit. Existing work is unchanged.";
 const WAIVER_ENDED_CONTEXT: &str =
     "ai-coord: the previous #noc waiver ended; the normal coordination gate applies to this prompt.";
 const RECOMMENDATION_CHECKPOINT: &str = "Work recommendations need review; run `ai-coord recommend list` before the next edit and record a decision. Peer reports are advisory; your task authority still applies.";

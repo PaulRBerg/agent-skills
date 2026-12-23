@@ -6,18 +6,18 @@ use std::{
 };
 
 use super::{
-    CommittedResiduals, DIRT_HOLD_SECONDS, RepoEvidence, WorkCoordinator, blockers, committed_residuals,
+    CommittedResiduals, DIRT_HOLD_SECONDS, RepoEvidence, WorkCoordinator, WorkPin, blockers, committed_residuals,
     dropped_scopes, evidence_for, existing_claim_scopes, expansion_blockers, foreign_residuals, gather_evidence,
     merge_baselines,
-    messages::{MAX_MESSAGE_CHARS, conflict_detail, notify_contenders},
-    output_path, partition_dirty, path_text, request_paths, request_work_overlap, require_ordinary_item,
+    messages::{ReleaseNotice, conflict_detail, notify_contenders},
+    output_path, partition_dirty, path_text, qualify_path, request_paths, request_work_overlap, require_ordinary_item,
     same_claim_vector, same_work_vectors, soft, unattributed_dirty, validate_claim_vector, work_in_repo, work_paths,
     work_vector_covers_requests, work_vectors_overlap, write_baselines,
 };
 #[cfg(test)]
 use crate::state::WorkClaimRow;
 use crate::{
-    domain::{Identity, InventoryResult, Outcome, OutcomeKind, Scope, WorkState, sanitize},
+    domain::{Identity, InventoryResult, Outcome, OutcomeKind, Scope, WorkState},
     error::{AppError, Result},
     host::{WorkClaimRequest, relevant_dirty, scopes_contain_path},
     state::{
@@ -30,11 +30,14 @@ pub(crate) const MAX_BUNDLE_CONFLICT_PATHS: usize = 32;
 
 #[derive(Clone, Copy)]
 enum Submission {
-    Direct,
+    Direct {
+        pin: Option<WorkPin>,
+    },
     Draft {
         id: i64,
         updated_at: f64,
         extra_delete: Option<i64>,
+        pin: Option<WorkPin>,
     },
     Wait {
         id: i64,
@@ -64,26 +67,8 @@ pub(crate) struct ClaimEvaluation {
 }
 
 impl WorkCoordinator<'_> {
-    /// Behavior-compatible adapter for the ordinary single-repository path.
-    pub(crate) fn start_direct(
-        &mut self,
-        identity: &Identity,
-        root: &Path,
-        label: &str,
-        scopes: Vec<Scope>,
-        inventory: &InventoryResult,
-        current: f64,
-    ) -> Result<Outcome> {
-        self.start_claims(
-            identity,
-            label,
-            vec![WorkClaimRequest { repo_root: root.to_owned(), scopes }],
-            inventory,
-            current,
-        )
-    }
-
-    /// Submit one sorted, nonempty logical claim vector.
+    /// Submit one sorted, nonempty logical claim vector. With `pin`, fail unless the submission
+    /// updates exactly that work row.
     pub(crate) fn start_claims(
         &mut self,
         identity: &Identity,
@@ -91,8 +76,9 @@ impl WorkCoordinator<'_> {
         claims: Vec<WorkClaimRequest>,
         inventory: &InventoryResult,
         current: f64,
+        pin: Option<WorkPin>,
     ) -> Result<Outcome> {
-        self.submit(identity, label, claims, inventory, Submission::Direct, current)
+        self.submit(identity, label, claims, inventory, Submission::Direct { pin }, current)
     }
 
     pub(crate) fn promote_draft(
@@ -102,9 +88,10 @@ impl WorkCoordinator<'_> {
         extra_delete: Option<i64>,
         inventory: &InventoryResult,
         current: f64,
+        pin: Option<WorkPin>,
     ) -> Result<Outcome> {
         let claims = requests_from_draft(&draft);
-        let submission = Submission::Draft { id: draft.id, updated_at: draft.updated_at, extra_delete };
+        let submission = Submission::Draft { id: draft.id, updated_at: draft.updated_at, extra_delete, pin };
         self.submit(identity, &draft.label, claims, inventory, submission, current)
     }
 
@@ -146,7 +133,7 @@ impl WorkCoordinator<'_> {
         let existing = self.store.work(identity)?;
         let session_draft_exists = self.store.draft_for_session(identity)?.is_some();
         verify_submission(existing.as_ref(), existing.as_ref(), submission, session_draft_exists)?;
-        if claims.len() == 1 && matches!(submission, Submission::Direct | Submission::Draft { .. }) {
+        if claims.len() == 1 && matches!(submission, Submission::Direct { .. } | Submission::Draft { .. }) {
             require_ordinary_item(existing.as_ref(), &claims[0].repo_root, "start")?;
         }
         if let Some(active) = existing.as_ref().filter(|work| work.state == WorkState::Active) {
@@ -454,7 +441,7 @@ fn verify_submission(
     session_draft_exists: bool,
 ) -> Result<()> {
     match submission {
-        Submission::Direct | Submission::Draft { .. } | Submission::Amend { .. } => {
+        Submission::Direct { .. } | Submission::Draft { .. } | Submission::Amend { .. } => {
             if !matches!(submission, Submission::Draft { .. }) && session_draft_exists {
                 return Err(AppError::operational(
                     "a draft exists; update it with ai-coord draft, then submit it with ai-coord start --draft",
@@ -462,6 +449,9 @@ fn verify_submission(
             }
             let expected = match submission {
                 Submission::Amend { id, revision } => Some((id, revision)),
+                Submission::Direct { pin: Some(pin) } | Submission::Draft { pin: Some(pin), .. } => {
+                    Some((pin.id, pin.revision))
+                }
                 _ => expected.map(|work| (work.id, work.revision)),
             };
             if current.map(|work| (work.id, work.revision)) != expected {
@@ -626,7 +616,7 @@ fn evaluate_claims(
 }
 
 /// The hold runs from ai-coord's first observation of each blob, not from when the file was written.
-fn settle_seconds(fresh: &[String], observations: &[DirtObservationRow], current: f64) -> f64 {
+pub(super) fn settle_seconds(fresh: &[String], observations: &[DirtObservationRow], current: f64) -> f64 {
     fresh
         .iter()
         .map(|path| {
@@ -669,18 +659,26 @@ fn advisory_evaluations(
 
 fn ready_outcome(claims: &[WorkClaimRequest], evaluations: &[ClaimEvaluation]) -> Outcome {
     let qualified = claims.len() > 1;
-    let mut advisory = claims
-        .iter()
-        .zip(evaluations)
-        .flat_map(|(claim, evaluation)| evaluation.advisory.iter().map(move |path| output_path(claim, path, qualified)))
+    let advisory = claims.iter().zip(evaluations).flat_map(|(claim, evaluation)| {
+        let repo_root = claim.repo_root.to_str().expect("validated root");
+        evaluation.advisory.iter().map(move |path| (repo_root.to_owned(), path.clone()))
+    });
+    Outcome::new(OutcomeKind::Ready, 0, stale_dirt_detail(advisory, qualified))
+        .with_paths(request_paths(claims, qualified))
+}
+
+/// The `READY` detail for stale-dirt `(repository root, path)` pairs, or empty without any.
+pub(crate) fn stale_dirt_detail(advisory: impl IntoIterator<Item = (String, String)>, qualified: bool) -> String {
+    let mut paths = advisory
+        .into_iter()
+        .map(|(repo_root, path)| if qualified { qualify_path(&repo_root, &path) } else { path })
         .collect::<Vec<_>>();
     if qualified {
-        advisory.sort();
-        advisory.dedup();
-        advisory.truncate(MAX_BUNDLE_CONFLICT_PATHS);
+        paths.sort();
+        paths.dedup();
+        paths.truncate(MAX_BUNDLE_CONFLICT_PATHS);
     }
-    let detail = if advisory.is_empty() { String::new() } else { format!("stale-dirt:{}", advisory.join(",")) };
-    Outcome::new(OutcomeKind::Ready, 0, detail).with_paths(request_paths(claims, qualified))
+    if paths.is_empty() { String::new() } else { format!("stale-dirt:{}", paths.join(",")) }
 }
 
 fn blocked_outcome(
@@ -887,8 +885,7 @@ fn notify_waiters(
     qualified: bool,
     current: f64,
 ) -> Result<()> {
-    let message =
-        sanitize(&format!("Narrowed work '{}'; your queued work may now be ready.", existing.label), MAX_MESSAGE_CHARS);
+    let message = ReleaseNotice::Narrowed.text(&existing.label);
     let repo_root = (!qualified && existing.claims.len() == 1).then_some(existing.claims[0].repo_root.as_str());
     for waiter in waiters {
         transaction.send_message(identity, &waiter.identity, &message, repo_root, current)?;

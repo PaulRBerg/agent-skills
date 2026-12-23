@@ -8,14 +8,14 @@ use crate::{
     domain::{Client, Identity, Outcome, OutcomeKind, ProcessLiveness, Scope, ScopeKind, WorkState, sanitize},
     error::{AppError, ErrorKind, Result},
     host::{
-        any_overlap, git_blob_hashes, git_dirty_paths, git_root, normalize_work_claim_bundle, normalize_work_scopes,
-        probe_confirms_self, process_sweep, relevant_dirty,
+        WorkClaimRequest, any_overlap, git_blob_hashes, git_dirty_paths, git_root, normalize_work_claim_bundle,
+        normalize_work_scopes, probe_confirms_self, process_sweep, relevant_dirty,
     },
     state::{
         BaselineRow, DraftClaimRow, DraftClaimUpdate, DraftOwner, DraftRow, EndedObservation, Store, TouchedPaths,
         WorkRow, WorkTransaction,
     },
-    work::{WorkCoordinator, qualify_path, require_ordinary_item, work_paths},
+    work::{ReleaseNotice, WorkCoordinator, WorkPin, qualify_path, require_ordinary_item, work_paths},
 };
 
 use super::{Coordinator, FULL_REFRESH_SECONDS, MAX_LABEL_CHARS, path_text, resolved};
@@ -33,9 +33,16 @@ struct ReleasePlan {
 }
 
 impl Coordinator {
-    pub(crate) fn start(&self, label: &str, files: &[PathBuf], recursive: &[PathBuf], cwd: &Path) -> Result<Outcome> {
+    pub(crate) fn start(
+        &self,
+        label: &str,
+        files: &[PathBuf],
+        recursive: &[PathBuf],
+        cwd: &Path,
+        wait: Option<u64>,
+    ) -> Result<Outcome> {
         let identity = self.lifecycle_identity()?;
-        self.start_for(identity, label, files, recursive, cwd)
+        self.acquire(&identity, wait, |pin| self.submit_start(&identity, label, files, recursive, cwd, pin))
     }
 
     pub(crate) fn start_for(
@@ -46,6 +53,18 @@ impl Coordinator {
         recursive: &[PathBuf],
         cwd: &Path,
     ) -> Result<Outcome> {
+        self.submit_start(&identity, label, files, recursive, cwd, None)
+    }
+
+    pub(super) fn submit_start(
+        &self,
+        identity: &Identity,
+        label: &str,
+        files: &[PathBuf],
+        recursive: &[PathBuf],
+        cwd: &Path,
+        pin: Option<WorkPin>,
+    ) -> Result<Outcome> {
         let cwd = resolved(cwd);
         let root = git_root(&cwd).ok_or_else(|| AppError::operational("start requires a Git worktree"))?;
         let label = normalized_label(label)?;
@@ -54,49 +73,58 @@ impl Coordinator {
             return Err(AppError::usage("at least one scope is required"));
         }
         let mut store = self.store()?;
-        require_ordinary_item(store.work(&identity)?.as_ref(), &root, "start")?;
-        self.ensure_session(&mut store, &identity, &cwd, Some(&root))?;
-        store.set_coordination_waived(&identity, false)?;
+        require_ordinary_item(store.work(identity)?.as_ref(), &root, "start")?;
+        self.ensure_session(&mut store, identity, &cwd, Some(&root))?;
+        store.set_coordination_waived(identity, false)?;
         let inventory = self.refresh_inventory(&mut store, false)?;
-        let outcome = WorkCoordinator { store: &mut store }.start_direct(
-            &identity,
-            &root,
+        let outcome = WorkCoordinator { store: &mut store }.start_claims(
+            identity,
             &label,
-            scopes,
+            vec![WorkClaimRequest { repo_root: root, scopes }],
             &inventory,
             self.clock.wall(),
+            pin,
         )?;
         store.refresh_recommendations(self.clock.wall())?;
         Ok(outcome)
     }
 
-    pub(crate) fn start_bundle(&self, label: &str, files: &[PathBuf], recursive: &[PathBuf]) -> Result<Outcome> {
-        let identity = self.lifecycle_identity()?;
-        self.start_bundle_for(identity, label, files, recursive, &std::env::current_dir()?)
-    }
-
-    pub(crate) fn start_bundle_for(
+    pub(crate) fn start_bundle(
         &self,
-        identity: Identity,
         label: &str,
         files: &[PathBuf],
         recursive: &[PathBuf],
         cwd: &Path,
+        wait: Option<u64>,
+    ) -> Result<Outcome> {
+        let identity = self.lifecycle_identity()?;
+        self.acquire(&identity, wait, |pin| self.submit_bundle(&identity, label, files, recursive, cwd, pin))
+    }
+
+    pub(super) fn submit_bundle(
+        &self,
+        identity: &Identity,
+        label: &str,
+        files: &[PathBuf],
+        recursive: &[PathBuf],
+        cwd: &Path,
+        pin: Option<WorkPin>,
     ) -> Result<Outcome> {
         let cwd = resolved(cwd);
         let label = normalized_label(label)?;
         let claims = normalize_work_claim_bundle(files, recursive)?;
         let mut store = self.store()?;
         let session_root = git_root(&cwd);
-        self.ensure_session(&mut store, &identity, &cwd, session_root.as_deref())?;
-        store.set_coordination_waived(&identity, false)?;
+        self.ensure_session(&mut store, identity, &cwd, session_root.as_deref())?;
+        store.set_coordination_waived(identity, false)?;
         let inventory = self.refresh_inventory(&mut store, false)?;
         let outcome = WorkCoordinator { store: &mut store }.start_claims(
-            &identity,
+            identity,
             &label,
             claims,
             &inventory,
             self.clock.wall(),
+            pin,
         )?;
         store.refresh_recommendations(self.clock.wall())?;
         Ok(outcome)
@@ -204,12 +232,18 @@ impl Coordinator {
         Ok(Outcome::new(OutcomeKind::Draft, 0, scope_count.to_string()))
     }
 
-    pub(crate) fn promote_draft(&self, name: Option<&str>, cwd: &Path) -> Result<Outcome> {
+    pub(crate) fn promote_draft(&self, name: Option<&str>, cwd: &Path, wait: Option<u64>) -> Result<Outcome> {
         let identity = self.lifecycle_identity()?;
-        self.promote_draft_for(&identity, name, cwd)
+        self.acquire(&identity, wait, |pin| self.submit_draft(&identity, name, cwd, pin))
     }
 
-    pub(crate) fn promote_draft_for(&self, identity: &Identity, name: Option<&str>, cwd: &Path) -> Result<Outcome> {
+    pub(super) fn submit_draft(
+        &self,
+        identity: &Identity,
+        name: Option<&str>,
+        cwd: &Path,
+        pin: Option<WorkPin>,
+    ) -> Result<Outcome> {
         let cwd = resolved(cwd);
         let root = git_root(&cwd).ok_or_else(|| AppError::operational("start --draft requires a Git worktree"))?;
         let mut store = self.store()?;
@@ -242,21 +276,23 @@ impl Coordinator {
             extra_delete,
             &inventory,
             self.clock.wall(),
+            pin,
         )?;
         store.refresh_recommendations(self.clock.wall())?;
         Ok(outcome)
     }
 
-    pub(crate) fn promote_bundle_draft(&self, name: Option<&str>, cwd: &Path) -> Result<Outcome> {
+    pub(crate) fn promote_bundle_draft(&self, name: Option<&str>, cwd: &Path, wait: Option<u64>) -> Result<Outcome> {
         let identity = self.lifecycle_identity()?;
-        self.promote_bundle_draft_for(&identity, name, cwd)
+        self.acquire(&identity, wait, |pin| self.submit_bundle_draft(&identity, name, cwd, pin))
     }
 
-    pub(crate) fn promote_bundle_draft_for(
+    pub(super) fn submit_bundle_draft(
         &self,
         identity: &Identity,
         name: Option<&str>,
         cwd: &Path,
+        pin: Option<WorkPin>,
     ) -> Result<Outcome> {
         let cwd = resolved(cwd);
         let mut store = self.store()?;
@@ -276,6 +312,7 @@ impl Coordinator {
             extra_delete,
             &inventory,
             self.clock.wall(),
+            pin,
         )?;
         store.refresh_recommendations(self.clock.wall())?;
         Ok(outcome)
@@ -299,9 +336,22 @@ impl Coordinator {
         if !(1..=3600).contains(&timeout_seconds) {
             return Err(AppError::usage("timeout must be between 1 and 3600 seconds"));
         }
+        let window = WaitWindow { started: self.clock.monotonic(), timeout_seconds, poll_seconds };
+        self.wait_in(identity, root, window, released_if_missing, WakeOn::AnyNotice)
+    }
+
+    pub(super) fn wait_in(
+        &self,
+        identity: &Identity,
+        root: &Path,
+        window: WaitWindow,
+        released_if_missing: bool,
+        wake: WakeOn<'_>,
+    ) -> Result<Outcome> {
+        let WaitWindow { started, timeout_seconds, poll_seconds } = window;
         let repo_root = path_text(root)?;
-        let started = self.clock.monotonic();
         let mut last_generation = None;
+        let mut last_releases = 0;
         let mut last_full_check = None;
         // Unchanged dirt settles by time, so the next full refresh waits for
         // the reported settle time (clamped to the fallback interval) instead of
@@ -331,21 +381,16 @@ impl Coordinator {
             observed_valid_work = true;
             let qualified = work.claims.len() > 1;
             store.refresh_recommendations(self.clock.wall())?;
-            let pending_recommendations = store.pending_recommendations(identity, None, false)?;
-            if !pending_recommendations.is_empty() {
-                return Ok(Outcome::new(OutcomeKind::Message, 3, pending_recommendations.len().to_string()));
+            let recommendations = wake.recommendations(&store, identity)?;
+            if recommendations > 0 {
+                return Ok(Outcome::new(OutcomeKind::Message, 3, recommendations.to_string()));
             }
             if work.state == WorkState::Active {
                 return Ok(Outcome::new(OutcomeKind::Ready, 0, "").with_paths(work_paths(&work, qualified)));
             }
-            let claimed_roots = work.claims.iter().map(|claim| claim.repo_root.as_str()).collect::<HashSet<_>>();
-            let pending = store
-                .inbox(identity, true)?
-                .into_iter()
-                .filter(|message| message.repo_root.as_deref().is_none_or(|root| claimed_roots.contains(root)))
-                .collect::<Vec<_>>();
-            if !pending.is_empty() {
-                return Ok(Outcome::new(OutcomeKind::Message, 3, pending.len().to_string()));
+            let messages = wake.messages(&store, identity, &work)?;
+            if messages.waking > 0 {
+                return Ok(Outcome::new(OutcomeKind::Message, 3, messages.waking.to_string()));
             }
 
             let elapsed = self.clock.monotonic() - started;
@@ -355,8 +400,12 @@ impl Coordinator {
 
             let generation = store.generation()?;
             let now = self.clock.monotonic();
-            let due =
-                last_full_check.is_none_or(|last| now - last >= refresh_seconds) || last_generation != Some(generation);
+            // A release that lands between a recheck and its generation read below leaves the
+            // generation unchanged here. Its ignored notice still shows it.
+            let due = last_full_check.is_none_or(|last| now - last >= refresh_seconds) ||
+                last_generation != Some(generation) ||
+                last_releases != messages.releases;
+            last_releases = messages.releases;
             if due {
                 let mut inventory = self.refresh_inventory(&mut store, false)?;
                 inventory.complete &= process_complete;
@@ -484,10 +533,7 @@ impl Coordinator {
             }
             let removed = transaction.delete_work(identity)?;
             if removed {
-                let text = sanitize(
-                    &format!("Released work '{}'; your queued work may now be ready.", plan.work.label),
-                    super::MAX_MESSAGE_CHARS,
-                );
+                let text = ReleaseNotice::Released.text(&plan.work.label);
                 for (waiter, repo_root) in waiters {
                     transaction.send_message(identity, &waiter, &text, Some(&repo_root), self.clock.wall())?;
                 }
@@ -644,6 +690,57 @@ impl Coordinator {
     }
 }
 
+/// The timeout of a wait, measured from the monotonic time `started`.
+#[derive(Clone, Copy)]
+pub(super) struct WaitWindow {
+    pub(super) started: f64,
+    pub(super) timeout_seconds: u64,
+    pub(super) poll_seconds: f64,
+}
+
+/// Which pending notices end a wait.
+#[derive(Clone, Copy)]
+pub(super) enum WakeOn<'a> {
+    /// `ai-coord wait` and the Claude waker.
+    AnyNotice,
+    /// `--wait`: notices outside this set of earlier IDs, except release notices. The waiter
+    /// arbitrates a release itself, and only one of several notified waiters can win it.
+    NewNotice(&'a HashSet<String>),
+}
+
+pub(super) struct PendingMessages {
+    pub(super) waking: usize,
+    /// Ignored release notices.
+    releases: usize,
+}
+
+impl WakeOn<'_> {
+    pub(super) fn recommendations(self, store: &Store, identity: &Identity) -> Result<usize> {
+        let pending = store.pending_recommendations(identity, None, false)?;
+        Ok(pending.iter().filter(|row| self.is_new(&row.id)).count())
+    }
+
+    /// Count unacknowledged messages that name no repository or one that `work` claims.
+    pub(super) fn messages(self, store: &Store, identity: &Identity, work: &WorkRow) -> Result<PendingMessages> {
+        let mut pending = store.inbox(identity, true)?;
+        pending.retain(|message| {
+            message.repo_root.as_deref().is_none_or(|root| work.claim(root).is_some()) && self.is_new(&message.id)
+        });
+        let releases = match self {
+            Self::AnyNotice => 0,
+            Self::NewNotice(_) => pending.iter().filter(|message| ReleaseNotice::matches(&message.text)).count(),
+        };
+        Ok(PendingMessages { waking: pending.len() - releases, releases })
+    }
+
+    fn is_new(self, id: &str) -> bool {
+        match self {
+            Self::AnyNotice => true,
+            Self::NewNotice(earlier) => !earlier.contains(id),
+        }
+    }
+}
+
 fn normalized_label(label: &str) -> Result<String> {
     let label = sanitize(label, MAX_LABEL_CHARS);
     if label.is_empty() {
@@ -751,10 +848,7 @@ fn notify_session_release_transaction(
     let Some(released) = released else {
         return Ok(());
     };
-    let text = sanitize(
-        &format!("Session ended; released work '{}'; your queued work may now be ready.", released.label),
-        super::MAX_MESSAGE_CHARS,
-    );
+    let text = ReleaseNotice::SessionEnded.text(&released.label);
     for (waiter, repo_root) in wakeups {
         transaction.send_message(identity, &waiter, &text, Some(&repo_root), current)?;
     }

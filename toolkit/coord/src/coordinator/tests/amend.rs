@@ -3,6 +3,7 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    process::Command,
     sync::{Arc, atomic::AtomicUsize},
 };
 
@@ -247,4 +248,26 @@ fn release_drops_a_bundle_to_one_claim_that_done_still_finishes() {
     assert_eq!(held(&remaining, &roots[0]), ["a.rs"]);
     assert_eq!(coordinator.done_for(&owner, &roots[0]).unwrap().detail, "released");
     assert!(coordinator.store().unwrap().work(&owner).unwrap().is_none());
+}
+
+#[test]
+fn one_claim_work_amends_a_path_inside_a_nested_repository_from_the_claimed_root() {
+    let owner = identity("owner");
+    let (_temp, roots, coordinator) = fixture(1, &[(&owner, 0, 24)]);
+    let root = &roots[0];
+    let nested = root.join("nested");
+    fs::create_dir(&nested).unwrap();
+    assert!(Command::new("git").args(["init", "-q"]).current_dir(&nested).status().unwrap().success());
+    coordinator.start_for(owner.clone(), "work", &paths(&["a.rs", "nested/x.rs"]), &[], root).unwrap();
+
+    coordinator.extend_for(&owner, &paths(&["nested/y.rs"]), &[], root).unwrap();
+    coordinator.release_for(&owner, &paths(&["nested/x.rs"]), root).unwrap();
+    let amended = work(&coordinator, &owner);
+    assert_eq!(held(&amended, root), ["a.rs", "nested/y.rs"]);
+
+    // The nested repository itself is unclaimed, so its own paths stay out of reach from there.
+    let extended = coordinator.extend_for(&owner, &paths(&["z.rs"]), &[], &nested).unwrap_err();
+    let released = coordinator.release_for(&owner, &paths(&["y.rs"]), &nested).unwrap_err();
+    assert_eq!((extended.kind, released.kind), (ErrorKind::Usage, ErrorKind::Usage));
+    assert_eq!(work(&coordinator, &owner), amended);
 }

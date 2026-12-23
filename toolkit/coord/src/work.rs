@@ -1,6 +1,7 @@
 //! Atomic work arbitration over provider, process, and Git evidence.
 
 mod bundle;
+mod dirt;
 mod messages;
 mod soft;
 
@@ -20,13 +21,28 @@ use crate::{
     state::{BaselineRow, DirtObservationRow, ResidualOwnerRow, Store, WorkRow},
 };
 
-pub(crate) use bundle::requests_from_work;
-pub(crate) use messages::MAX_MESSAGE_CHARS;
+pub(crate) use bundle::{requests_from_work, stale_dirt_detail};
+pub(crate) use dirt::{UnclaimedDirt, unclaimed_dirt};
+pub(crate) use messages::{MAX_MESSAGE_CHARS, ReleaseNotice};
+pub(crate) use soft::{is_idle_holder, overlapping_scopes, untouched_overlap};
 
 pub(crate) const DIRT_HOLD_SECONDS: f64 = 90.0;
 
 pub(crate) struct WorkCoordinator<'a> {
     pub(crate) store: &'a mut Store,
+}
+
+/// One recorded state of a session's work row.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct WorkPin {
+    id: i64,
+    revision: i64,
+}
+
+impl WorkPin {
+    pub(crate) fn of(work: &WorkRow) -> Self {
+        Self { id: work.id, revision: work.revision }
+    }
 }
 
 pub(crate) fn require_ordinary_item(existing: Option<&WorkRow>, root: &Path, command: &str) -> Result<()> {

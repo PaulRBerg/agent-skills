@@ -31,7 +31,7 @@ use crate::{
         FindingKind, FindingState, FindingSummary, Outcome, OutcomeKind, client_name, short_identity, terminal_field,
     },
     error::{AppError, ErrorKind, Result},
-    guidance::{drop_hint, guidance_client, outcome_guidance, release_guidance, wait_guidance},
+    guidance::{NextAttempt, drop_hint, guidance_client, outcome_guidance, release_guidance, wait_guidance},
     hooks::{
         config::{ConfigError, default_hook_path, inspect_hooks, link_default_hooks},
         runtime::{HookRuntime, noop_stdout},
@@ -139,10 +139,12 @@ fn execute(command: Command) -> Result<u8> {
         }
         Command::Start(arguments) => {
             let coordinator;
+            let cwd = std::env::current_dir()?;
+            let wait = arguments.wait.seconds;
             let outcome = if let Some(draft) = &arguments.draft {
                 coordinator = Coordinator::open_default()?;
                 let name = (!draft.is_empty()).then_some(draft.as_str());
-                coordinator.promote_draft(name, &std::env::current_dir()?)?
+                coordinator.promote_draft(name, &cwd, wait)?
             } else {
                 validate_scopes(
                     &arguments.paths,
@@ -156,7 +158,8 @@ fn execute(command: Command) -> Result<u8> {
                     arguments.label.as_deref().expect("clap requires a direct-start label"),
                     &arguments.paths,
                     &arguments.recursive_paths,
-                    &std::env::current_dir()?,
+                    &cwd,
+                    wait,
                 )?
             };
             println!("{}", outcome.line());
@@ -166,14 +169,16 @@ fn execute(command: Command) -> Result<u8> {
                     outcome.broad_paths.join(", ")
                 );
             }
-            if let Some(hint) = drop_hint(&outcome, &std::env::current_dir()?) {
+            if let Some(hint) = drop_hint(&outcome, &cwd) {
                 eprintln!("{hint}");
             }
-            eprintln!("{}", outcome_guidance(&outcome, guidance_client(&coordinator)));
+            let next = NextAttempt::after_start(arguments.draft.is_some());
+            eprintln!("{}", outcome_guidance(&outcome, guidance_client(&coordinator), next));
             Ok(outcome.code)
         }
         Command::Bundle(arguments) => {
             let coordinator = Coordinator::open_default()?;
+            let cwd = std::env::current_dir()?;
             let (outcome, started) = match arguments.command {
                 BundleCommand::Draft(arguments) => (
                     coordinator.draft_bundle(
@@ -182,36 +187,39 @@ fn execute(command: Command) -> Result<u8> {
                         &arguments.paths,
                         &arguments.recursive_paths,
                     )?,
-                    false,
+                    None,
                 ),
                 BundleCommand::Start(arguments) if arguments.draft.is_some() => {
                     let draft = arguments.draft.as_deref().expect("checked above");
                     let name = (!draft.is_empty()).then_some(draft);
-                    (coordinator.promote_bundle_draft(name, &std::env::current_dir()?)?, true)
+                    let outcome = coordinator.promote_bundle_draft(name, &cwd, arguments.wait.seconds)?;
+                    (outcome, Some(NextAttempt::after_start(true)))
                 }
                 BundleCommand::Start(arguments) => (
                     coordinator.start_bundle(
                         arguments.label.as_deref().expect("clap requires a direct bundle-start label"),
                         &arguments.paths,
                         &arguments.recursive_paths,
+                        &cwd,
+                        arguments.wait.seconds,
                     )?,
-                    true,
+                    Some(NextAttempt::after_start(false)),
                 ),
             };
             println!("{}", outcome.line());
-            if started {
+            if let Some(next) = started {
                 if outcome.kind == OutcomeKind::Blocked && !outcome.broad_paths.is_empty() {
                     eprintln!(
                         "hint: recursive scope(s) {} caused narrower overlaps; re-run bundle start with exact files to replace the queued scope without losing its position.",
                         outcome.broad_paths.join(", ")
                     );
                 }
-                if let Some(hint) = drop_hint(&outcome, &std::env::current_dir()?) {
+                if let Some(hint) = drop_hint(&outcome, &cwd) {
                     eprintln!("{hint}");
                 }
                 // Claude's waker hook filter never matches `ai-coord bundle start`, so a
                 // bundle outcome always gets foreground guidance, regardless of client.
-                eprintln!("{}", outcome_guidance(&outcome, None));
+                eprintln!("{}", outcome_guidance(&outcome, None, next));
             }
             Ok(outcome.code)
         }
@@ -220,9 +228,14 @@ fn execute(command: Command) -> Result<u8> {
         Command::Extend(arguments) => {
             let cwd = std::env::current_dir()?;
             reject_positional_directory(&arguments.paths, &arguments.recursive_paths, "extend", None, None, &cwd)?;
-            let outcome = Coordinator::open_default()?.extend(&arguments.paths, &arguments.recursive_paths, &cwd)?;
+            let outcome = Coordinator::open_default()?.extend(
+                &arguments.paths,
+                &arguments.recursive_paths,
+                &cwd,
+                arguments.wait.seconds,
+            )?;
             println!("{}", outcome.line());
-            eprintln!("{}", outcome_guidance(&outcome, None));
+            eprintln!("{}", outcome_guidance(&outcome, None, NextAttempt::Rerun));
             Ok(outcome.code)
         }
         Command::Release(arguments) => {
@@ -242,7 +255,7 @@ fn execute(command: Command) -> Result<u8> {
             let coordinator = Coordinator::open_default()?;
             let outcome = coordinator.done()?;
             println!("{}", outcome.line());
-            eprintln!("{}", outcome_guidance(&outcome, None));
+            eprintln!("{}", outcome_guidance(&outcome, None, NextAttempt::Rerun));
             Ok(0)
         }
         Command::Baseline => {
@@ -272,6 +285,11 @@ fn execute(command: Command) -> Result<u8> {
                 writeln!(stdout, "{path}")?;
             }
             Ok(0)
+        }
+        Command::Who(arguments) => {
+            let report = Coordinator::open_default()?.who(&arguments.paths, &std::env::current_dir()?)?;
+            writeln!(io::stdout().lock(), "{}", report.render())?;
+            Ok(report.code())
         }
         Command::Status(arguments) => {
             let snapshot =

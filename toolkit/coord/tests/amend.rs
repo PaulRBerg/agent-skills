@@ -86,7 +86,7 @@ fn extend_corrects_a_positional_directory_without_a_label() {
 }
 
 #[test]
-fn queued_extend_prints_foreground_wait_guidance_even_for_claude() {
+fn queued_extend_prints_foreground_guidance_even_for_claude() {
     let fixture = Fixture::new();
     fixture.run(&["start", "holder", "shared.rs"]);
     fixture.run_as("claude", "waiter", &["start", "waiter", "shared.rs"]);
@@ -95,7 +95,39 @@ fn queued_extend_prints_foreground_wait_guidance_even_for_claude() {
 
     assert_eq!(code, Some(3));
     assert!(stdout.starts_with("BLOCKED\t"), "{stdout}");
-    assert!(stderr.contains("run `ai-coord wait` in the foreground"), "{stderr}");
+    assert!(stderr.contains("re-run the same command with `--wait`"), "{stderr}");
+}
+
+#[test]
+fn every_acquiring_command_waits_until_its_own_timeout() {
+    let fixture = Fixture::new();
+    let second = git_repository(&fixture.temporary.path().join("b-repo"));
+    let [shared, other] = [fixture.root.join("shared.rs"), second.join("b.rs")];
+    fixture.run_as("codex", "holder", &["start", "holder", "shared.rs"]);
+    fixture.run_as("codex", "extender", &["start", "extender", "mine.rs"]);
+    fixture.run_as("codex", "drafter", &["draft", "drafter", "shared.rs"]);
+    let bundle = ["bundle", "start", "--wait=1", "bundle", shared.to_str().unwrap(), other.to_str().unwrap()];
+    let queued = "keeps its place in the queue";
+    let cases = [
+        ("starter", &["start", "--wait=1", "starter", "shared.rs"][..], "TIMEOUT\t1\n", queued),
+        ("drafter", &["start", "--draft", "--wait=1"], "TIMEOUT\t1\n", queued),
+        ("bundler", &bundle, "TIMEOUT\t1\n", queued),
+        ("extender", &["extend", "--wait=1", "shared.rs"], "ACTIVE\tupdate-blocked:", "old edit scope remains active"),
+    ];
+
+    std::thread::scope(|scope| {
+        for (session, arguments, expected, guidance) in cases {
+            let fixture = &fixture;
+            scope.spawn(move || {
+                let started = std::time::Instant::now();
+                let (code, stdout, stderr) = streams(&fixture.run_as("codex", session, arguments));
+                assert_eq!(code, Some(3), "{session}: {stdout}{stderr}");
+                assert!(stdout.starts_with(expected), "{session}: {stdout}{stderr}");
+                assert!(stderr.contains(guidance), "{session}: {stderr}");
+                assert!(started.elapsed().as_secs_f64() >= 1.0, "{session}");
+            });
+        }
+    });
 }
 
 #[test]

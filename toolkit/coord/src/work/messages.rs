@@ -16,6 +16,37 @@ use crate::{
 
 pub(crate) const MAX_MESSAGE_CHARS: usize = 240;
 
+/// Notices that ai-coord itself sends to queued sessions when overlapping scopes become free.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum ReleaseNotice {
+    Released,
+    Narrowed,
+    SessionEnded,
+}
+
+impl ReleaseNotice {
+    const ALL: [Self; 3] = [Self::Released, Self::Narrowed, Self::SessionEnded];
+    const SUFFIX: &'static str = "'; your queued work may now be ready.";
+
+    const fn prefix(self) -> &'static str {
+        match self {
+            Self::Released => "Released work '",
+            Self::Narrowed => "Narrowed work '",
+            Self::SessionEnded => "Session ended; released work '",
+        }
+    }
+
+    pub(crate) fn text(self, label: &str) -> String {
+        sanitize(&format!("{}{label}{}", self.prefix(), Self::SUFFIX), MAX_MESSAGE_CHARS)
+    }
+
+    /// Whether `text` is one of these notices. The stored message has no kind, so match its whole
+    /// frame: a peer that only quotes the opening words still gets through.
+    pub(crate) fn matches(text: &str) -> bool {
+        text.ends_with(Self::SUFFIX) && Self::ALL.iter().any(|notice| text.starts_with(notice.prefix()))
+    }
+}
+
 pub(crate) fn identity_display(identity: &Identity, transaction: &WorkTransaction<'_>) -> Result<String> {
     if let Some(callsign) = transaction.callsign(identity)? {
         return Ok(callsign);
@@ -191,4 +222,36 @@ pub(crate) fn notify_contenders(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_release_text_is_recognized_and_other_messages_are_not() {
+        // The longest label that a submission can store, and one that contains the frame's quote.
+        for label in ["é".repeat(80), "the holder's 'work'".to_owned()] {
+            for notice in ReleaseNotice::ALL {
+                let text = notice.text(&label);
+                assert!(ReleaseNotice::matches(&text), "{text}");
+                assert!(text.contains(&label), "{text}");
+            }
+        }
+        let owned = WorkClaimRow {
+            id: 1,
+            repo_root: "/repo".to_owned(),
+            blocked_reason: None,
+            scopes: vec![Scope { path: "src".to_owned(), kind: crate::domain::ScopeKind::Recursive }],
+        };
+        let requested = [Scope { path: "src/a.rs".to_owned(), kind: crate::domain::ScopeKind::Exact }];
+        for text in [
+            blocked_message("work", &requested, &owned, &[]),
+            blocked_message("work", &owned.scopes, &owned, &[]),
+            "Yielded untouched scopes src to peer after idle 5m; re-run ai-coord start to re-acquire.".to_owned(),
+            "Released work 'importer'; please rebase before you edit it.".to_owned(),
+        ] {
+            assert!(!ReleaseNotice::matches(&text), "{text}");
+        }
+    }
 }

@@ -9,34 +9,44 @@ use crate::{
     domain::{Identity, Outcome, OutcomeKind, Scope, ScopeKind},
     error::{AppError, Result},
     host::{
-        WorkClaimRequest, git_root, group_by_root, nearest_git_root, normalize_scopes, normalize_work_scopes,
-        path_text, reject_recursive_root, scope_covers,
+        WorkClaimRequest, git_root, group_by_root, nearest_git_root, normalize_repo_path, normalize_scopes,
+        normalize_work_scopes, path_text, reject_recursive_root, scope_covers,
     },
     state::{Store, WorkRow},
-    work::{WorkCoordinator, dropped_scopes, requests_from_work},
+    work::{WorkCoordinator, WorkPin, dropped_scopes, requests_from_work},
 };
 
-use super::{Coordinator, resolved};
+use super::{Coordinator, acquire::pinned_work, resolved};
 
 impl Coordinator {
-    pub(crate) fn extend(&self, files: &[PathBuf], recursive: &[PathBuf], cwd: &Path) -> Result<Outcome> {
+    pub(crate) fn extend(
+        &self,
+        files: &[PathBuf],
+        recursive: &[PathBuf],
+        cwd: &Path,
+        wait: Option<u64>,
+    ) -> Result<Outcome> {
         let identity = self.lifecycle_identity()?;
-        self.extend_for(&identity, files, recursive, cwd)
+        self.acquire(&identity, wait, |pin| self.submit_extend(&identity, files, recursive, cwd, pin))
     }
 
-    pub(crate) fn extend_for(
+    pub(super) fn submit_extend(
         &self,
         identity: &Identity,
         files: &[PathBuf],
         recursive: &[PathBuf],
         cwd: &Path,
+        pin: Option<WorkPin>,
     ) -> Result<Outcome> {
         if files.is_empty() && recursive.is_empty() {
             return Err(AppError::usage("at least one scope is required"));
         }
         let cwd = resolved(cwd);
         let mut store = self.store()?;
-        let work = submitted_work(&store, identity, "extend")?;
+        let work = match pin {
+            Some(pin) => pinned_work(&store, identity, pin)?,
+            None => submitted_work(&store, identity, "extend")?,
+        };
         let claims = extended_claims(&work, files, recursive, &cwd)?;
         let outcome = self.amend(&mut store, identity, &work, claims, &cwd)?;
         // Like `start`, `extend` is a write escalation that ends a prompt's `#noc` waiver.
@@ -87,9 +97,29 @@ fn submitted_work(store: &Store, identity: &Identity, command: &str) -> Result<W
     })
 }
 
-/// The physical Git root of a raw scope literal, resolved against `cwd`.
-fn scope_root(raw: &Path, cwd: &Path) -> Result<PathBuf> {
-    nearest_git_root(&cwd.join(crate::expand_tilde(raw)))
+/// Resolves raw scope literals to the physical Git root that claimed them.
+struct ScopeRoots<'a> {
+    cwd: &'a Path,
+    /// The root of one-claim work when `cwd` belongs to it. `start` resolves every scope against
+    /// that root, even a path inside a nested repository.
+    ordinary: Option<PathBuf>,
+}
+
+impl<'a> ScopeRoots<'a> {
+    fn new(work: &WorkRow, cwd: &'a Path) -> Self {
+        let ordinary = match work.claims.as_slice() {
+            [claim] => git_root(cwd).filter(|root| *root == Path::new(&claim.repo_root)),
+            _ => None,
+        };
+        Self { cwd, ordinary }
+    }
+
+    fn resolve(&self, raw: &Path) -> Result<PathBuf> {
+        match &self.ordinary {
+            Some(root) if normalize_repo_path(raw, self.cwd, root).is_ok() => Ok(root.clone()),
+            _ => nearest_git_root(&self.cwd.join(crate::expand_tilde(raw))),
+        }
+    }
 }
 
 /// The held scopes plus the requested ones, without scopes that another one covers.
@@ -100,8 +130,9 @@ fn extended_claims(
     cwd: &Path,
 ) -> Result<Vec<WorkClaimRequest>> {
     let mut claims = requests_from_work(work);
+    let roots = ScopeRoots::new(work, cwd);
     let grouped = group_by_root(files, recursive, |raw, _| {
-        let root = scope_root(raw, cwd)?;
+        let root = roots.resolve(raw)?;
         if work.claim(&path_text(&root)?).is_none() {
             return Err(AppError::usage(format!(
                 "{} is in repository {}, which this work does not claim; ai-coord extend never adds a repository, so claim every repository with ai-coord bundle start",
@@ -131,10 +162,11 @@ fn extended_claims(
 
 /// The held scopes without those equal to or beneath each path. Every path must release something.
 fn remaining_claims(work: &WorkRow, paths: &[PathBuf], cwd: &Path) -> Result<Vec<WorkClaimRequest>> {
+    let roots = ScopeRoots::new(work, cwd);
     let targets = paths
         .iter()
         .map(|raw| {
-            let root = scope_root(raw, cwd)?;
+            let root = roots.resolve(raw)?;
             let path = normalize_scopes(std::slice::from_ref(raw), cwd, &root)?.remove(0);
             Ok((raw, root, Scope { path, kind: ScopeKind::Recursive }))
         })

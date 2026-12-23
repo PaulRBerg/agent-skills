@@ -356,7 +356,7 @@ fn read_only_inventory_reports_closed_stdout_as_an_operational_error() {
         .unwrap();
 
     let diagnostic = format!("error: {}\n", std::io::Error::from_raw_os_error(libc::EPIPE));
-    for arguments in [&["status"][..], &["status", "--json"], &["touched"]] {
+    for arguments in [&["status"][..], &["status", "--json"], &["touched"], &["who"]] {
         let (reader, writer) = std::io::pipe().unwrap();
         drop(reader);
         let output = fixture.command().args(arguments).stdout(writer).output().unwrap();
@@ -503,7 +503,7 @@ fn blocked_bundle_start_never_promises_a_claude_waker() {
     blocked.assert().failure().code(3);
     assert!(String::from_utf8_lossy(&blocked.stdout).starts_with("BLOCKED\t"));
     let stderr = String::from_utf8_lossy(&blocked.stderr);
-    assert!(stderr.contains("run `ai-coord wait` in the foreground"), "{stderr}");
+    assert!(stderr.contains("re-run the same command with `--wait`"), "{stderr}");
     assert!(!stderr.contains("waker"), "{stderr}");
 
     let _ = holder.kill();

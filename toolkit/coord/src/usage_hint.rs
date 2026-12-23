@@ -22,6 +22,14 @@ pub(crate) fn usage_hint(error: &clap::Error, arguments: &[OsString]) -> Option<
         command = command.find_subcommand_mut(name)?;
     }
     let mut lines = Vec::new();
+    if let Some(ContextValue::String(invalid)) = error.get(ContextKind::InvalidSubcommand) {
+        match (path.last().map(String::as_str), invalid.as_str()) {
+            (None, "ack") => lines.push("hint: write `ai-coord inbox --ack <ID>`".to_owned()),
+            (Some("bundle"), "done") => lines
+                .push("hint: write `ai-coord done`; from any claimed worktree it releases the whole bundle".to_owned()),
+            _ => {}
+        }
+    }
     if let Some(ContextValue::String(invalid)) = error.get(ContextKind::InvalidArg) {
         let name = invalid.trim_start_matches('-').split('=').next().unwrap_or_default();
         if let Some(arg) = command.get_arguments().find(|arg| arg.get_long() == Some(name)) {
@@ -99,6 +107,14 @@ mod tests {
         let text = hint(&["ai-coord", "--json", "inbox"]).expect("hint");
         assert!(text.contains("`ai-coord status`"), "{text}");
         assert!(text.contains("Usage: ai-coord inbox"), "the intended subcommand's help follows: {text}");
+    }
+
+    #[test]
+    fn guessed_subcommands_name_the_real_command() {
+        let ack = hint(&["ai-coord", "ack", "id"]).expect("hint");
+        assert!(ack.contains("`ai-coord inbox --ack <ID>`"), "{ack}");
+        let done = hint(&["ai-coord", "bundle", "done"]).expect("hint");
+        assert!(done.contains("`ai-coord done`; from any claimed worktree it releases the whole bundle"), "{done}");
     }
 
     #[test]

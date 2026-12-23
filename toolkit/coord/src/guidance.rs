@@ -9,7 +9,36 @@ use crate::{
     work::qualify_path,
 };
 
-pub(crate) fn outcome_guidance(outcome: &Outcome, client: Option<Client>) -> String {
+const NO_GRANT: &str = "ai-coord: This wake did not grant an edit scope; inspect with `ai-coord status` and `ai-coord inbox`, then re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY.";
+
+/// How a caller whose submission stayed queued asks for the same scopes again.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum NextAttempt {
+    Rerun,
+    /// Queueing a draft consumes it, but a refused expansion of active work keeps it.
+    Draft,
+    /// The command has no `--wait` option.
+    Wait,
+}
+
+impl NextAttempt {
+    pub(crate) fn after_start(from_draft: bool) -> Self {
+        if from_draft { Self::Draft } else { Self::Rerun }
+    }
+
+    fn instruction(self) -> &'static str {
+        match self {
+            Self::Rerun => "re-run the same command with `--wait`",
+            Self::Draft => {
+                "re-run with `--wait` and, if queueing consumed the draft, pass its label and scopes instead of `--draft`"
+            }
+            Self::Wait => "run `ai-coord wait` in the foreground",
+        }
+    }
+}
+
+pub(crate) fn outcome_guidance(outcome: &Outcome, client: Option<Client>, next: NextAttempt) -> String {
+    let next = next.instruction();
     match outcome.kind {
         OutcomeKind::Ready if outcome.detail.starts_with("stale-dirt:") =>
             "ai-coord: Editing is authorized; preserve stale-dirt hunks byte-for-byte, add paths with `ai-coord extend`, and use `ai-coord baseline` as the commit exclusion fallback before `ai-coord done`.".to_owned(),
@@ -18,7 +47,9 @@ pub(crate) fn outcome_guidance(outcome: &Outcome, client: Option<Client>) -> Str
         OutcomeKind::Blocked if client == Some(Client::Claude) =>
             "ai-coord: No edit scope is owned; keep reading or planning only, use `ai-coord recommend send` when your planned replacement makes a holder's effort obsolete, and let the Claude waker wake this session when ownership may be available.".to_owned(),
         OutcomeKind::Blocked =>
-            "ai-coord: No edit scope is owned; keep reading or planning only, use `ai-coord recommend send` when your planned replacement makes a holder's effort obsolete, then run `ai-coord wait` in the foreground.".to_owned(),
+            format!(
+                "ai-coord: No edit scope is owned; keep reading or planning only, use `ai-coord recommend send` when your planned replacement makes a holder's effort obsolete, then {next}."
+            ),
         OutcomeKind::Unknown if outcome.detail == "coverage" =>
             "ai-coord: Ownership cannot be established; do not edit, and after coverage recovers re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY.".to_owned(),
         OutcomeKind::Unknown if outcome.detail.starts_with("dirty-settling:") =>
@@ -26,7 +57,9 @@ pub(crate) fn outcome_guidance(outcome: &Outcome, client: Option<Client>) -> Str
                 Some(Client::Claude) =>
                     "ai-coord: Unattributed dirt is settling for at most about 90 seconds; do not edit or escalate it, and let the Claude waker re-arbitrate.".to_owned(),
                 _ =>
-                    "ai-coord: Unattributed dirt is settling for at most about 90 seconds; do not edit or escalate it, and run `ai-coord wait`.".to_owned(),
+                    format!(
+                        "ai-coord: Unattributed dirt is settling for at most about 90 seconds; do not edit or escalate it, and {next}."
+                    ),
             },
         OutcomeKind::Active if outcome.detail.starts_with("update-unknown:dirty-settling:") => {
             let window = outcome.settles_in.map_or_else(
@@ -34,17 +67,21 @@ pub(crate) fn outcome_guidance(outcome: &Outcome, client: Option<Client>) -> Str
                 |seconds| format!("in about {seconds} seconds (90 seconds after ai-coord first observed it)"),
             );
             format!(
-                "ai-coord: The old edit scope remains active; unattributed dirt in the requested expansion settles {window}, so edit only the listed scopes and re-run the same command after that; `ai-coord wait` does not recheck a pending expansion."
+                "ai-coord: The old edit scope remains active; unattributed dirt in the requested expansion settles {window}, so edit only the listed scopes and re-run the same command with `--wait`; `ai-coord wait` does not recheck a pending expansion."
             )
         }
         OutcomeKind::Active if outcome.detail.starts_with("update-blocked:") =>
-            "ai-coord: The old edit scope remains active and the blocked expansion is not queued, so `ai-coord wait` returns for the old scope without waiting for it; edit only the listed scopes, and when you need the expansion run `ai-coord done` and then `ai-coord start` with the full scope to queue it (uncommitted edits keep residual ownership).".to_owned(),
+            "ai-coord: The old edit scope remains active and the blocked expansion is not queued; edit only the listed scopes, and re-run the same command with `--wait`, or join the queue with `ai-coord done` and then `ai-coord start` with the full scope (uncommitted edits keep residual ownership).".to_owned(),
         OutcomeKind::Active =>
             "ai-coord: The old edit scope remains active because the requested update failed; inspect the result before retrying.".to_owned(),
         OutcomeKind::Message =>
-            "ai-coord: A message woke this wait; inspect `ai-coord inbox` and `ai-coord recommend list` in each claimed repository, then re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY to recheck ownership.".to_owned(),
-        OutcomeKind::Released | OutcomeKind::Timeout =>
-            "ai-coord: This wake did not grant an edit scope; inspect with `ai-coord status` and `ai-coord inbox`, then re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY.".to_owned(),
+            format!(
+                "ai-coord: A message ended this wait without granting the requested scopes; inspect and acknowledge `ai-coord inbox`, answer `ai-coord recommend list` in each claimed repository, then {next}."
+            ),
+        OutcomeKind::Timeout =>
+            format!("ai-coord: No edit scope is owned, but the work keeps its place in the queue; to wait longer, {next}."),
+        OutcomeKind::Released =>
+            NO_GRANT.to_owned(),
         OutcomeKind::Done if !outcome.holders.is_empty() =>
             "ai-coord: Coordination was released, but uncommitted dirt retains residual ownership until it is resolved.".to_owned(),
         OutcomeKind::Done => "ai-coord: Coordination work is released.".to_owned(),
@@ -60,16 +97,21 @@ pub(crate) fn guidance_client(coordinator: &Coordinator) -> Option<Client> {
     coordinator.identity(false).ok().flatten().map(|value| value.client)
 }
 
+/// Guidance for `ai-coord wait`, which never authorizes edits itself.
 pub(crate) fn wait_guidance(outcome: &Outcome, client: Option<Client>) -> String {
-    if outcome.kind == OutcomeKind::Ready {
-        return "ai-coord: This wait recheck found the work ready but did not grant an edit scope; re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY.".to_owned();
+    match outcome.kind {
+        OutcomeKind::Ready =>
+            "ai-coord: This wait recheck found the work ready but did not grant an edit scope; re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY.".to_owned(),
+        OutcomeKind::Message =>
+            "ai-coord: A message woke this wait; inspect `ai-coord inbox` and `ai-coord recommend list` in each claimed repository, then re-run the matching `ai-coord start` or `ai-coord bundle start` command and require READY to recheck ownership.".to_owned(),
+        OutcomeKind::Timeout => NO_GRANT.to_owned(),
+        _ => outcome_guidance(outcome, client, NextAttempt::Wait),
     }
-    outcome_guidance(outcome, client)
 }
 
 /// The `release` sentence: what was released, then the ordinary guidance for the work that remains.
 pub(crate) fn release_guidance(outcome: &Outcome) -> String {
-    let guidance = outcome_guidance(outcome, None);
+    let guidance = outcome_guidance(outcome, None, NextAttempt::Wait);
     let Some(dropped) = &outcome.dropped else {
         return guidance;
     };
@@ -148,11 +190,11 @@ mod tests {
     #[test]
     fn message_and_coverage_guidance_require_the_matching_start_form() {
         for outcome in [Outcome::new(OutcomeKind::Message, 3, "1"), Outcome::new(OutcomeKind::Unknown, 2, "coverage")] {
-            let guidance = outcome_guidance(&outcome, Some(Client::Codex));
+            let guidance = wait_guidance(&outcome, Some(Client::Codex));
             assert!(guidance.contains("matching `ai-coord start` or `ai-coord bundle start`"), "{guidance}");
             assert!(guidance.contains("require READY"), "{guidance}");
         }
-        let message = outcome_guidance(&Outcome::new(OutcomeKind::Message, 3, "1"), Some(Client::Codex));
+        let message = wait_guidance(&Outcome::new(OutcomeKind::Message, 3, "1"), Some(Client::Codex));
         assert!(message.contains("ai-coord recommend list"), "{message}");
     }
 
@@ -173,38 +215,50 @@ mod tests {
             (Outcome::new(OutcomeKind::Done, 0, "released"), None),
         ];
         for (outcome, client) in cases {
-            let guidance = outcome_guidance(&outcome, client);
+            let guidance = outcome_guidance(&outcome, client, NextAttempt::Rerun);
             assert!(guidance.starts_with("ai-coord: "), "{guidance}");
             assert!(!guidance.contains('\n'), "{guidance}");
         }
     }
 
     #[test]
-    fn dirty_settling_guidance_routes_codex_to_wait() {
-        let guidance =
-            outcome_guidance(&Outcome::new(OutcomeKind::Unknown, 2, "dirty-settling:README.md"), Some(Client::Codex));
-        assert_eq!(
-            guidance,
-            "ai-coord: Unattributed dirt is settling for at most about 90 seconds; do not edit or escalate it, and run `ai-coord wait`."
-        );
+    fn queued_guidance_names_a_command_that_can_grant_the_scopes() {
+        for (kind, detail) in [
+            (OutcomeKind::Blocked, "holder"),
+            (OutcomeKind::Unknown, "dirty-settling:README.md"),
+            (OutcomeKind::Timeout, "300"),
+        ] {
+            let guidance = |next| outcome_guidance(&Outcome::new(kind, 3, detail), Some(Client::Codex), next);
+            assert!(guidance(NextAttempt::Rerun).contains("re-run the same command with `--wait`"), "{detail}");
+            // A queued draft no longer exists, and `release` has no `--wait`.
+            assert!(guidance(NextAttempt::after_start(true)).contains("if queueing consumed the draft"), "{detail}");
+            assert!(guidance(NextAttempt::Wait).contains("run `ai-coord wait` in the foreground"), "{detail}");
+        }
+        let claude = Outcome::new(OutcomeKind::Unknown, 2, "dirty-settling:README.md");
+        assert!(outcome_guidance(&claude, Some(Client::Claude), NextAttempt::Rerun).contains("Claude waker"));
     }
 
     #[test]
     fn settling_expansion_guidance_keeps_the_old_scope_and_retries_start() {
         let mut outcome = Outcome::new(OutcomeKind::Active, 3, "update-unknown:dirty-settling:README.md");
         outcome.settles_in = Some(42);
-        let guidance = outcome_guidance(&outcome, Some(Client::Claude));
+        let guidance = outcome_guidance(&outcome, Some(Client::Claude), NextAttempt::Rerun);
         assert!(guidance.contains("settles in about 42 seconds"), "{guidance}");
-        assert!(guidance.contains("edit only the listed scopes and re-run the same command"), "{guidance}");
+        assert!(
+            guidance.contains("edit only the listed scopes and re-run the same command with `--wait`"),
+            "{guidance}"
+        );
         assert!(guidance.contains("`ai-coord wait` does not recheck a pending expansion"), "{guidance}");
     }
 
     #[test]
-    fn blocked_expansion_guidance_routes_to_done_then_start() {
-        let guidance =
-            outcome_guidance(&Outcome::new(OutcomeKind::Active, 3, "update-blocked:holder"), Some(Client::Claude));
+    fn blocked_expansion_guidance_offers_a_wait_or_the_queue() {
+        // A refused draft promotion keeps the draft, so the same command still works.
+        let next = NextAttempt::after_start(true);
+        let blocked = Outcome::new(OutcomeKind::Active, 3, "update-blocked:holder");
+        let guidance = outcome_guidance(&blocked, Some(Client::Claude), next);
         assert!(guidance.contains("blocked expansion is not queued"), "{guidance}");
-        assert!(guidance.contains("`ai-coord wait` returns for the old scope without waiting for it"), "{guidance}");
-        assert!(guidance.contains("run `ai-coord done` and then `ai-coord start` with the full scope"), "{guidance}");
+        assert!(guidance.contains("re-run the same command with `--wait`"), "{guidance}");
+        assert!(guidance.contains("`ai-coord done` and then `ai-coord start` with the full scope"), "{guidance}");
     }
 }

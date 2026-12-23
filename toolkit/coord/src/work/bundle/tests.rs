@@ -82,7 +82,7 @@ fn overlap_and_fifo_use_the_contenders_matching_repository_claim() {
 fn draft_submission_rejects_a_changed_work_revision() {
     let expected = work("owner", WorkState::Active, vec![claim("/a", vec![scope("a.rs", false)])], 1.0);
     let current = WorkRow { revision: 2, ..expected.clone() };
-    let submission = Submission::Draft { id: 1, updated_at: 1.0, extra_delete: None };
+    let submission = Submission::Draft { id: 1, updated_at: 1.0, extra_delete: None, pin: None };
     assert!(verify_submission(Some(&expected), Some(&expected), submission, false).is_ok());
     let error = verify_submission(Some(&current), Some(&expected), submission, false).unwrap_err();
     assert_eq!(error.to_string(), "work item changed during arbitration");

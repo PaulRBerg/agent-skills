@@ -49,6 +49,13 @@ pub(crate) enum Command {
     Scope,
     /// Print repository-relative paths written by this session's observed tool calls.
     Touched,
+    /// Show which session holds, queues for, or left dirt on each PATH.
+    ///
+    /// Without PATHS, list every claimed scope and residual path in the current Git worktree.
+    /// A directory PATH covers everything beneath it. This command never grants an edit scope.
+    /// Exit 3 when a named PATH is held, residual, settling, or queued by another session. A
+    /// session that queues behind your own active claim does not count.
+    Who(WhoArgs),
     /// Show sessions, work, provider coverage, and repository findings.
     Status(StatusArgs),
     /// Serve the local dashboard HTTP interface.
@@ -101,6 +108,24 @@ pub(crate) struct DraftArgs {
     pub(crate) paths: Vec<PathBuf>,
 }
 
+/// The blocking option shared by every command that acquires scopes.
+#[derive(Debug, Args)]
+pub(crate) struct WaitOption {
+    /// Block until READY or another wake event, for at most SECONDS (1-3600, default 300).
+    ///
+    /// A READY from this option authorizes edits. Write the value as `--wait=SECONDS`.
+    #[arg(
+        long = "wait",
+        id = "wait",
+        value_name = "SECONDS",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "300",
+        value_parser = clap::value_parser!(u64).range(1..=3600)
+    )]
+    pub(crate) seconds: Option<u64>,
+}
+
 #[derive(Debug, Args)]
 pub(crate) struct StartArgs {
     /// Submit the stored draft for normal arbitration. Bare `--draft` submits this
@@ -117,6 +142,9 @@ pub(crate) struct StartArgs {
     /// Explicitly reserve a directory prefix; repeat for multiple directories.
     #[arg(long = "recursive", value_name = "DIR", conflicts_with = "draft")]
     pub(crate) recursive_paths: Vec<PathBuf>,
+
+    #[command(flatten)]
+    pub(crate) wait: WaitOption,
 
     #[arg(required_unless_present = "draft", conflicts_with = "draft")]
     pub(crate) label: Option<String>,
@@ -172,6 +200,9 @@ pub(crate) struct BundleStartArgs {
     #[arg(long = "recursive", value_name = "ABSOLUTE_DIR", conflicts_with = "draft")]
     pub(crate) recursive_paths: Vec<PathBuf>,
 
+    #[command(flatten)]
+    pub(crate) wait: WaitOption,
+
     #[arg(required_unless_present = "draft", conflicts_with = "draft")]
     pub(crate) label: Option<String>,
 
@@ -181,6 +212,9 @@ pub(crate) struct BundleStartArgs {
 
 #[derive(Debug, Args)]
 pub(crate) struct ExtendArgs {
+    #[command(flatten)]
+    pub(crate) wait: WaitOption,
+
     /// Explicitly add a directory prefix; repeat for multiple directories.
     #[arg(long = "recursive", value_name = "DIR")]
     pub(crate) recursive_paths: Vec<PathBuf>,
@@ -208,6 +242,12 @@ pub(crate) struct WaitArgs {
 
 #[derive(Debug, Args)]
 pub(crate) struct DoneArgs {}
+
+#[derive(Debug, Args)]
+pub(crate) struct WhoArgs {
+    #[arg(value_name = "PATH")]
+    pub(crate) paths: Vec<PathBuf>,
+}
 
 #[derive(Debug, Args)]
 pub(crate) struct StatusArgs {
@@ -546,5 +586,24 @@ mod tests {
         assert!(matches!(arguments.action, RecommendationActionArg::Defer));
         assert_eq!(arguments.paths, vec![PathBuf::from("src/legacy.rs")]);
         assert_eq!(arguments.recursive_paths, vec![PathBuf::from("src/generated")]);
+    }
+
+    #[test]
+    fn wait_takes_its_value_only_after_an_equals_sign() {
+        let start = |arguments: &[&str]| {
+            let arguments = ["ai-coord", "start"].iter().chain(arguments);
+            Cli::try_parse_from(arguments).map(|cli| match cli.command {
+                Command::Start(arguments) => (arguments.wait.seconds, arguments.draft, arguments.label),
+                _ => panic!("expected start"),
+            })
+        };
+        let label = Some("label".to_owned());
+        assert_eq!(start(&["label", "a.rs"]).unwrap(), (None, None, label.clone()));
+        assert_eq!(start(&["--wait", "label", "a.rs"]).unwrap(), (Some(300), None, label.clone()));
+        assert_eq!(start(&["--wait=5", "label", "a.rs"]).unwrap(), (Some(5), None, label));
+        assert_eq!(start(&["--draft", "--wait"]).unwrap(), (Some(300), Some(String::new()), None));
+        for out_of_range in ["--wait=0", "--wait=3601"] {
+            assert!(start(&[out_of_range, "label", "a.rs"]).is_err(), "{out_of_range}");
+        }
     }
 }

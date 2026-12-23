@@ -18,8 +18,10 @@ use super::{
     normalize_callsign,
 };
 
+mod acquire;
 mod amend;
 mod performance;
+mod who;
 use crate::{
     domain::{
         Client, Identity, InventoryResult, OutcomeKind, ProcessFingerprint, ProcessLiveness, ProcessProbe, Scope,
@@ -359,7 +361,7 @@ fn failed_git_inspection_identifies_the_claim_and_queues_the_bundle() {
     let mut store = coordinator.store().unwrap();
 
     let outcome =
-        WorkCoordinator { store: &mut store }.start_claims(&owner, "bundle", claims, &inventory, 100.0).unwrap();
+        WorkCoordinator { store: &mut store }.start_claims(&owner, "bundle", claims, &inventory, 100.0, None).unwrap();
     assert_eq!(outcome.kind, OutcomeKind::Unknown);
     assert_eq!(outcome.detail, format!("inspection:{}", missing.display()));
     let work = store.work(&owner).unwrap().unwrap();
@@ -400,7 +402,7 @@ fn draft_promotion_rejects_a_stale_draft_after_replacement() {
     let replacement = store.draft_for_session(&owner).unwrap().unwrap();
     assert_ne!(old.id, replacement.id);
     let inventory = InventoryResult { complete: true, providers: Vec::new() };
-    assert!(WorkCoordinator { store: &mut store }.promote_draft(&owner, old, None, &inventory, 100.0).is_err());
+    assert!(WorkCoordinator { store: &mut store }.promote_draft(&owner, old, None, &inventory, 100.0, None).is_err());
     assert_eq!(store.draft_for_session(&owner).unwrap().unwrap(), replacement);
 }
 
@@ -541,7 +543,7 @@ fn one_claim_draft_promotion_cannot_move_or_collapse_existing_work() {
     let mut store = coordinator.store().unwrap();
     let inventory = InventoryResult { complete: true, providers: Vec::new() };
     let error = WorkCoordinator { store: &mut store }
-        .promote_draft(&bundled, draft.clone(), None, &inventory, 100.0)
+        .promote_draft(&bundled, draft.clone(), None, &inventory, 100.0, None)
         .unwrap_err();
     assert!(
         error.to_string().contains("existing work has 2 repository claim(s) and cannot be changed by ai-coord start")
