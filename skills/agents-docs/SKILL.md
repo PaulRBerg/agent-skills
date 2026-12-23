@@ -14,7 +14,7 @@ description: >-
 
 This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 
-CLI versions checked: Codex CLI `0.179.0` for app-server schemas, hook discovery, and version-checked config writes.
+CLI versions checked: Codex CLI `0.180.0` for app-server schemas, hook discovery, and version-checked config writes.
 
 ## Supported Chat Hosts
 

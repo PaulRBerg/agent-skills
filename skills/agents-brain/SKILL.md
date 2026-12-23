@@ -15,7 +15,7 @@ description:
 
 # Agents Brain
 
-CLI versions checked: Claude Code `2.1.355` and Codex CLI `0.179.0` for instruction loading and skill discovery.
+CLI versions checked: Claude Code `2.1.357` and Codex CLI `0.180.0` for instruction loading and skill discovery.
 
 If these instructions are already present in the conversation from a slash or dollar invocation, follow them directly.
 In that case, do not invoke this skill again through a skill tool.

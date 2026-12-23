@@ -26,7 +26,7 @@ Codex emits one JSON object per line. Each has a top-level `type`
 | `error`                                            | Unrecoverable stream error. The wrapper still owns settlement          |
 
 The
-[Codex CLI 0.179.0 event definitions](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/exec/src/exec_events.rs)
+[Codex CLI 0.180.0 event definitions](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/exec/src/exec_events.rs)
 specify these implementation item types: `agent_message` (assistant text), `reasoning`, `command_execution` (has
 `command` and `status`), `file_change`, `mcp_tool_call`, `collab_tool_call`, `web_search`, `todo_list` (plan updates),
 `error` (non-fatal item error), `tool_call`, `function_call_output`, `hook_prompt`, and `sub_agent_activity`. Treat
@@ -40,7 +40,7 @@ these implementation details as version-specific. Example:
 
 The app-server protocol documents separate `model/safetyBuffering/updated` and `model/rerouted` notifications
 ([turn events](https://learn.chatgpt.com/docs/app-server#turn-events)), but they are not part of the documented
-`codex exec --json` event set. The tagged Codex CLI 0.179.0 event definitions also omit these notifications. Treat the
+`codex exec --json` event set. The tagged Codex CLI 0.180.0 event definitions also omit these notifications. Treat the
 forwarded event set as version-dependent, not guaranteed. Do not invent equivalent JSONL events or infer a safety check
 from silence. A quiet period may be ordinary work or transient buffering, and an independent server-side policy reroute
 may leave the responding model unknowable.
