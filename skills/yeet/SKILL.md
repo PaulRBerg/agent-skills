@@ -8,6 +8,7 @@ effort: high
 name: yeet
 skill-dependencies:
   - cli-gh
+  - model-name
 description:
   "Use for GitHub PR/issue/discussion workflows: create/update PRs, issues, or discussions and post issue or discussion
   comments; triggers include yeet."
@@ -15,7 +16,7 @@ description:
 
 # GitHub Contribution Workflows
 
-CLI versions checked: Codex CLI `0.179.0` for `codex doctor --json` and current thread metadata.
+CLI versions checked: Codex CLI `0.180.0` for `codex doctor --json`.
 
 This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 

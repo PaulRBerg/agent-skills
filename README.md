@@ -36,6 +36,7 @@ From a clone, `just toolkit::install-cli` installs the supported CLIs into `~/.l
 | agents-docs              | Agent tooling | Fetch current official Codex and Claude Code docs, including hooks/trust  |
 | agents-introspection     | Agent tooling | Assess recurrence risk from Codex/Claude Code transcript history          |
 | copy-transcript-path     | Agent tooling | Copy the active Claude Code or Codex CLI transcript path                  |
+| model-name               | Agent tooling | Resolve the active model's display name for attribution                   |
 | orchestration            | Agent tooling | Research, plan, and implement work with Claude or Codex agents            |
 | repo-fanout              | Agent tooling | Run one task or skill across many repositories with per-repo agents       |
 | retro                    | Agent tooling | Session retrospectives with transcript-backed environment fixes           |
