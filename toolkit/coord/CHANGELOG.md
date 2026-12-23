@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.2.0] - 2026-12-23
+
+### Changed
+
+- Point the out-of-claim hook warning to `extend` when the session holds an active claim in that repository ([`6bc190c`](https://github.com/PaulRBerg/agent-skills/commit/6bc190cba589ea0caa2a8c5d186bf2170a00dfc1))
+- Point queued and refused-expansion guidance to `--wait` ([`a8a3305`](https://github.com/PaulRBerg/agent-skills/commit/a8a330563194a28fb7bb96f18d283b3b6f6eb482))
+
+### Added
+
+- Add `extend` to add scopes to the held claim without listing it again ([`6bc190c`](https://github.com/PaulRBerg/agent-skills/commit/6bc190cba589ea0caa2a8c5d186bf2170a00dfc1))
+- Add `release` to give back part of the held claim ([`6bc190c`](https://github.com/PaulRBerg/agent-skills/commit/6bc190cba589ea0caa2a8c5d186bf2170a00dfc1))
+- Add a hint, with the command that restores them, when `start` or `bundle start` releases held scopes ([`6bc190c`](https://github.com/PaulRBerg/agent-skills/commit/6bc190cba589ea0caa2a8c5d186bf2170a00dfc1))
+- Add `--wait` to `start`, `bundle start` and `extend` to block until the scopes are granted, including refused expansions ([`a8a3305`](https://github.com/PaulRBerg/agent-skills/commit/a8a330563194a28fb7bb96f18d283b3b6f6eb482))
+- Add `who` to show which session holds, queues for, or left dirt on a path ([`a8a3305`](https://github.com/PaulRBerg/agent-skills/commit/a8a330563194a28fb7bb96f18d283b3b6f6eb482))
+- Add usage hints for the guessed `ack` and `bundle done` commands ([`a8a3305`](https://github.com/PaulRBerg/agent-skills/commit/a8a330563194a28fb7bb96f18d283b3b6f6eb482))
+
 ## [1.1.4] - 2026-12-12
 
 ### Changed
@@ -93,6 +109,7 @@
 
 _First release._
 
+[1.2.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.2.0
 [1.1.4]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.4
 [1.1.3]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.3
 [1.1.2]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-coord-v1.1.2
