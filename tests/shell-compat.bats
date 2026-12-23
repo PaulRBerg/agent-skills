@@ -8,7 +8,7 @@ bats_require_minimum_version 1.5.0
   [[ -x /bin/bash ]] || skip "/bin/bash is missing"
   local repo_root script
   repo_root="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
-  for script in "$repo_root"/skills/*/scripts/*.sh "$repo_root"/mcp/*.sh "$repo_root"/scripts/*.sh; do
+  for script in "$repo_root"/skills/*/scripts/*.sh "$repo_root"/scripts/*.sh; do
     [[ -f "$script" ]] || continue
     /bin/bash -n "$script" || {
       echo "syntax error under /bin/bash: $script" >&2

@@ -1,7 +1,6 @@
 # local agent state
 .cache/
 .claude/
-.serena/
 
 # toolkit build output, embedded runtime text, and parser fixtures
 toolkit/target/

@@ -120,7 +120,7 @@ alias pw := prettier-write
 [group("checks")]
 [positional-arguments]
 @shell-check *paths:
-    if [ "$#" -eq 0 ]; then shellcheck mcp/*.sh scripts/*.sh skills/*/scripts/*.sh tests/*.bats tests/*/*.sh tests/*/*.bats; else shellcheck "$@"; fi
+    if [ "$#" -eq 0 ]; then shellcheck scripts/*.sh skills/*/scripts/*.sh tests/*.bats tests/*/*.sh tests/*/*.bats; else shellcheck "$@"; fi
 
 # Check all skill helpers or the specified files and directories
 [group("checks")]

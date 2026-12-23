@@ -40,7 +40,7 @@ and change risk. Source files match above 1000 LOC. Test files use a relaxed 200
 4. Draft a refactor plan for the 3 largest files only, unless the user explicitly requested another count.
 
 5. For each candidate, rank split value by mixed responsibilities, change frequency/risk, coupling, and testability. Use
-   whichever semantic symbol/reference tooling is available. When Serena is installed, prefer it:
+   whichever semantic symbol/reference tooling is available:
 
    - Inspect symbol overviews, references, imports, and relevant history.
    - Use the evidence to choose extraction boundaries, target module names, migration order, and test coverage.

@@ -35,8 +35,7 @@ from that same directory. Default to Vite. Treat a lone `next` or `vite` as the 
    `git archive`. Include tracked dotfiles and `bun.lock`. Exclude `.env`, `.env.*`, and any credentials. Extract the
    archive into the destination with `tar`.
 5. In the copy, derive a valid package name from the folder name. Set it in `package.json` and the root workspace entry
-   in `bun.lock`. For Vite, rename the Vitest project and the theme storage key in the implementation and tests. For
-   Next.js, update `project_name` in `.serena/project.yml`.
+   in `bun.lock`. For Vite, rename the Vitest project and the theme storage key in the implementation and tests.
 
 ## Verification
 

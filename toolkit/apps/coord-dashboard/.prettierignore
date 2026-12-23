@@ -1,6 +1,5 @@
 # directories
 .husky/
-.serena/
 .ai/
 .cache/
 dist/
