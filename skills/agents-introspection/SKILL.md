@@ -17,7 +17,7 @@ This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 Before doing any work, identify the current chat host. If it is not Claude Code or Codex CLI, stop with this error:
 `This skill only works in Claude Code or Codex CLI.`
 
-CLI versions checked: Claude Code `2.1.353` and Codex CLI `0.179.0` for project directory names, rollout metadata, and
+CLI versions checked: Claude Code `2.1.357` and Codex CLI `0.180.0` for project directory names, rollout metadata, and
 transcript ownership.
 
 If a slash or dollar invocation already placed these instructions in the conversation, follow them directly. In that
