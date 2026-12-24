@@ -793,6 +793,8 @@
       "contract": {
         "idempotent-create": "references/posting.md#Error Handling and Idempotency :: Do not retry creation automatically … A verified match is a successful creation",
         "disclosure-review": "references/posting.md#External-disclosure Review :: Before every external write, review the exact title, body … Recheck any payload changed after the review",
+        "pr-lookup": "references/create-pr.md#Check for Existing PR :: If the lookup fails, stop and report the error … Continue only when the command succeeds and returns []",
+        "pr-reviewers": "references/create-pr.md#Semantic Change Analysis :: Request reviews only from people or teams the user named as reviewers",
         "no-false-attestation": "SKILL.md#Workflows :: Never check an external template attestation unless repository or user evidence verifies it",
         "completion": "SKILL.md#Completion :: the returned GitHub URL is verified … Determine the outcome from readback, not the command's exit status"
       }

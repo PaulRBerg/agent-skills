@@ -18,8 +18,7 @@ that will be published.
 
 Use `repository.defaultBranchRef.name` as the default base branch unless args specify a base.
 
-The existing-PR check and the CODEOWNERS lookup do not depend on the repository context. Run them in the same turn as
-the context call. Only the base fetch depends on `defaultBranchRef`.
+Run the existing-PR check in the same turn as the context call. Stop before any write if either check fails.
 
 ## Parse Arguments Naturally
 
@@ -39,8 +38,8 @@ Fetch the selected base branch only:
 git fetch origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch"
 ```
 
-- Commits ahead: `git rev-list --count origin/$base_branch..HEAD 2>/dev/null`
-- IF 0 commits: ERROR "No commits to create PR from"
+Run `git rev-list --count "refs/remotes/origin/$base_branch..HEAD"`. If the fetch or count fails, stop and report the
+error. If the count is zero, stop with "No commits to create PR from".
 
 ## Semantic Change Analysis
 
@@ -50,12 +49,8 @@ Follow the process in `writing.md > Semantic Change Analysis`. Write the title a
 **Test Plan** (only if `--test-plan` flag): Add a "## Test Plan" section with testing/validation approach, manual steps,
 or checklist.
 
-**Identify reviewers:**
-
-- Check for a CODEOWNERS file: `git ls-files | rg CODEOWNERS`
-- If it exists, extract owners for changed files.
-- Otherwise, use git blame to find frequent contributors.
-- Combine them with reviewers from the arguments.
+Request reviews only from people or teams the user named as reviewers. Leave `reviewers` empty otherwise. GitHub can
+request reviews automatically from code owners.
 
 Use an admonition only for a material warning that would otherwise be missed.
 
@@ -65,11 +60,12 @@ Use an admonition only for a material warning that would otherwise be missed.
 ## Check for Existing PR
 
 ```bash
-BRANCH=$(git branch --show-current)
-gh pr list --state open --head "$BRANCH" --json number,url --jq '.[0]' 2>/dev/null
+BRANCH=$(git symbolic-ref --short HEAD) || exit 1
+gh pr list --state open --head "$BRANCH" --json number,url
 ```
 
-IF existing PR found: ERROR "PR already exists for this branch: $URL". Do not create or update.
+If the lookup fails, stop and report the error. Continue only when the command succeeds and returns `[]`. If a PR
+exists, report its URL. Do not create or update a PR.
 
 ## Create New PR
 
@@ -82,12 +78,10 @@ git push -u origin "$BRANCH"
 **Create PR:**
 
 ```bash
-gh pr create \
-  --title "$generated_title" \
-  --body "$generated_body" \
-  --base "$base_branch" \
-  $(test "$draft_mode" = "true" && echo "--draft") \
-  $(test -n "$reviewers" && echo "--reviewer $reviewers")
+args=(--title "$generated_title" --body "$generated_body" --base "$base_branch")
+if [[ ${draft_mode:-} == true ]]; then args+=(--draft); fi
+if [[ -n ${reviewers:-} ]]; then args+=(--reviewer "$reviewers"); fi
+gh pr create "${args[@]}"
 ```
 
 Display the verified URL with the `### 🚀 PR created` receipt from `SKILL.md`.
