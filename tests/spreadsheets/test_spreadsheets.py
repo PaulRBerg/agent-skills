@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shutil
 import subprocess
@@ -135,7 +136,7 @@ def test_recalc(tmp: Path) -> None:
 
 
 def main() -> None:
-    with tempfile.TemporaryDirectory(prefix="spreadsheet-skill-tests-") as tmp_dir:
+    with tempfile.TemporaryDirectory(prefix="spreadsheet-skill-tests-") as tmp_dir, contextlib.chdir(tmp_dir):
         tmp = Path(tmp_dir)
         test_peek(tmp)
         test_peek_utf8_sampling_boundary(tmp)
