@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,6 +13,12 @@ type FixtureOptions = {
   schemaVersion?: number;
 };
 
+const temporaryRoots: string[] = [];
+
+afterEach(() => {
+  for (const root of temporaryRoots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
 function createFixture({
   accountActivityModel = "ethereum-eoa",
   blockscout,
@@ -23,6 +29,7 @@ function createFixture({
   schemaVersion = 3,
 }: FixtureOptions = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "atlas-generator-"));
+  temporaryRoots.push(root);
   const script = path.join(root, "scripts/generate-evm-atlas.ts");
   const references = path.join(root, "skills/evm-atlas/references");
   const registry = path.join(root, "registry");
@@ -119,34 +126,30 @@ printf '%s\\n' '${JSON.stringify(response)}'
 
 test("generator preserves chain categories, explorer templates, and defunct status", () => {
   const fixture = createFixture();
-  try {
-    for (const mode of ["--write", "--check"]) {
-      const result = fixture.run(mode);
-      expect(result.stderr.toString()).toBe("");
-      expect(result.exitCode).toBe(0);
-    }
-    const output = JSON.parse(readFileSync(path.join(fixture.references, "generated/target-mainnets.json"), "utf8"));
-    expect(output.chains).toMatchObject([
-      {
-        slug: "standard",
-        category: "mainnet",
-        explorerUrl: "https://explorer.example",
-        explorerAddressUrl: "https://explorer.example/address/{address}",
-        explorerTxUrl: "https://explorer.example/tx/{tx_hash}",
-      },
-      {
-        slug: "split",
-        category: "zk",
-        explorerUrl: "https://explorer.example",
-        explorerAddressUrl: "https://portfolio.example/{address}/history?chain=split",
-        explorerTxUrl: "https://explorer.example/tx/{tx_hash}",
-        defunct: { finalStateBlock: 7, since: "2026-08-15" },
-      },
-    ]);
-    expect(output.chains[0]).not.toHaveProperty("defunct");
-  } finally {
-    rmSync(fixture.root, { recursive: true, force: true });
+  for (const mode of ["--write", "--check"]) {
+    const result = fixture.run(mode);
+    expect(result.stderr.toString()).toBe("");
+    expect(result.exitCode).toBe(0);
   }
+  const output = JSON.parse(readFileSync(path.join(fixture.references, "generated/target-mainnets.json"), "utf8"));
+  expect(output.chains).toMatchObject([
+    {
+      slug: "standard",
+      category: "mainnet",
+      explorerUrl: "https://explorer.example",
+      explorerAddressUrl: "https://explorer.example/address/{address}",
+      explorerTxUrl: "https://explorer.example/tx/{tx_hash}",
+    },
+    {
+      slug: "split",
+      category: "zk",
+      explorerUrl: "https://explorer.example",
+      explorerAddressUrl: "https://portfolio.example/{address}/history?chain=split",
+      explorerTxUrl: "https://explorer.example/tx/{tx_hash}",
+      defunct: { finalStateBlock: 7, since: "2026-08-15" },
+    },
+  ]);
+  expect(output.chains[0]).not.toHaveProperty("defunct");
 });
 
 test("generator projects canonical Etherscan retirement into targets and dated table notes", () => {
@@ -155,21 +158,17 @@ test("generator projects canonical Etherscan retirement into targets and dated t
     etherscanSupport: "free",
     explorerApiUrl: "https://native-api.example/api",
   });
-  try {
-    const result = fixture.run();
-    expect(result.stderr.toString()).toBe("");
-    expect(result.exitCode).toBe(0);
-    const output = JSON.parse(readFileSync(path.join(fixture.references, "generated/target-mainnets.json"), "utf8"));
-    expect(output.chains[0].etherscanApiUnsupportedFrom).toBe("2026-11-30");
-    expect(output.chains[0].explorerApiUrl).toBe("https://native-api.example/api");
-    expect(output.chains[1]).not.toHaveProperty("etherscanApiUnsupportedFrom");
-    const table = readFileSync(path.join(fixture.references, "generated/etherscan-chains.md"), "utf8");
-    expect(table).toContain("Etherscan API unsupported from 2026-11-30 (all plans and actions).");
-    expect(table.split("## Target Mainnets (Paid Plan Required)")[0]).toContain("| standard | `1`");
-    expect(table).toContain("current UTC execution date, not the historical checkpoint");
-  } finally {
-    rmSync(fixture.root, { recursive: true, force: true });
-  }
+  const result = fixture.run();
+  expect(result.stderr.toString()).toBe("");
+  expect(result.exitCode).toBe(0);
+  const output = JSON.parse(readFileSync(path.join(fixture.references, "generated/target-mainnets.json"), "utf8"));
+  expect(output.chains[0].etherscanApiUnsupportedFrom).toBe("2026-11-30");
+  expect(output.chains[0].explorerApiUrl).toBe("https://native-api.example/api");
+  expect(output.chains[1]).not.toHaveProperty("etherscanApiUnsupportedFrom");
+  const table = readFileSync(path.join(fixture.references, "generated/etherscan-chains.md"), "utf8");
+  expect(table).toContain("Etherscan API unsupported from 2026-11-30 (all plans and actions).");
+  expect(table.split("## Target Mainnets (Paid Plan Required)")[0]).toContain("| standard | `1`");
+  expect(table).toContain("current UTC execution date, not the historical checkpoint");
 });
 
 test("generated resolver uses the registry API override for an observed Blockscout instance", () => {
@@ -177,14 +176,10 @@ test("generated resolver uses the registry API override for an observed Blocksco
     blockscout: { status: "observed", hostedBy: "self", instanceUrl: "https://explorer.example/" },
     explorerApiUrl: "https://api-blockscout.example/api",
   });
-  try {
-    const result = fixture.run();
-    expect(result.stderr.toString()).toBe("");
-    expect(result.exitCode).toBe(0);
-    expectResolvedUrls(fixture.root, "https://explorer.example/", "https://api-blockscout.example/api");
-  } finally {
-    rmSync(fixture.root, { recursive: true, force: true });
-  }
+  const result = fixture.run();
+  expect(result.stderr.toString()).toBe("");
+  expect(result.exitCode).toBe(0);
+  expectResolvedUrls(fixture.root, "https://explorer.example/", "https://api-blockscout.example/api");
 });
 
 test("generated resolver prefers a Blockscout overlay API override to the registry API", () => {
@@ -197,40 +192,28 @@ test("generated resolver prefers a Blockscout overlay API override to the regist
     },
     explorerApiUrl: "https://native-api.example/api",
   });
-  try {
-    const result = fixture.run();
-    expect(result.stderr.toString()).toBe("");
-    expect(result.exitCode).toBe(0);
-    expectResolvedUrls(fixture.root, "https://blockscout.example/", "https://api-blockscout.example/api");
-  } finally {
-    rmSync(fixture.root, { recursive: true, force: true });
-  }
+  const result = fixture.run();
+  expect(result.stderr.toString()).toBe("");
+  expect(result.exitCode).toBe(0);
+  expectResolvedUrls(fixture.root, "https://blockscout.example/", "https://api-blockscout.example/api");
 });
 
 test("generated resolver uses Chainscout URLs when the Blockscout overlay marks the instance absent", () => {
   const fixture = createFixture({ explorerApiUrl: "https://native-api.example/api" });
-  try {
-    const result = fixture.run();
-    expect(result.stderr.toString()).toBe("");
-    expect(result.exitCode).toBe(0);
-    expectResolvedUrls(fixture.root, "https://chainscout-page.example/", "https://chainscout-page.example/api");
-  } finally {
-    rmSync(fixture.root, { recursive: true, force: true });
-  }
+  const result = fixture.run();
+  expect(result.stderr.toString()).toBe("");
+  expect(result.exitCode).toBe(0);
+  expectResolvedUrls(fixture.root, "https://chainscout-page.example/", "https://chainscout-page.example/api");
 });
 
 test("generator rejects a missing or unknown chain category", () => {
   for (const category of [undefined, "sidechain"]) {
     const fixture = createFixture({ categories: [category, "zk"] });
-    try {
-      const result = fixture.run();
-      expect(result.exitCode).toBe(1);
-      expect(result.stderr.toString()).toContain(
-        "standard.category must be mainnet, alt-l1, op-stack, nitro, zk, or alt-l2.",
-      );
-    } finally {
-      rmSync(fixture.root, { recursive: true, force: true });
-    }
+    const result = fixture.run();
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString()).toContain(
+      "standard.category must be mainnet, alt-l1, op-stack, nitro, zk, or alt-l2.",
+    );
   }
 });
 
@@ -245,39 +228,27 @@ test("generator preserves schema membership diagnostics", () => {
   ];
   for (const [options, message] of cases) {
     const fixture = createFixture(options);
-    try {
-      const result = fixture.run();
-      expect(result.exitCode).toBe(1);
-      expect(result.stderr.toString().trim()).toBe(message);
-    } finally {
-      rmSync(fixture.root, { recursive: true, force: true });
-    }
+    const result = fixture.run();
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr.toString().trim()).toBe(message);
   }
 });
 
 test("generator rejects a null overlay row with the missing-row diagnostic", () => {
   const fixture = createFixture();
-  try {
-    const overlayPath = path.join(fixture.references, "atlas-overlays.json");
-    const overlay = JSON.parse(readFileSync(overlayPath, "utf8"));
-    overlay.chains.standard = null;
-    writeFileSync(overlayPath, JSON.stringify(overlay));
+  const overlayPath = path.join(fixture.references, "atlas-overlays.json");
+  const overlay = JSON.parse(readFileSync(overlayPath, "utf8"));
+  overlay.chains.standard = null;
+  writeFileSync(overlayPath, JSON.stringify(overlay));
 
-    const result = fixture.run();
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr.toString().trim()).toBe("Missing overlay row: standard.");
-  } finally {
-    rmSync(fixture.root, { recursive: true, force: true });
-  }
+  const result = fixture.run();
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr.toString().trim()).toBe("Missing overlay row: standard.");
 });
 
 test("generator rejects obsolete chain artifact schemas", () => {
   const fixture = createFixture({ schemaVersion: 2 });
-  try {
-    const result = fixture.run();
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr.toString()).toContain("Unsupported crypto-registry chains schema version: 2.");
-  } finally {
-    rmSync(fixture.root, { recursive: true, force: true });
-  }
+  const result = fixture.run();
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr.toString()).toContain("Unsupported crypto-registry chains schema version: 2.");
 });

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime as dt
 import importlib.util
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -238,8 +239,6 @@ class SweepCoreTests(unittest.TestCase):
 
     def test_conformance_validators(self) -> None:
         fixture_dir = SCRIPT.parent.parent / "fixtures"
-        import json
-
         counters = json.loads((fixture_dir / "blockscout-address-counters.json").read_text())
         topics = json.loads((fixture_dir / "etherscan-transfer-topic-response.json").read_text())
         self_transfer = json.loads((fixture_dir / "etherscan-transfer-topic-self-transfer.json").read_text())
