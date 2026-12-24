@@ -19,7 +19,7 @@ description:
 
 # Orchestration
 
-CLI versions checked: Claude Code `2.1.357` and Codex CLI `0.180.0` for worker launch and resume options, native agent
+CLI versions checked: Claude Code `2.1.358` and Codex CLI `0.180.0` for worker launch and resume options, native agent
 controls, and Codex JSONL events.
 
 This skill delegates read-only investigation or plans and implements requested work within the current session.

@@ -10,7 +10,7 @@ description:
 
 # Chromium Browser
 
-CLI versions checked: Claude Code `2.1.357` for documented browser permissions in computer use.
+CLI versions checked: Claude Code `2.1.358` for documented browser permissions in computer use.
 
 Operate the configured Chrome DevTools MCP against the existing shared browser without disrupting unrelated tabs or
 authenticated state.
