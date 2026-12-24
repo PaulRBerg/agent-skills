@@ -106,6 +106,9 @@ obvious:
   entry. When you change a cited rule deliberately, update the evidence in the same change. Never shorten a claim only
   to make the check pass. A pass proves that the cited rules exist. It does not prove that a model selects or follows
   the skill.
+- For a model selection test, run `just skill-routing prompt`. Give the output to a fresh session with tools disabled.
+  Run `just skill-routing score < answers.json` on its JSON reply. Check each mismatch for ambiguous tasks before you
+  change a skill. Both commands run locally. Neither command starts a model.
 - The root `package.json` exists only for local formatting, type-checking, and hook wiring. There is no build step.
 - CLI changes go live only via `just toolkit::install-cli`, under the install-authorization rules in
   `toolkit/AGENTS.md`.

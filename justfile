@@ -193,9 +193,15 @@ alias sf := skill-fix
 [group("checks")]
 [positional-arguments]
 @skill-regression *skills:
-    if [ "$#" -eq 0 ]; then bun test {{ skill_regression_test }}; fi
+    if [ "$#" -eq 0 ]; then bun test {{ skill_regression_test }} scripts/skill-routing.test.ts; fi
     bun run {{ skill_regression_script }} "$@"
 alias sr := skill-regression
+
+# Export a blind selection prompt or score a model's JSON answer from stdin
+[group("checks")]
+[positional-arguments]
+@skill-routing mode:
+    bun run scripts/skill-routing.ts "$1"
 
 # List model identifier mentions in skills as file:line:text rows to update after a model release, rename, or retirement
 [group("checks")]
