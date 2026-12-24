@@ -23,6 +23,8 @@ orchestration_model_test := "tests/orchestration/test-select-model.py"
 orchestration_wave_test := "tests/orchestration/test-watch-codex-wave.py"
 node_deps_bumper_test := "tests/node-deps-bumper/test_taze_direct.mjs"
 seo_overhaul_test := "tests/seo-overhaul/probe-site.test.ts"
+skill_regression_script := "scripts/skill-regression.ts"
+skill_regression_test := "scripts/skill-regression.test.ts"
 
 # ---------------------------------------------------------------------------- #
 #                                 ENTRYPOINTS                                  #
@@ -132,7 +134,7 @@ alias pw := prettier-write
 
 # Run every test suite, script checks, type checks, and the evm-atlas freshness check
 [group("checks")]
-@test: skill-scripts-check python-check python-test shell-test bats-test node-deps-bumper-test publish-skills-test evm-atlas-test llm-finder-test seo-overhaul-test typescript-check evm-atlas-check
+@test: skill-scripts-check python-check python-test shell-test bats-test node-deps-bumper-test publish-skills-test evm-atlas-test llm-finder-test seo-overhaul-test skill-regression typescript-check evm-atlas-check
 
 # Test orchestration model selection, the Codex runner and the wave watcher
 [group("checks")]
@@ -186,6 +188,14 @@ alias sc := skill-check
 @skill-fix:
     ai-skillet doctor --root . --fix-safe
 alias sf := skill-fix
+
+# Check selected skills or run all contracts and mutation tests
+[group("checks")]
+[positional-arguments]
+@skill-regression *skills:
+    if [ "$#" -eq 0 ]; then bun test {{ skill_regression_test }}; fi
+    bun run {{ skill_regression_script }} "$@"
+alias sr := skill-regression
 
 # List model identifier mentions in skills as file:line:text rows to update after a model release, rename, or retirement
 [group("checks")]

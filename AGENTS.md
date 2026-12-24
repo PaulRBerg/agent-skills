@@ -101,6 +101,11 @@ obvious:
 - Format changed Bash skill helpers with `shfmt -ln bash -i 2 -ci -bn -w <changed files>`.
 - For skill scripts, `just skill-scripts-check <changed files>` runs the portable checker with the local Prettier.
   Without paths, it checks all catalog script directories. `just test` includes this full check.
+- `just skill-regression [skill...]` checks each skill against `tests/skill-regression/catalog.json`. The header of
+  `scripts/skill-regression.ts` defines the evidence format. When you add, rename, or remove a skill, update its catalog
+  entry. When you change a cited rule deliberately, update the evidence in the same change. Never shorten a claim only
+  to make the check pass. A pass proves that the cited rules exist. It does not prove that a model selects or follows
+  the skill.
 - The root `package.json` exists only for local formatting, type-checking, and hook wiring. There is no build step.
 - CLI changes go live only via `just toolkit::install-cli`, under the install-authorization rules in
   `toolkit/AGENTS.md`.
@@ -125,6 +130,7 @@ All checks run locally. Do not add CI workflows or rely on remote checks for com
 | Change scope                               | Required local verification                                                                                              |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
 | Skill metadata, dependencies, README table | Run `just skill-check`. Verify referenced files and documented commands for changed skills.                              |
+| Skill instructions, routing, or references | Run `just skill-regression <changed skills>`.                                                                            |
 | New, changed, or moved skill scripts       | Run `just skill-scripts-check <changed files>` and the affected tests. Apply the language checks below.                  |
 | Bun TypeScript skill scripts               | Run `just typescript-check`.                                                                                             |
 | Shell helpers or tests                     | Run `just shell-check <changed files>` and the affected shell tests. Use `just bats-test tests/<skill>` for Bats suites. |
