@@ -118,9 +118,8 @@ UIView {{100, 200}, {60, 30}}, hitPoint: {130.0, 215.0}
   UIButton "Login2" {{140, 205}, {20, 20}}, hitPoint: {150.0, 215.0}, activationBundleId: com.your.app
 ```
 
-- `{100, 200}` - origin position
-- `{50, 30}` - width and height
-- `hitPoint: {125.0, 215.0}` - calculated hitPoint point (best for tapping)
+The view starts at `{100, 200}`. Its size is `{60, 30}`. To tap the Login button, use its own
+`hitPoint: {125.0, 215.0}`.
 
 **Always prefer the hitPoint coordinates for touch events.** Only after tapping a hitPoint and confirming (via
 recapture) it had no effect may you fall back to a raw screenshot-estimated position.

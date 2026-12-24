@@ -79,6 +79,7 @@
         "hitpoint-first": "SKILL.md#Standard Verification Workflow :: always capture and read the hierarchy … Never guess positions from screenshots alone",
         "bounded-retry": "SKILL.md#Timing and Retries :: retry the interaction once … report the failure rather than retrying indefinitely",
         "device-identity": "SKILL.md#Verification Scope :: Verify the session's returned UUID and simulator flag before input",
+        "element-coordinates": "SKILL.md#Reading Hierarchy Files :: UIView {{100, 200}, {60, 30}} … Its size is {60, 30} … To tap the Login button, use its own hitPoint: {125.0, 215.0}",
         "completion": "SKILL.md#Completion Report :: State untested behavior and concrete blockers … The parent must end its interaction session on success or failure"
       }
     },
