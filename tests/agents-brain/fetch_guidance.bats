@@ -116,14 +116,12 @@ write_ok() {
   version=$1
   etag=$2
   last_modified=$3
-  response_code=200
-  write_headers "$response_code" "$etag" "$last_modified"
+  write_headers 200 "$etag" "$last_modified"
   write_body "$version"
 }
 
 write_not_modified() {
-  response_code=304
-  write_headers "$response_code" '' ''
+  write_headers 304 '' ''
   : >"$output_file"
 }
 
@@ -146,8 +144,7 @@ case "$mode" in
     exit 7
     ;;
   bad-content)
-    response_code=200
-    write_headers "$response_code" '"bad"' 'Tue, 11 Aug 2026 08:00:00 GMT'
+    write_headers 200 '"bad"' 'Tue, 11 Aug 2026 08:00:00 GMT'
     printf 'not prompting guidance\n' >"$output_file"
     ;;
   bad-url)

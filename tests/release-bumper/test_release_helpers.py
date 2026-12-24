@@ -32,6 +32,18 @@ def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], check=True, text=True, capture_output=True).stdout
 
 
+def make_repo(repo: Path) -> Path:
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "config", "user.name", "Test")
+    git(repo, "config", "user.email", "test@example.com")
+    return repo
+
+
+def plan(repo: Path, *args: str) -> dict:
+    command = ["bun", "run", str(PLANNER), "--cwd", str(repo), *args]
+    return json.loads(subprocess.run(command, check=True, text=True, capture_output=True).stdout)
+
+
 def discovery(*, beta: bool = False) -> dict:
     packages = [
         {"id": "a", "dir": "packages/a", "name": "@scope/a", "version": "1.2.3"},
@@ -51,22 +63,13 @@ def discovery(*, beta: bool = False) -> dict:
 class PlannerTests(unittest.TestCase):
     def test_pnpm_config_only_file_is_single_package_but_package_globs_are_monorepo(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            repo = Path(directory)
-            git(repo, "init", "-q", "-b", "main")
-            git(repo, "config", "user.name", "Test")
-            git(repo, "config", "user.email", "test@example.com")
+            repo = make_repo(Path(directory))
             (repo / "package.json").write_text('{"name":"demo","version":"1.0.0"}\n')
             (repo / "pnpm-workspace.yaml").write_text("minimumReleaseAge: 1440\n")
             git(repo, "add", "package.json", "pnpm-workspace.yaml")
             git(repo, "commit", "-qm", "initial")
 
-            result = subprocess.run(
-                ["bun", "run", str(PLANNER), "--cwd", str(repo), "--package", "."],
-                check=True,
-                text=True,
-                capture_output=True,
-            )
-            payload = json.loads(result.stdout)
+            payload = plan(repo, "--package", ".")
             self.assertEqual(payload["mode"], "single-package")
             self.assertEqual([package["id"] for package in payload["packages"]], ["demo"])
             self.assertEqual([target["id"] for target in payload["targets"]], ["demo"])
@@ -78,23 +81,14 @@ class PlannerTests(unittest.TestCase):
             git(repo, "add", "package.json", "pnpm-workspace.yaml", "packages/app/package.json")
             git(repo, "commit", "-qm", "add workspace package")
 
-            result = subprocess.run(
-                ["bun", "run", str(PLANNER), "--cwd", str(repo)],
-                check=True,
-                text=True,
-                capture_output=True,
-            )
-            payload = json.loads(result.stdout)
+            payload = plan(repo)
             self.assertEqual(payload["mode"], "monorepo")
             self.assertEqual([package["id"] for package in payload["packages"]], ["packages/app"])
             self.assertTrue(payload["needsSelection"])
 
     def test_git_discovery_finds_nested_packages_and_skips_ignored_dirs(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            repo = Path(directory)
-            git(repo, "init", "-q", "-b", "main")
-            git(repo, "config", "user.name", "Test")
-            git(repo, "config", "user.email", "test@example.com")
+            repo = make_repo(Path(directory))
             (repo / "package.json").write_text('{"name":"root","workspaces":["packages/**"]}\n')
             manifests = {
                 "packages/a": "a",
@@ -108,18 +102,12 @@ class PlannerTests(unittest.TestCase):
             git(repo, "commit", "-qm", "initial")
             # packages/group/b stays untracked; git discovery must still include it.
 
-            result = subprocess.run(
-                ["bun", "run", str(PLANNER), "--cwd", str(repo)], check=True, text=True, capture_output=True
-            )
-            payload = json.loads(result.stdout)
+            payload = plan(repo)
             self.assertEqual([package["id"] for package in payload["packages"]], ["packages/a", "packages/group/b"])
 
     def test_changed_files_are_complete_and_hints_are_not_authoritative(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            repo = Path(directory)
-            git(repo, "init", "-q", "-b", "main")
-            git(repo, "config", "user.name", "Test")
-            git(repo, "config", "user.email", "test@example.com")
+            repo = make_repo(Path(directory))
             (repo / "package.json").write_text('{"name":"demo","version":"1.0.0"}\n')
             (repo / "Dockerfile").write_text("FROM node:22\n")
             (repo / "src.js").write_text("export const value = 1;\n")
@@ -131,10 +119,7 @@ class PlannerTests(unittest.TestCase):
                 (repo / path).write_text((repo / path).read_text() + "# changed\n")
             git(repo, "add", "Dockerfile", "src.js", "src.test.js")
             git(repo, "commit", "-qm", "change runtime tooling and tests")
-            result = subprocess.run(
-                ["bun", "run", str(PLANNER), "--cwd", str(repo)], check=True, text=True, capture_output=True
-            )
-            payload = json.loads(result.stdout)
+            payload = plan(repo)
             self.assertEqual(payload["schemaVersion"], 2)
             self.assertEqual(payload["changedFiles"]["demo"], ["Dockerfile", "src.js", "src.test.js"])
             self.assertNotIn("includedFiles", payload)
@@ -142,13 +127,7 @@ class PlannerTests(unittest.TestCase):
             self.assertFalse(payload["changeHints"]["authoritative"])
 
             git(repo, "tag", "v1.0.1-rc-1")
-            result = subprocess.run(
-                ["bun", "run", str(PLANNER), "--cwd", str(repo), "--version", "1.0.1-rc-2"],
-                check=True,
-                text=True,
-                capture_output=True,
-            )
-            payload = json.loads(result.stdout)
+            payload = plan(repo, "--version", "1.0.1-rc-2")
             self.assertEqual(payload["errors"], [])
             self.assertEqual(payload["previousTags"]["demo"]["tag"], "v1.0.1-rc-1")
 

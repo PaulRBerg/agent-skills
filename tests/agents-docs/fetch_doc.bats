@@ -174,17 +174,6 @@ case "$mode" in
     ;;
 esac
 
-case "$mode" in
-  recover-304)
-    if [ "$count" -eq 1 ]; then response_code=304; else response_code=200; fi
-    ;;
-  unconditional-304) response_code=304 ;;
-  last-modified|normal|slow)
-    if [ -n "$conditional_header" ]; then response_code=304; else response_code=200; fi
-    ;;
-  *) response_code=200 ;;
-esac
-
 printf '%s\n%s\n' "$response_code" "$effective_url"
 EOF
   chmod 755 "$fake_bin/curl"

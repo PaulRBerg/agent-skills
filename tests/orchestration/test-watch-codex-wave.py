@@ -1,38 +1,45 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import select
 import subprocess
 import tempfile
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "skills" / "orchestration" / "scripts" / "watch-codex-wave.sh"
+WATCHER = ("bash", str(SCRIPT))
 
 
 class WatchCodexWaveTests(unittest.TestCase):
+    @contextlib.contextmanager
+    def watching(self, *command: str, cwd: str | None = None) -> Iterator[tuple[subprocess.Popen[str], str]]:
+        """Yield a running watcher with its first output line, and kill it if the test leaves it running."""
+        with subprocess.Popen(command, cwd=cwd, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+            try:
+                assert process.stdout is not None
+                ready, _, _ = select.select([process.stdout], [], [], 2)
+                self.assertTrue(ready, "watcher did not emit a first record")
+                yield process, process.stdout.readline()
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.communicate()
+
+    def run_watcher(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run([*WATCHER, *args], check=False, text=True, capture_output=True, timeout=2)
+
     def test_wrapper_forwards_termination_and_cancellation_status(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             progress = Path(directory) / "missing.progress.jsonl"
-            with subprocess.Popen(
-                [str(SCRIPT), "--agent", "A1", "10", str(progress), "--digest-seconds", "0.1"],
-                cwd=directory,
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            ) as process:
-                try:
-                    assert process.stdout is not None
-                    ready, _, _ = select.select([process.stdout], [], [], 2)
-                    self.assertTrue(ready, "watcher did not start")
-                    self.assertEqual(json.loads(process.stdout.readline())["type"], "watcher.digest")
-                    process.terminate()
-                    output, stderr = process.communicate(timeout=2)
-                finally:
-                    if process.poll() is None:
-                        process.kill()
-                        process.communicate()
+            command = [str(SCRIPT), "--agent", "A1", "10", str(progress), "--digest-seconds", "0.1"]
+            with self.watching(*command, cwd=directory) as (process, first_line):
+                self.assertEqual(json.loads(first_line)["type"], "watcher.digest")
+                process.terminate()
+                output, stderr = process.communicate(timeout=2)
             self.assertEqual(process.returncode, 143, stderr)
             self.assertEqual(json.loads(output.splitlines()[-1])["type"], "watcher.cancelled")
 
@@ -42,46 +49,31 @@ class WatchCodexWaveTests(unittest.TestCase):
             first = root / "a.progress.jsonl"
             second = root / "b.progress.jsonl"
 
-            with subprocess.Popen(
-                [
-                    "bash",
-                    str(SCRIPT),
-                    "--agent",
-                    "A1",
-                    "10",
-                    str(first),
-                    "--agent",
-                    "A2",
-                    "20",
-                    str(second),
-                    "--digest-seconds",
-                    "0.04",
-                    "--poll-seconds",
-                    "0.01",
-                ],
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            ) as process:
-                try:
-                    assert process.stdout is not None
-                    ready, _, _ = select.select([process.stdout], [], [], 2)
-                    self.assertTrue(ready, "watcher did not emit an initial digest")
-                    first_line = process.stdout.readline()
-                    self.assertEqual(json.loads(first_line)["type"], "watcher.digest")
-                    first.write_text(
-                        '{"type":"item.completed","item":{"type":"command_execution","command":"just test","status":"completed"}}\n'
-                        '{"type":"handoff.completed","elapsed_seconds":1}\n'
-                    )
-                    second.write_text(
-                        '{"type":"item.completed","item":{"type":"file_change","status":"completed"}}\n'
-                        '{"type":"handoff.failed","reason":"timeout","elapsed_seconds":2}\n'
-                    )
-                    output, stderr = process.communicate(timeout=5)
-                finally:
-                    if process.poll() is None:
-                        process.kill()
-                        process.communicate()
+            with self.watching(
+                *WATCHER,
+                "--agent",
+                "A1",
+                "10",
+                str(first),
+                "--agent",
+                "A2",
+                "20",
+                str(second),
+                "--digest-seconds",
+                "0.04",
+                "--poll-seconds",
+                "0.01",
+            ) as (process, first_line):
+                self.assertEqual(json.loads(first_line)["type"], "watcher.digest")
+                first.write_text(
+                    '{"type":"item.completed","item":{"type":"command_execution","command":"just test","status":"completed"}}\n'
+                    '{"type":"handoff.completed","elapsed_seconds":1}\n'
+                )
+                second.write_text(
+                    '{"type":"item.completed","item":{"type":"file_change","status":"completed"}}\n'
+                    '{"type":"handoff.failed","reason":"timeout","elapsed_seconds":2}\n'
+                )
+                output, stderr = process.communicate(timeout=5)
             self.assertEqual(process.returncode, 1, stderr)
             records = [json.loads(line) for line in (first_line + output).splitlines()]
             self.assertTrue(
@@ -102,13 +94,7 @@ class WatchCodexWaveTests(unittest.TestCase):
             for reason in ("error", "cancelled"):
                 progress = root / f"{reason}.jsonl"
                 progress.write_text(json.dumps({"type": "handoff.failed", "reason": reason}) + "\n")
-                result = subprocess.run(
-                    ["bash", str(SCRIPT), "--agent", reason, "2", str(progress), "--poll-seconds", "0.01"],
-                    check=False,
-                    text=True,
-                    capture_output=True,
-                    timeout=2,
-                )
+                result = self.run_watcher("--agent", reason, "2", str(progress), "--poll-seconds", "0.01")
                 self.assertEqual(result.returncode, 1)
                 records = [json.loads(line) for line in result.stdout.splitlines()]
                 self.assertEqual(records[0]["reason"], reason)
@@ -118,37 +104,23 @@ class WatchCodexWaveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             progress = Path(directory) / "split-utf8.progress.jsonl"
             progress.write_bytes(b'{"type":"item.completed","item":{"type":"agent_message","text":"caf\xc3')
-            with subprocess.Popen(
-                [
-                    "bash",
-                    str(SCRIPT),
-                    "--agent",
-                    "A1",
-                    "10",
-                    str(progress),
-                    "--digest-seconds",
-                    "0.04",
-                    "--poll-seconds",
-                    "0.01",
-                ],
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            ) as process:
-                try:
-                    assert process.stdout is not None
-                    ready, _, _ = select.select([process.stdout], [], [], 2)
-                    self.assertTrue(ready, "watcher did not emit a digest for the partial line")
-                    digest = json.loads(process.stdout.readline())
-                    self.assertEqual(digest["type"], "watcher.digest")
-                    self.assertEqual(digest["eventCount"], 0)
-                    with progress.open("ab") as handle:
-                        handle.write(b'\xa9"}}\n{"type":"handoff.completed"}\n')
-                    output, stderr = process.communicate(timeout=5)
-                finally:
-                    if process.poll() is None:
-                        process.kill()
-                        process.communicate()
+            with self.watching(
+                *WATCHER,
+                "--agent",
+                "A1",
+                "10",
+                str(progress),
+                "--digest-seconds",
+                "0.04",
+                "--poll-seconds",
+                "0.01",
+            ) as (process, first_line):
+                digest = json.loads(first_line)
+                self.assertEqual(digest["type"], "watcher.digest")
+                self.assertEqual(digest["eventCount"], 0)
+                with progress.open("ab") as handle:
+                    handle.write(b'\xa9"}}\n{"type":"handoff.completed"}\n')
+                output, stderr = process.communicate(timeout=5)
             self.assertEqual(process.returncode, 0, stderr)
             sentinel = next(
                 record for record in map(json.loads, output.splitlines()) if record["type"] == "watcher.sentinel"
@@ -158,23 +130,15 @@ class WatchCodexWaveTests(unittest.TestCase):
     def test_no_sentinel_backstop_settles_as_failed(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             progress = Path(directory) / "missing.progress.jsonl"
-            result = subprocess.run(
-                [
-                    "bash",
-                    str(SCRIPT),
-                    "--agent",
-                    "A1",
-                    "0.03",
-                    str(progress),
-                    "--no-sentinel-grace-seconds",
-                    "0.02",
-                    "--poll-seconds",
-                    "0.01",
-                ],
-                check=False,
-                text=True,
-                capture_output=True,
-                timeout=2,
+            result = self.run_watcher(
+                "--agent",
+                "A1",
+                "0.03",
+                str(progress),
+                "--no-sentinel-grace-seconds",
+                "0.02",
+                "--poll-seconds",
+                "0.01",
             )
             self.assertEqual(result.returncode, 1, result.stderr)
             records = [json.loads(line) for line in result.stdout.splitlines()]
@@ -193,45 +157,30 @@ class WatchCodexWaveTests(unittest.TestCase):
             stalled.write_text("")
             healthy.write_text("")
 
-            with subprocess.Popen(
-                [
-                    "bash",
-                    str(SCRIPT),
-                    "--agent",
-                    "A1",
-                    "0.03",
-                    str(stalled),
-                    "--agent",
-                    "A2",
-                    "2",
-                    str(healthy),
-                    "--no-sentinel-grace-seconds",
-                    "0.02",
-                    "--poll-seconds",
-                    "0.01",
-                ],
-                text=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            ) as process:
-                try:
-                    assert process.stdout is not None
-                    ready, _, _ = select.select([process.stdout], [], [], 2)
-                    self.assertTrue(ready, "watcher did not emit a no-sentinel record")
-                    first_line = process.stdout.readline()
-                    first_record = json.loads(first_line)
-                    self.assertEqual(first_record["type"], "watcher.sentinel")
-                    self.assertEqual(first_record["agentId"], "A1")
-                    self.assertEqual(first_record["reason"], "no-sentinel")
-                    with stalled.open("a") as handle:
-                        handle.write('{"type":"handoff.completed","elapsed_seconds":1}\n')
-                    with healthy.open("a") as handle:
-                        handle.write('{"type":"handoff.completed","elapsed_seconds":2}\n')
-                    output, stderr = process.communicate(timeout=5)
-                finally:
-                    if process.poll() is None:
-                        process.kill()
-                        process.communicate()
+            with self.watching(
+                *WATCHER,
+                "--agent",
+                "A1",
+                "0.03",
+                str(stalled),
+                "--agent",
+                "A2",
+                "2",
+                str(healthy),
+                "--no-sentinel-grace-seconds",
+                "0.02",
+                "--poll-seconds",
+                "0.01",
+            ) as (process, first_line):
+                first_record = json.loads(first_line)
+                self.assertEqual(first_record["type"], "watcher.sentinel")
+                self.assertEqual(first_record["agentId"], "A1")
+                self.assertEqual(first_record["reason"], "no-sentinel")
+                with stalled.open("a") as handle:
+                    handle.write('{"type":"handoff.completed","elapsed_seconds":1}\n')
+                with healthy.open("a") as handle:
+                    handle.write('{"type":"handoff.completed","elapsed_seconds":2}\n')
+                output, stderr = process.communicate(timeout=5)
             self.assertEqual(process.returncode, 1, stderr)
             records = [json.loads(line) for line in (first_line + output).splitlines()]
             self.assertFalse(any(record["type"] == "watcher.failed" for record in records))
@@ -350,35 +299,20 @@ class WatchCodexWaveTests(unittest.TestCase):
                 progress = Path(directory) / f"{name}.progress.jsonl"
                 progress.write_text(json.dumps(event) + "\n")
 
-                with subprocess.Popen(
-                    [
-                        "bash",
-                        str(SCRIPT),
-                        "--agent",
-                        "A1",
-                        "2",
-                        str(progress),
-                        "--digest-seconds",
-                        "0.02",
-                        "--poll-seconds",
-                        "0.01",
-                    ],
-                    text=True,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                ) as process:
-                    try:
-                        assert process.stdout is not None
-                        ready, _, _ = select.select([process.stdout], [], [], 2)
-                        self.assertTrue(ready, "watcher did not emit a digest")
-                        first_line = process.stdout.readline()
-                        with progress.open("a") as handle:
-                            handle.write('{"type":"handoff.completed"}\n')
-                        output, stderr = process.communicate(timeout=2)
-                    finally:
-                        if process.poll() is None:
-                            process.kill()
-                            process.communicate()
+                with self.watching(
+                    *WATCHER,
+                    "--agent",
+                    "A1",
+                    "2",
+                    str(progress),
+                    "--digest-seconds",
+                    "0.02",
+                    "--poll-seconds",
+                    "0.01",
+                ) as (process, first_line):
+                    with progress.open("a") as handle:
+                        handle.write('{"type":"handoff.completed"}\n')
+                    output, stderr = process.communicate(timeout=2)
                 self.assertEqual(process.returncode, 0, stderr)
                 records = [json.loads(line) for line in (first_line + output).splitlines()]
                 digest = next(record for record in records if record["type"] == "watcher.digest")
@@ -399,42 +333,25 @@ class WatchCodexWaveTests(unittest.TestCase):
                 b'{"type":"handoff.completed"}\n{"type":"handoff.failed"}\n',
                 "duplicate-sentinel",
             ),
+            # A directory at the progress path cannot be read as a file.
+            "unreadable": (None, "unreadable-progress"),
         }
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            unreadable = root / "unreadable"
-            unreadable.mkdir()
             for name, (content, reason) in cases.items():
                 with self.subTest(name=name):
                     progress = root / f"{name}.jsonl"
-                    progress.write_bytes(content)
-                    result = subprocess.run(
-                        ["bash", str(SCRIPT), "--agent", "A1", "2", str(progress), "--poll-seconds", "0.01"],
-                        check=False,
-                        text=True,
-                        capture_output=True,
-                        timeout=2,
-                    )
+                    if content is None:
+                        progress.mkdir()
+                    else:
+                        progress.write_bytes(content)
+                    result = self.run_watcher("--agent", "A1", "2", str(progress), "--poll-seconds", "0.01")
                     self.assertNotEqual(result.returncode, 0)
                     records = [json.loads(line) for line in result.stdout.splitlines()]
                     failure = next(record for record in records if record["type"] == "watcher.failed")
                     self.assertEqual(failure["agentId"], "A1")
                     self.assertEqual(failure["reason"], reason)
                     self.assertIn("elapsedSeconds", failure)
-
-            result = subprocess.run(
-                ["bash", str(SCRIPT), "--agent", "A1", "2", str(unreadable), "--poll-seconds", "0.01"],
-                check=False,
-                text=True,
-                capture_output=True,
-                timeout=2,
-            )
-            self.assertNotEqual(result.returncode, 0)
-            records = [json.loads(line) for line in result.stdout.splitlines()]
-            failure = next(record for record in records if record["type"] == "watcher.failed")
-            self.assertEqual(failure["agentId"], "A1")
-            self.assertEqual(failure["reason"], "unreadable-progress")
-            self.assertIn("elapsedSeconds", failure)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,6 @@ research_schema="$script_dir/../references/research-result.schema.json"
 tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/orchestration-test.XXXXXX")"
 fake_bin="$tmp_dir/bin"
 repo="$tmp_dir/repo with spaces"
-repo_root=""
 args_file="$tmp_dir/args"
 prompt_file="$tmp_dir/prompt"
 stdout_file="$tmp_dir/stdout"
@@ -67,7 +66,7 @@ expect_failure() {
 
 mkdir -p "$fake_bin" "$repo"
 git -C "$repo" init -q
-repo_root="$(git -C "$repo" rev-parse --show-toplevel)"
+worktree_root="$(git -C "$repo" rev-parse --show-toplevel)"
 
 cat >"$fake_bin/codex" <<'FAKE_CODEX'
 #!/usr/bin/env bash
@@ -200,7 +199,7 @@ assert_arg exec
 assert_arg --color
 assert_arg never
 assert_arg -C
-assert_arg "$repo_root"
+assert_arg "$worktree_root"
 assert_arg -m
 assert_arg gpt-6-luna
 assert_arg -c

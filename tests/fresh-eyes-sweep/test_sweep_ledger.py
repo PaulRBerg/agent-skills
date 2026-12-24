@@ -15,6 +15,15 @@ def git(repo: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
 
 
+def make_repo(root: Path) -> Path:
+    repo = root / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "config", "user.name", "Test")
+    git(repo, "config", "user.email", "test@example.com")
+    return repo
+
+
 class SweepLedgerTests(unittest.TestCase):
     def helper(self, *args: str, check: bool = True):
         result = subprocess.run([sys.executable, str(SCRIPT), *args], check=False, text=True, capture_output=True)
@@ -25,11 +34,7 @@ class SweepLedgerTests(unittest.TestCase):
     def test_scope_mapping_statuses_preexisting_and_exact_progress(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            repo = root / "repo"
-            repo.mkdir()
-            git(repo, "init", "-q", "-b", "main")
-            git(repo, "config", "user.name", "Test")
-            git(repo, "config", "user.email", "test@example.com")
+            repo = make_repo(root)
             (repo / "src").mkdir()
             (repo / "docs").mkdir()
             (repo / "src" / "a.py").write_text("a = 1\n")
@@ -82,11 +87,7 @@ class SweepLedgerTests(unittest.TestCase):
     def test_untracked_paths_match_ls_files_others(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            repo = root / "repo"
-            repo.mkdir()
-            git(repo, "init", "-q", "-b", "main")
-            git(repo, "config", "user.name", "Test")
-            git(repo, "config", "user.email", "test@example.com")
+            repo = make_repo(root)
             (repo / ".gitignore").write_text("ignored/\n*.log\n!keep.log\n")
             (repo / "moved.py").write_text("v = 1\n")
             git(repo, "add", ".gitignore", "moved.py")
@@ -120,11 +121,7 @@ class SweepLedgerTests(unittest.TestCase):
     def test_unknown_scope_and_path_fail_without_partial_change(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            repo = root / "repo"
-            repo.mkdir()
-            git(repo, "init", "-q")
-            git(repo, "config", "user.name", "Test")
-            git(repo, "config", "user.email", "test@example.com")
+            repo = make_repo(root)
             (repo / "a").write_text("a")
             git(repo, "add", "a")
             git(repo, "commit", "-qm", "initial")
@@ -153,11 +150,7 @@ class SweepLedgerTests(unittest.TestCase):
     def test_concurrent_marks_from_parallel_subagents_lose_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            repo = root / "repo"
-            repo.mkdir()
-            git(repo, "init", "-q", "-b", "main")
-            git(repo, "config", "user.name", "Test")
-            git(repo, "config", "user.email", "test@example.com")
+            repo = make_repo(root)
             names = [f"file{index}.py" for index in range(12)]
             for name in names:
                 (repo / name).write_text("x = 1\n")

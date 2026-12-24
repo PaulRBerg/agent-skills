@@ -4,7 +4,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, test } from "bun:test";
-import { fileURLToPath } from "node:url";
 import { withCommittedSkillSource } from "./committed-skill-source";
 
 type InstallTarget = "claude-code" | "codex" | "shared";
@@ -25,11 +24,9 @@ type CliLock = { [key: string]: unknown; skills: Record<string, LockEntry>; vers
 
 const repository = "PaulRBerg/agent-skills";
 const sourceUrl = "https://github.com/PaulRBerg/agent-skills.git";
-const scriptPath = path.join(
-  path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."),
-  "scripts",
-  "publish-skills.ts",
-);
+const scriptPath = path.join(import.meta.dir, "publish-skills.ts");
+// skills@1.7.0 computeSkillFolderHash output for the alpha fixture skill.
+const alphaFolderSha256 = "c9000b024f254c44c09681569da510500d6e5fa3e77b33772fe77e0c721356b9";
 
 type Fixture = {
   agentsRoot: string;
@@ -37,12 +34,9 @@ type Fixture = {
   codexRoot: string;
   commandLog: string;
   env: NodeJS.ProcessEnv;
-  fakeBunx: string;
   head: string;
   lockFile: string;
   processLock: string;
-  remoteRoot: string;
-  root: string;
   sourceRoot: string;
 };
 
@@ -163,7 +157,7 @@ test("committed snapshots preserve blob bytes and modes, ignore archive attribut
 test("committed check accepts the folder hash fallback and rejects use with plan or apply", () => {
   const fixture = createFixture();
   const lock = readLock(fixture);
-  lock.skills.alpha!.skillFolderHash = "c9000b024f254c44c09681569da510500d6e5fa3e77b33772fe77e0c721356b9";
+  lock.skills.alpha!.skillFolderHash = alphaFolderSha256;
   writeLock(fixture, lock);
   assert.equal(run(fixture, "check", "--committed", "--skill", "alpha").status, 0);
   for (const command of ["plan", "apply"]) {
@@ -260,10 +254,7 @@ test("planner detects target layout, symlink, deletion, and stale lock metadata"
 test("planner accepts the skills CLI SHA-256 folder hash fallback", () => {
   const fixture = createFixture();
   const lock = readLock(fixture);
-  // skills@1.7.0 computeSkillFolderHash output for the alpha fixture skill.
-  lock.skills.alpha = lockEntry(fixture, "alpha", {
-    skillFolderHash: "c9000b024f254c44c09681569da510500d6e5fa3e77b33772fe77e0c721356b9",
-  });
+  lock.skills.alpha = lockEntry(fixture, "alpha", { skillFolderHash: alphaFolderSha256 });
   lock.skills.beta = lockEntry(fixture, "beta", { skillFolderHash: "0".repeat(64) });
   writeLock(fixture, lock);
 
@@ -503,12 +494,9 @@ function createFixture(): Fixture {
     codexRoot: path.join(root, ".codex"),
     commandLog: path.join(root, "commands.jsonl"),
     env: {},
-    fakeBunx: "",
     head: "",
     lockFile: path.join(root, "state", ".skill-lock.json"),
     processLock: path.join(root, "state", "publish.lock"),
-    remoteRoot: path.join(root, "remote.git"),
-    root,
     sourceRoot: path.join(root, "source"),
   };
   for (const directory of [
@@ -529,8 +517,9 @@ function createFixture(): Fixture {
   git(fixture.sourceRoot, "config", "user.name", "Tests");
   git(fixture.sourceRoot, "add", "skills");
   git(fixture.sourceRoot, "commit", "-m", "fixture");
-  git(root, "init", "--bare", fixture.remoteRoot);
-  git(fixture.sourceRoot, "remote", "add", "origin", fixture.remoteRoot);
+  const remoteRoot = path.join(root, "remote.git");
+  git(root, "init", "--bare", remoteRoot);
+  git(fixture.sourceRoot, "remote", "add", "origin", remoteRoot);
   git(fixture.sourceRoot, "push", "-u", "origin", "main");
   fixture.head = git(fixture.sourceRoot, "rev-parse", "HEAD");
 
@@ -547,14 +536,14 @@ function createFixture(): Fixture {
     version: 3,
   });
 
-  fixture.fakeBunx = path.join(root, "fake-bunx.ts");
-  fs.writeFileSync(fixture.fakeBunx, fakeBunxSource());
-  fs.chmodSync(fixture.fakeBunx, 0o755);
+  const fakeBunx = path.join(root, "fake-bunx.ts");
+  fs.writeFileSync(fakeBunx, fakeBunxSource());
+  fs.chmodSync(fakeBunx, 0o755);
   fixture.env = {
     ...process.env,
     FAKE_SKILLS_LOG: fixture.commandLog,
     PUBLISH_SKILLS_AGENTS_ROOT: fixture.agentsRoot,
-    PUBLISH_SKILLS_BUNX: fixture.fakeBunx,
+    PUBLISH_SKILLS_BUNX: fakeBunx,
     PUBLISH_SKILLS_CLAUDE_ROOT: fixture.claudeRoot,
     PUBLISH_SKILLS_CODEX_ROOT: fixture.codexRoot,
     PUBLISH_SKILLS_LOCK_FILE: fixture.lockFile,
