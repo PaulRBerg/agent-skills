@@ -19,6 +19,7 @@ llm_finder_test := "tests/llm-finder/gateway-models.test.ts"
 publish_skills_script := "scripts/publish-skills.ts"
 publish_skills_test := "scripts/publish-skills.test.ts"
 orchestration_runner_test := "tests/orchestration/test-run-codex-agent.sh"
+orchestration_model_test := "tests/orchestration/test-select-model.py"
 orchestration_wave_test := "tests/orchestration/test-watch-codex-wave.py"
 node_deps_bumper_test := "tests/node-deps-bumper/test_taze_direct.mjs"
 seo_overhaul_test := "tests/seo-overhaul/probe-site.test.ts"
@@ -133,9 +134,10 @@ alias pw := prettier-write
 [group("checks")]
 @test: skill-scripts-check python-check python-test shell-test bats-test node-deps-bumper-test publish-skills-test evm-atlas-test llm-finder-test seo-overhaul-test typescript-check evm-atlas-check
 
-# Exercise the orchestration Codex runner and wave watcher
+# Test orchestration model selection, the Codex runner and the wave watcher
 [group("checks")]
 @orchestration-test:
+    uv run --python 3.14 {{ orchestration_model_test }}
     bash {{ orchestration_runner_test }}
     uv run --python 3.14 {{ orchestration_wave_test }}
 

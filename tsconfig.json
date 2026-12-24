@@ -8,5 +8,5 @@
     "erasableSyntaxOnly": true,
     "types": ["bun"]
   },
-  "include": ["scripts/**/*.ts", "skills/*/scripts/**/*.ts"]
+  "include": ["scripts/**/*.ts", "skills/*/scripts/**/*.ts", "tests/**/*.ts"]
 }

@@ -28,7 +28,11 @@ type Wallet = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 class PopStateEvent {
-  constructor(readonly type: string) {}
+  readonly type: string;
+
+  constructor(type: string) {
+    this.type = type;
+  }
 }
 
 // Simulates a debank.com page: the app fetches a profile's data after each popstate route change,
