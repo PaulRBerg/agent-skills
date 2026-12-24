@@ -88,9 +88,7 @@ where deterministic tooling already carries the workflow.
 ## Forked Skills
 
 This table lists confirmed whole-skill sources. See the [provenance index](.agents/skill-upstreams/README.md) for
-component adaptations, inferred origins, and independent rewrites. Circadian's weekly job discovers both this table and
-active per-skill provenance records from fresh `origin/main`. Each record's update boundary controls its review or
-merge.
+component adaptations, inferred origins, independent rewrites, and scheduled upstream reviews.
 
 | Skill                    | Source                                                                                                                                                 |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
