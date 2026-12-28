@@ -5,13 +5,12 @@ Update an existing pull request with semantic change analysis. Load [posting.md]
 ## Validate Prerequisites
 
 Use the same checks as `create-pr.md > Validate Prerequisites`. The `gh pr view` read below is the authentication check.
-Resolve `<skill-dir>` to the absolute directory containing the owning `SKILL.md`. Do not push by default: metadata
-update is the default outcome.
+Resolve `<skill-dir>` to the absolute directory containing the owning `SKILL.md`. Update only metadata by default.
 
 ## Check for Existing PR and Fetch Its Body
 
 ```bash
-gh pr view --json number,url,title,body,baseRefName
+gh pr view --json number,url,title,body,baseRefName,headRepositoryOwner,headRepository,headRefName,headRefOid
 ```
 
 If you find no PR, stop with `No PR exists for this branch. Run the create-pr workflow first.` Cache the number, URL,
@@ -37,14 +36,15 @@ Without an explicit push or code-publication intent, update PR metadata only. Do
 Follow `writing.md > Semantic Change Analysis` with these differences:
 
 1. Get the base branch from PR metadata, not arguments.
-2. Fetch only that base branch:
+2. For code publication, fetch only that base branch.
 
    ```bash
    git fetch origin "+refs/heads/$base_branch:refs/remotes/origin/$base_branch"
    ```
 
-3. Read the current PR body fetched above and preserve its issue references and any requested sections.
-4. If the user provided additional context, append it naturally to the description.
+3. For metadata-only updates, analyze the published PR diff at the verified head SHA. Exclude local changes.
+4. Read the current PR body fetched above and preserve its issue references and any requested sections.
+5. If the user provided additional context, append it naturally to the description.
 
 Write the regenerated title and body in the voice from `writing.md > Informal Tone`.
 
@@ -54,25 +54,26 @@ Run `posting.md > External-disclosure Review` on every changed field before this
 
 ```bash
 # Title only
-gh pr edit --title "$generated_title"
+gh pr edit "$url" --title "$generated_title"
 
 # Description only
-gh pr edit --body-file "$generated_body_file"
+gh pr edit "$url" --body-file "$generated_body_file"
 
 # Both
-gh pr edit --title "$generated_title" --body-file "$generated_body_file"
+gh pr edit "$url" --title "$generated_title" --body-file "$generated_body_file"
 ```
 
-Verify the URL and requested fields with `gh pr view` and display the `### ✅ PR updated` receipt from `SKILL.md`.
+Verify the URL and requested fields with `gh pr view "$url"`. For metadata-only updates, display the `### ✅ PR updated`
+receipt from `SKILL.md`. If the user also requested publication, wait for the publication result.
 
 ## Explicit Code Publication
 
 Only when the parsed intent includes push or publish, review the branch diff, commits, PR body, and any generated
-artifacts again under `posting.md > External-disclosure Review`. After that review, run:
-
-```bash
-git push
-```
+artifacts again under `posting.md > External-disclosure Review`. Recheck the PR head repository, branch, and SHA with
+`gh pr view "$url"` and the same JSON fields. Stop if the target changed. Use
+[PR Branch Publication](../SKILL.md#pr-branch-publication) for that exact head repository and branch. Read the PR again
+and verify the head repository, branch, and reviewed SHA before claiming publication. Show the updated receipt only
+after both operations succeed. Otherwise report each verified change and any incomplete work.
 
 If the push or metadata edit fails ambiguously, follow `posting.md > Error Handling and Idempotency`. For that failure,
 inspect the PR in all states. Do not rerun a write until you know the resulting state.

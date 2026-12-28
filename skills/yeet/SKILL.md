@@ -7,7 +7,7 @@ coordination: exempt
 effort: high
 name: yeet
 skill-dependencies:
-  - cli-gh
+  - commit
   - model-name
 description:
   "Use for GitHub PR/issue/discussion workflows: create/update PRs, issues, or discussions and post issue or discussion
@@ -38,14 +38,24 @@ helper never selects a template, writes answers or titles, performs an external-
 All issue creation and update workflows apply `references/context.md > Issue Metadata Permissions` before resolving or
 passing metadata. Rendered template metadata describes requested values, not the viewer's authority to apply them.
 
-For pull request workflows, also verify:
+Before any PR remote operation, check repository policy. If it prohibits the operation or is unreadable or invalid, stop
+and report the restriction. Metadata-only PR updates do not require a clean checkout, local commits, or remote tracking.
 
-- Working tree is clean or changes are committed
-- Current branch has commits ahead of the base branch
-- Remote tracking is configured
+General GitHub automation and unrelated reads fall outside this skill.
 
-Use `cli-gh` for GitHub reads, workflow automation, or command syntax that is not part of authoring and posting a
-contribution.
+## PR Branch Publication
+
+Apply the workflow's publication permissions and disclosure review before every push.
+
+Verify commits ahead of the base. Use Reviewed Push from `$commit` with the full reviewed SHA and exact PR head
+repository and branch. Authorize a new branch only for PR creation. Require verified publication or a verified matching
+head.
+
+Only if the skill is absent and local rules permit, verify the clean worktree and index, attached branch, reviewed HEAD,
+and exact push destination. Stop on a mismatch or uncertainty. If the remote head differs, permit only a fast-forward or
+authorized new branch. Run `git push "$remote" "${reviewed_sha}:refs/heads/$head_branch"` only in that case. Verify the
+remote branch SHA against the reviewed SHA. Never force a push or bypass a refusal. If publication fails or remains
+uncertain, follow [posting.md](references/posting.md#error-handling-and-idempotency).
 
 ## Workflows
 

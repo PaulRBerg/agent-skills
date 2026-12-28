@@ -16,7 +16,8 @@ Resolve `<skill-dir>` to the absolute directory containing the owning `SKILL.md`
 load `posting.md > External-disclosure Review` and review the exact title, body, reviewers, labels, and branch contents
 that will be published.
 
-Use `repository.defaultBranchRef.name` as the default base branch unless args specify a base.
+Set `repo` to `repository.nameWithOwner`. Use `repository.defaultBranchRef.name` as the default base branch unless args
+specify a base.
 
 Run the existing-PR check in the same turn as the context call. Stop before any write if either check fails.
 
@@ -61,7 +62,7 @@ Use an admonition only for a material warning that would otherwise be missed.
 
 ```bash
 BRANCH=$(git symbolic-ref --short HEAD) || exit 1
-gh pr list --state open --head "$BRANCH" --json number,url
+gh pr list --repo "$repo" --state open --head "$BRANCH" --json number,url
 ```
 
 If the lookup fails, stop and report the error. Continue only when the command succeeds and returns `[]`. If a PR
@@ -69,22 +70,18 @@ exists, report its URL. Do not create or update a PR.
 
 ## Create New PR
 
-**Push branch:**
-
-```bash
-git push -u origin "$BRANCH"
-```
-
-**Create PR:**
+Use [PR Branch Publication](../SKILL.md#pr-branch-publication) for `$BRANCH` on the verified `origin` repository. Pass
+the verified head explicitly so `gh` cannot select another push destination or create a fork.
 
 ```bash
 args=(--title "$generated_title" --body "$generated_body" --base "$base_branch")
 if [[ ${draft_mode:-} == true ]]; then args+=(--draft); fi
 if [[ -n ${reviewers:-} ]]; then args+=(--reviewer "$reviewers"); fi
-gh pr create "${args[@]}"
+gh pr create --repo "$repo" --head "$BRANCH" "${args[@]}"
 ```
 
-Display the verified URL with the `### 🚀 PR created` receipt from `SKILL.md`.
+Read back the PR with `gh pr view "$url" --json url,headRepositoryOwner,headRepository,headRefName,headRefOid`. Verify
+the head repository, branch, and reviewed SHA before displaying the `### 🚀 PR created` receipt from `SKILL.md`.
 
 On failure: check the specific error (auth, branch protection, validation) and follow
 [posting.md > Error Handling and Idempotency](posting.md#error-handling-and-idempotency) — run the idempotency check

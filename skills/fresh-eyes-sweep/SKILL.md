@@ -4,6 +4,7 @@ compatibility: Requires Git and local command and edit access.
 disable-model-invocation: true
 name: fresh-eyes-sweep
 skill-dependencies:
+  - cli-gh
   - codebase-design
   - code-polish
   - commit
@@ -134,14 +135,14 @@ next session.
   exports, and integration files to one sequential owner.
 - Reconcile every wave before starting dependents. Use a fresh-context verifier when independent scrutiny addresses a
   concrete risk, such as concurrency, security, or a cross-slice invariant. A routine edit alone does not require one.
-- Subagents and workers never commit. The coordinating session commits settled slices serially as checkpoint commits, so
-  only one process touches the Git index.
+- Subagents and workers never commit. For each authorized checkpoint, the coordinating session runs `$commit` serially
+  with only the settled slice's verified changes. Use its recovery instructions for hook failures. Only if the skill is
+  absent and repository rules permit, commit those changes locally with Git. In that case, inspect hook failures,
+  correct in-scope defects, and revalidate before retrying. Never bypass a refusal. Push only with authorization.
 - A session holds one coordination claim, and each new claim replaces the last. When the repository uses a claim-based
   coordinator such as `ai-coord`, claim the union of every in-flight writing slice (running agents plus the
   coordinator's own edits) before launching a writer. Widen to a new union, never to a scope that drops a slice still
   being written, and release only after every in-flight slice is reconciled and committed.
-- On lint-staged or other hook failures during a checkpoint commit, follow `$commit`'s failure-recovery guidance rather
-  than diagnosing index contention here.
 
 ## Inspect and Fix
 
@@ -199,9 +200,9 @@ and repeatable benchmark.
 
 If an experiment fails its evidence threshold, revert only that experiment's attributable edits. Never use
 repository-wide clean, checkout, or reset commands. After each nontrivial change wave, run `$code-polish` over that
-wave's exact changed file union when available. Otherwise apply the same fixed-scope contract inline: simplify only
-where comprehension or defect risk measurably improves, review by severity, fix evidenced defects, and rerun the
-narrowest proving checks.
+wave's exact changed file union when available. If absent, keep the same scope and perform the review inline. Simplify
+only where comprehension or defect risk measurably improves. Review by severity, fix evidenced defects, and rerun the
+narrowest proving checks. Disclose which checks ran inline and their results.
 
 On long runs, post updates only after coherent slices settle, using the ledger summary's exact bar and counts. The bar
 means path accounting, not depth of inspection.
@@ -258,10 +259,12 @@ During a supplied deadline's validation window, reconcile owned edits and run th
 build, and invariant checks justified by the final changed-file union. Compare final results with the recorded baseline.
 Audit coverage, fixes, and checks against tool output before claiming completion.
 
-When the sweep pushed commits and the repository defines CI workflows, such as `.github/workflows`, watch the pushed
-head's runs before reporting (`gh run list --commit <sha>`, then `gh run watch <run-id>`, in the background when the
-host supports it). In that case, fix failures attributable to the sweep and report the CI outcome. When changed code
-behaves differently by platform and local checks covered only one, name the unverified platforms as a risk.
+When orchestration manages the sweep, give its parent any CI results and leave monitoring and completion to that parent.
+For a standalone sweep that pushes to a repository with CI workflows, run `$cli-gh`'s Pushed CI Monitor before
+reporting. Pass the destination repository, exact pushed SHA, and any sweep deadline. If the skill is absent, use
+available read-only CI tools to verify all runs for that repository and SHA. Report any gaps as unverified. Fix failures
+attributable to the sweep within its scope and deadline. Check each resulting push and report CI results and URLs. When
+changed code behaves differently by platform and local checks covered only one, name the unverified platforms as a risk.
 
 Lead with
 `### ✅ Sweep ledger complete — <accounted>/<mapped> files accounted (<inspected> inspected, <excluded> excluded)` only
@@ -284,9 +287,10 @@ In an interactive (non-overnight) run with any `reported` findings, end with one
 as recommended, pick specific items, or leave them reported. Treat invocation wording that already authorizes fixing
 (for example "fix any/all problems" or "I will follow your judgement") as prior approval and skip the question, except
 for destructive actions, external writes, and purchases, which still need explicit confirmation regardless of invocation
-wording. On approval, run a fix wave over the approved items under the same sweep rules — confirm, fix, verify, update
-the ledger, and rerun `$code-polish` — then report the updated ledger and check results. During an autonomous overnight
-run, skip the question and leave `reported` findings in the overnight backlog instead.
+wording. On approval, confirm, fix, and verify the approved items and update the ledger. Repeat the scoped polish or
+inline review from [Inspect and Fix](#inspect-and-fix) for that fix wave. Then report the updated ledger and check
+results. During an autonomous overnight run, skip the question and leave `reported` findings in the overnight backlog
+instead.
 
 Completion requires every mapped path accounted for, every finding fixed and verified, fixed by an approved fix wave, or
 reported with evidence and a pending decision, and every relevant check passing or its failure attributed.

@@ -17,9 +17,10 @@ description:
 Compose the semantic commit message from immutable evidence. Let `ai-commit` own deterministic preparation, commit,
 index reconciliation, and push mechanics.
 
-Run every command from the target repository cwd. Do not surround `ai-commit` with extra `git status`, `git log`, or
-`git diff` calls: preparation provides the complete evidence for this workflow. Use `--porcelain` only in deterministic
-automation that explicitly parses its stable TSV records. The normal skill flow consumes the human-readable sections.
+Run every command from the target repository cwd. For prepared commits, do not surround `ai-commit` with extra
+`git status`, `git log`, or `git diff` calls. Preparation provides the complete evidence for this workflow. Use
+`--porcelain` only in deterministic automation that explicitly parses its stable TSV records. The normal skill flow
+consumes the human-readable sections.
 
 ## 1. Parse Arguments
 
@@ -33,7 +34,7 @@ Arguments: `$ARGUMENTS`
 - `--conventional`: force Conventional Prefix Format for this commit.
 - `--push`: request a push after commit. Otherwise push only when standing instructions authorize it.
 - `--rebase`: with `--push`, let `ai-commit` rebase a behind branch onto its fetched upstream before the push. Pass it
-  with every authorized push unless the user excludes it.
+  with every authorized push unless the user excludes it or authorization covers only a reviewed SHA.
 - `--close <issue_numbers>`: pass one `ai-commit commit --close <N>` per positive decimal issue number. Accept comma- or
   space-separated input. `ai-commit` writes the `Closes #N` lines.
 - `--finding <finding_ids>`: pass one `ai-commit commit --finding <id>` per ledger finding this commit fixes. Accept
@@ -48,8 +49,24 @@ Arguments: `$ARGUMENTS`
   positional verb or category keyword overrides the inferred verb. Quoted positional text overrides the inferred
   description or subject.
 
-If the requested operation is only to push a clean branch that is already ahead, skip preparation. Check the push
-destination below. Run `ai-commit push --rebase` only when a destination is available.
+For push-only work on a clean branch, skip preparation. If authorization covers only a reviewed SHA, use Reviewed Push.
+Otherwise, for an ahead branch, check Push Destination and run `ai-commit push --rebase` only with a destination. If the
+user excluded rebasing, omit `--rebase` on every attempt.
+
+### Reviewed Push
+
+Accept the full reviewed SHA, destination repository, and exact remote branch. This push-only operation creates no
+commit.
+
+1. Apply Push Destination without changing the configured destination. Stop on any mismatch or uncertainty. If the
+   remote branch already matches, return that verified state without pushing. Otherwise require a fast-forward or
+   authorized new branch.
+2. Before each attempt, verify a clean worktree and index, the attached branch, the destination, and HEAD at the
+   reviewed SHA. `ai-commit push` resolves HEAD at push time and cannot atomically pin the SHA. If concurrent changes
+   prevent a stable HEAD or destination, stop before pushing.
+3. Run `ai-commit push` without `--rebase`, including on retries. Stop on `BEHIND` or any refusal.
+4. Require a `PUSHED` or `PUSHED_NEW` receipt and verify the exact remote branch SHA against the reviewed SHA. Return
+   the receipt and verified destination and SHA. Report any mismatch or incomplete verification to the caller.
 
 ### Push Destination
 
@@ -79,7 +96,8 @@ configured remotes do not replace `origin` automatically. If the upstream branch
 lets maintainers push.
 
 When you work on an existing PR, get its head repository and branch from `gh pr view` before you commit or push. A push
-to another branch does not update the PR. If the upstream does not match the PR head, correct the branch configuration:
+to another branch does not update the PR. If the upstream differs from the PR head, stop for Reviewed Push. For other
+pushes with a mismatch, correct the branch configuration.
 
 ```bash
 git config branch.<branch>.remote '<head-remote-or-url>'
@@ -184,10 +202,11 @@ ai-commit commit <transaction-id> -m '<subject>' -m '- first material change
 - second material change' --close 42 --finding 873d2a01bb9722f8 [--push --rebase]
 ```
 
-Append `--push --rebase` when a push is authorized and the Push Destination check passes. `ai-commit` then rebases a
-behind branch onto its fetched upstream only when no Git operation is in progress and the working tree and index are
-clean. It aborts a rebase that stops. The same command handles default, `--all`, and `--staged` transactions. Never
-stage or commit them with direct Git commands.
+Append `--push` when a push of the new commit is authorized and the Push Destination check passes. In that case, also
+pass `--rebase` unless the user excludes rebasing. With that flag, `ai-commit` rebases a behind branch onto its fetched
+upstream only when no Git operation is in progress and the working tree and index are clean. It aborts a rebase that
+stops. The same command handles default, `--all`, and `--staged` transactions. Never stage or commit them with direct
+Git commands.
 
 Transactions are idempotent. After an interruption, lock race, or retryable exit, retry the same transaction ID and
 message arguments. For those retryable failures, do not prepare a replacement from newer mutable state. A replay
@@ -217,7 +236,7 @@ For a Git task, report the requested result:
   commit stands but the ledger still shows the finding open. Follow the step 4 replay rule.
 - `REBASED <branch> <count>` means `ai-commit` rebased the branch onto `<count>` upstream commits. In the commit
   workflow, `INTEGRATED` follows it. Both can precede `PUSH_SKIPPED` if the rebase enables local-only mode.
-- `PUSHED <branch>` or `PUSHED_NEW <branch>` proves propagation and completes push-authorized or push-only work.
+- `PUSHED <branch>` or `PUSHED_NEW <branch>` proves propagation. Reviewed Push also requires remote SHA verification.
 - `PUSH_SKIPPED <branch> local-only` means repository policy prohibits a push. If active at the start, the policy
   prevents all remote steps. If detected later, it stops the remaining push steps.
 - `PUSH_SKIPPED <branch> no-remote` means no branch remote or named remotes exist. No fetch, rebase, or push ran. Apply
@@ -232,11 +251,12 @@ For a Git task, report the requested result:
 - `BEHIND <branch> <count>` is safe noncompletion, never completion: `ai-commit` fetched and refused to integrate or
   push. A preceding `COMMITTED` still proves the local commit.
 
-  Without `--rebase`, replay the same transaction command with `--push --rebase` (or run `ai-commit push --rebase` for
-  push-only work). With `--rebase`, the stderr line names why the upstream was not integrated. When another Git
-  operation is in progress or the working tree or index is not clean, stop and report that branch reconciliation is
-  required. When the rebase stopped and was aborted, report the conflicting paths and ask the user before resolving
-  them. Never autostash, and never rebase by hand.
+  For Reviewed Push or an explicit rebase exclusion, stop and report `BEHIND`. Otherwise, if the attempt omitted
+  `--rebase`, replay the same transaction command with `--push --rebase` (or run `ai-commit push --rebase` for push-only
+  work). With `--rebase`, the stderr line names why the upstream was not integrated. When another Git operation is in
+  progress or the working tree or index is not clean, stop and report that branch reconciliation is required. When the
+  rebase stopped and was aborted, report the conflicting paths and ask the user before resolving them. Never autostash,
+  and never rebase by hand.
 
 Do not report unrelated tree state, ahead/behind counts not emitted by the command, staging narration, or successful
 hook activity. Add only a required one-line bypass disclosure from the recovery reference.

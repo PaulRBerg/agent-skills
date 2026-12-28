@@ -2,6 +2,7 @@
 coordination: exempt
 name: cli-gh
 skill-dependencies:
+  - commit
   - repo-rename
   - yeet
 user-invocable: false
@@ -18,7 +19,8 @@ This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 
 Use `yeet` to author or update a pull request, issue, issue comment, or discussion. `yeet` owns semantic analysis,
 repository templates, Paul's writing voice, idempotency, and direct posting. Route repository renames through
-`repo-rename` so GitHub and local continuity change together.
+`repo-rename` only when the user explicitly invokes it. Otherwise, explain the required invocation and leave the
+repository unchanged. If either skill is missing, report the missing prerequisite for that write.
 
 ## Authority
 
@@ -60,6 +62,24 @@ and the latest update time. Attribute the symptom to the incident. Do not change
 credentials to work around it. Wait for mitigation, then retry. If the status page shows no incident, continue with
 local diagnosis.
 
+## Pushed CI Monitor
+
+This read-only operation takes the destination repository (`[HOST/]OWNER/REPO`) and the exact full SHA that reached it.
+The caller owns failure attribution, fixes, and completion.
+
+1. List matching runs with
+   `gh run list --commit <sha> --repo <repo> --limit 100 --json databaseId,attempt,headSha,status,conclusion,url`.
+   Require each `headSha` to match. If the result fills the limit, repeat with `--limit 1000`. If that limit also fills,
+   report incomplete coverage.
+2. For each unfinished match, run `gh run watch <run-id> --exit-status --compact --repo <repo>`. Watch in the background
+   when the host supports it. Wait for all results within any caller deadline. Even after a nonzero exit, verify the run
+   with `gh run view <run-id> --repo <repo> --json headSha,attempt,status,conclusion,url`.
+3. Repeat the listing after watches finish. Include late runs and new attempts in the same checks. If expected runs are
+   absent, retry discovery briefly within any deadline. Apply GitHub Status to stalls or inconsistent reads.
+4. Return the repository, SHA, and each matching run's ID, attempt, URL, status, and conclusion. Distinguish missing
+   runs, pending runs, incomplete reads, and confirmed failures. Preserve other conclusions exactly. Claim success only
+   with complete coverage and a nonempty set of successful runs.
+
 ## CI Failure Triage
 
 Use this workflow when the user asks why CI fails or asks to fix a failing run. Keep each command output bounded.
@@ -79,14 +99,13 @@ Use this workflow when the user asks why CI fails or asks to fix a failing run. 
 
 3. Check toolchain drift before you change code. Compare the versions pinned in `.github/workflows/*.yml` with the local
    `--version` output. Common cases are Foundry (`forge`), Bun (`bun`), Node.js (`node`), and Rust (`rustc`).
-4. If the user requested a fix, fix the cause and push the commit.
-5. Get the new run ID with `gh run list --commit <new-sha> --limit 5`. Then watch that run:
-
-   ```sh
-   gh run watch <run-id> --exit-status --compact
-   ```
-
-6. Report the run URL from `gh run view <run-id> --json url --jq .url` and the final run status.
+4. If the user requested a fix, follow applicable write coordination rules before editing. Fix and verify the cause.
+   Before publication, review the outgoing changes for disclosure and verify the authorized repository and branch. For a
+   PR, require its exact head repository and branch. Use `$commit` for the fix paths and authorized push. Only if the
+   skill is absent and local rules permit, use scoped Git commands with the same destination and disclosure checks.
+   Never bypass a refusal.
+5. After a verified push, run Pushed CI Monitor with the destination repository and actual pushed SHA. Report the run
+   URLs and final results. If publication is blocked, report the local result and the blocker.
 
 ## Notable Flags (gh 2.98+)
 
