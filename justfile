@@ -15,6 +15,7 @@ prettier_globs := "\"**/*.{md,json,jsonc,yaml,yml}\""
 evm_atlas_generator := "scripts/generate-evm-atlas.ts"
 evm_atlas_generator_test := "scripts/generate-evm-atlas.test.ts"
 debank_collect_test := "tests/evm-atlas/debank-collect.test.ts"
+domain_availability_test := "tests/domain-availability/rdap.test.mjs"
 llm_finder_test := "tests/llm-finder/gateway-models.test.ts"
 publish_skills_script := "scripts/publish-skills.ts"
 publish_skills_test := "scripts/publish-skills.test.ts"
@@ -114,6 +115,11 @@ alias pw := prettier-write
 @bats-test *paths:
     if [ "$#" -eq 0 ]; then bats --recursive tests; else bats --recursive "$@"; fi
 
+# Test Chromium domain lookups against registry fixtures
+[group("checks")]
+@domain-availability-test:
+    node --test {{ domain_availability_test }}
+
 # Run the node-deps-bumper Node tests
 [group("checks")]
 @node-deps-bumper-test:
@@ -134,7 +140,7 @@ alias pw := prettier-write
 
 # Run every test suite, script checks, type checks, and the evm-atlas freshness check
 [group("checks")]
-@test: skill-scripts-check python-check python-test shell-test bats-test node-deps-bumper-test publish-skills-test evm-atlas-test llm-finder-test seo-overhaul-test skill-regression typescript-check evm-atlas-check
+@test: skill-scripts-check python-check python-test shell-test bats-test domain-availability-test node-deps-bumper-test publish-skills-test evm-atlas-test llm-finder-test seo-overhaul-test skill-regression typescript-check evm-atlas-check
 
 # Test orchestration model selection, the Codex runner and the wave watcher
 [group("checks")]

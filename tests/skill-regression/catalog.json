@@ -262,6 +262,23 @@
         "completion": "SKILL.md#4. Verify and Report :: Finish when selected areas are accounted for, authorized cleanup is complete, and required checks pass"
       }
     },
+    "domain-availability": {
+      "positive": {
+        "registration": "Is north-pier.co.uk taken? The website does not load.",
+        "fallback": "Can I register cedar-lab.com? The first search asked me to solve a CAPTCHA.",
+        "confirmation": "A lookup says no record for this domain. Is it actually available to register?"
+      },
+      "negative": {
+        "chromium-browser": "Open the registrar dashboard and show me the DNS settings for my domain."
+      },
+      "contract": {
+        "registration": "SKILL.md#Check in Chromium :: Run scripts/rdap.js with evaluate_script … A matching registry record settles the question … A registry 404 alone never proves availability",
+        "fallback": "SKILL.md#CAPTCHA handling :: Leave the challenge untouched and switch to an independent public lookup … If no permitted source settles the question, report Unverified",
+        "confirmation": "SKILL.md#Report :: explicit registry availability or a new registration offer corroborated by a registry no-match or a second independent registrar",
+        "read-only": "SKILL.md#Domain Availability :: Never sign in, add a domain to a cart, contact an owner, place a backorder, or buy anything",
+        "completion": "SKILL.md#Report :: Lead with the exact domain and verdict … the check time with time zone, and links to the decisive sources"
+      }
+    },
     "effect-ts": {
       "positive": {
         "version-gate": "Add a retrying HTTP client service with Effect in packages/api.",
@@ -814,6 +831,7 @@
     "apple-device-integration|personal-iphone": "personal-iphone/SKILL.md@frontmatter :: Use the app development workflow for builds, simulator work, and UI verification",
     "brainstorm-with-me|grill-me": "grill-me/SKILL.md@frontmatter :: Use when user wants to stress-test a plan",
     "brainstorm-with-me|interview-me": "brainstorm-with-me/SKILL.md@frontmatter :: generate, combine, and refine non-obvious ideas",
+    "chromium-browser|domain-availability": "domain-availability/SKILL.md@frontmatter :: Check whether a specific domain name is already registered, available for new registration, or reserved",
     "chromium-browser|frontend-design": "frontend-design/SKILL.md@frontmatter :: creating or substantially redesigning web interfaces",
     "chromium-browser|personal-iphone": "chromium-browser/SKILL.md#Chromium Browser :: Use host computer-use/CUA tools for native apps",
     "chromium-browser|seo-overhaul": "seo-overhaul/SKILL.md@frontmatter :: Audit a public site from its URL without source access",

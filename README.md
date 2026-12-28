@@ -79,6 +79,7 @@ From a clone, `just toolkit::install-cli` installs the supported CLIs into `~/.l
 | personal-iphone          | Productivity  | Use a personal iPhone from macOS through Apple Device Hub                 |
 | todo-archive             | Productivity  | Archive checked TODO.md tasks into .ai/todos                              |
 | chromium-browser         | Research      | Shared Chromium browsing, DevTools automation, and Wayback research       |
+| domain-availability      | Research      | Check domain registration and availability in Chromium                    |
 | llm-finder               | Research      | Research and compare models for tasks, deployment fit, quality, and cost  |
 | tool-finder              | Research      | Find and compare current developer tools                                  |
 
