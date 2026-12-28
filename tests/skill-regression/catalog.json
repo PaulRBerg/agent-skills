@@ -262,6 +262,22 @@
         "completion": "SKILL.md#4. Verify and Report :: Finish when selected areas are accounted for, authorized cleanup is complete, and required checks pass"
       }
     },
+    "docx-design": {
+      "positive": {
+        "preserve-source": "Restyle this agreement in Word to match the attached sample without changing any clauses.",
+        "typography": "Create an editable DOCX technical brief from these notes. Make the tables easy to read."
+      },
+      "negative": {
+        "pdf-design": "Design a print-ready PDF proposal for the board. The Word draft is just the source.",
+        "writing-editor": "Fix the grammar in this letter and leave the Word formatting alone."
+      },
+      "contract": {
+        "preserve-source": "SKILL.md#Establish the brief :: Never copy private information … For a restyle, preserve the wording, order, numbering, and legal effect of the source",
+        "typography": "SKILL.md#Choose the typography :: Choose the typeface for the document's purpose and script … Check font availability … Use black or charcoal text on white",
+        "editability": "SKILL.md#Build the Word layout :: Set named Word styles for each role … Do not flatten pages into images … Use editable Word tables",
+        "completion": "SKILL.md#Verify the saved file :: Compare the saved content with the source … Render the saved DOCX and inspect every page at reading size … Deliver the editable file"
+      }
+    },
     "domain-availability": {
       "positive": {
         "registration": "Is north-pier.co.uk taken? The website does not load.",
@@ -850,6 +866,8 @@
     "commit|yeet": "yeet/SKILL.md@frontmatter :: create/update PRs, issues, or discussions",
     "deslop|fresh-eyes-sweep": "fresh-eyes-sweep/SKILL.md@frontmatter :: Audit an entire repository with fresh eyes for correctness errors, bugs",
     "deslop|writing-editor": "writing-editor/SKILL.md@frontmatter :: Not for drafting from scratch or broad rewrites",
+    "docx-design|pdf-design": "docx-design/SKILL.md@frontmatter :: Create editable Microsoft Word documents … PDF-only tasks",
+    "docx-design|writing-editor": "docx-design/SKILL.md@frontmatter :: Skip content-only edits",
     "effect-ts|vitest": "vitest/SKILL.md#Workflow :: In Effect repositories, use established @effect/vitest conventions",
     "frontend-design|html-playground": "html-playground/SKILL.md@frontmatter :: interactive single-file HTML playgrounds",
     "frontend-design|seo-overhaul": "seo-overhaul/SKILL.md@frontmatter :: Use for SEO, AI search, and agent readiness",
