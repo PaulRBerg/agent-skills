@@ -36,6 +36,10 @@ candidates by severity, or it explains why no change is justified.
 - Inspect and report by default. Change files only when the user explicitly asks to apply candidates.
 - Read past transcripts only through agents-introspection. Follow its retrieval, secret-handling, and disclosure rules.
 
+If `$agents-introspection` is missing or fails at any step, use only available evidence from the requested sessions.
+Report the coverage gap. Mark unsupported recurrence as unknown. Do not infer a pattern from a single incident. Continue
+independent repository checks.
+
 ## 1. Resolve the Primary Sessions
 
 The primary sessions are the sessions under review.
@@ -136,8 +140,9 @@ so they have the least context pressure. When the workflow has a review stage, p
 
 ## 7. Report and Stop
 
-Lead with `### 🔎 Retro complete — <outcome>`. When the user explicitly asked to apply candidates, lead with
-`### ✅ Retro fixes applied — <outcome>`. Then report only:
+If required coverage or work is missing, lead with `### ⚠️ Retro incomplete — <reason>`. Otherwise, use
+`### 🔎 Retro complete — <outcome>` for review or `### ✅ Retro fixes applied — <outcome>` for verified fixes. Then
+report only:
 
 1. `🗂 Scope`: the primary sessions, the history scope and its reason, and the transcript coverage.
 2. `🔎 Candidates`: a table in severity order with severity, category, evidence, confidence, and the proposed change

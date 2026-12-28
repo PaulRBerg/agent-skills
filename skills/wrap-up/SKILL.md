@@ -1,8 +1,8 @@
 ---
 argument-hint: "[deadline-or-note]"
 compatibility:
-  Requires an interactive Claude Code or Codex CLI session. Producing the final handoff requires the task-handoff skill
-  and its requirements.
+  Requires an interactive Claude Code or Codex CLI session. Creating a handoff file requires the task-handoff skill and
+  its requirements.
 coordination: exempt
 disable-model-invocation: true
 name: wrap-up
@@ -16,7 +16,7 @@ description:
 
 # Wrap Up
 
-CLI versions checked: Claude Code `2.1.353` and Codex CLI `0.179.0` for native agent listing and messaging.
+CLI versions checked: Claude Code `2.1.358` and Codex CLI `0.180.0` for native agent listing and messaging.
 
 This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 
@@ -79,10 +79,13 @@ Exclude every `active-unsettled` scope from validation, staging, and commits. Pr
 and avoid overlapping writes until the worker settles. A snapshot may describe visible paths only as provisional
 evidence, never as a substitute for its result.
 
-Follow the session's existing commit policy: when committing is already authorized for this session, commit each
-completed, validated workstream now as its own small commit so it cannot be lost, and leave partial work uncommitted but
-fully described in the handoff. Never run tree-wide git commands that could sweep unrelated or concurrent work, and
-never commit half-applied changes to make the tree look clean.
+Only when the session already authorizes commits, use `$commit` for each settled, completed, validated workstream
+separately. Pass only that workstream's paths from its repository. Reuse existing receipts. If the skill is absent, use
+only a repository-approved process with the same scope. Never bypass a failure. Verify the commit ID and any separately
+authorized push from the receipt. Record any unfinished step in the handoff.
+
+Leave partial work uncommitted and describe it fully in the handoff. Never run tree-wide Git commands that could include
+unrelated or concurrent work. Never commit half-applied changes to make the tree look clean.
 
 ## Hand Off
 
@@ -90,18 +93,22 @@ Synthesize one state picture across your own work and every wrap-up report: what
 how far it got — keyed to stable paths and symbols, never line numbers — what remains, which claims are unverified, and
 known blockers.
 
-Invoke the task-handoff skill (`$task-handoff`) with the remaining work, and make each handoff body decision-complete
-per that skill's contract, folding in the synthesis: current tree state, per-workstream progress, remaining steps, and
-the validation the resumed agent must run first. Default to one handoff. Only when remaining workstreams have
-independent outcomes or owners, use coordinated handoffs. If the task-handoff skill is unavailable, deliver the same
-decision-complete content in the final report instead.
+Invoke the task-handoff skill (`$task-handoff`) only when work remains. Default to one handoff. For independent outcomes
+or owners, make one call per handoff. Pass the relevant synthesis, objective, success criteria, authority limits,
+repository and write scopes, decisions, remaining steps, and first validation commands to each call.
+
+Require a verified handoff path and launch command for each saved handoff. If the skill is absent or fails, give the
+reason and include the complete continuation instructions inline for each unconfirmed handoff.
 
 For each `active-unsettled` worker, make settlement and result reconciliation a prerequisite to any resumed edits in its
 scope. Do not turn its still-running assignment into immediately actionable replacement work.
 
 ## Report
 
-Finish with `### 🏁 Wrap-up — session parked` followed by, compactly: completed workstreams with their `$commit` receipt
-OIDs when committed (never a follow-up `git log`), partial workstreams and their exact stopping points, active-unsettled
-workers with their settlement conditions, the handoff command(s) verbatim from task-handoff's report, and an
-always-present risks line (`none` when empty). Keep it short — the user is walking out the door.
+Use `### 🏁 Wrap-up — session parked` when all required commits and handoffs succeeded. Otherwise, use
+`### ⚠️ Wrap-up — <unfinished step>`. Name any inline handoff explicitly.
+
+List completed workstreams with commit OIDs from receipts only. Never run a follow-up `git log`. Include partial
+workstreams and their exact stopping points, active-unsettled workers with their settlement conditions, and an
+always-present risks line (`none` when empty). Copy only confirmed launch commands verbatim from the handoff report.
+Keep the report short.
