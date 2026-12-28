@@ -122,14 +122,17 @@ and the feedback email link in Markdown only. Correct defects and rebuild before
 ### Message for the site owner
 
 Write one or two short, casual sentences in the first person as the user. Address the owner directly in the language of
-the audited page. If the language is unclear, use the report language. Say you reviewed the site's SEO and GEO. Mention
-that you prepared a PDF summary for the owner and a technical report for their developer. If access limited the review,
-say what you could check. If no page was accessible, describe the attempt.
+the audited page. If the language is unclear, use the report language. Say you reviewed the site's SEO and GEO. At the
+first mention of GEO, add a short explanation in parentheses. Describe how easily AI can find and understand the site's
+content.
+
+Mention that you prepared a PDF summary for the owner and a technical report for their developer. If access limited the
+review, say what you could check. If no page was accessible, describe the attempt.
 
 Example for the Romanian site
 
-> Salut! Am facut un audit SEO si GEO pentru site-ul tau si ti-am pregatit un rezumat in PDF, plus un raport tehnic
-> pentru programatorul tau.
+> Salut! Am verificat cum sta site-ul tau la SEO si GEO (cat de usor gaseste si intelege AI-ul informatiile de pe site).
+> Ti-am pregatit un rezumat in PDF si un raport tehnic pentru programatorul tau.
 
 Set `message` to the plain text for the owner. Keep file paths and delivery details outside the message.
 
