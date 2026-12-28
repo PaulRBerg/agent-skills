@@ -3,7 +3,7 @@
   "date": "2026-10-08",
   "display_date": "8 octombrie 2026",
   "language": "ro-RO",
-  "author": { "name": "Ana Popescu", "email": "ana@example.com" },
+  "author": { "name": "Ana Popescu", "email": "ana@example.com", "phone": "+40 000 000 000" },
   "brand": "Atelier de lut",
   "title": "Cum gasesc clientii cursul de ceramica?",
   "intro": "Am verificat daca motoarele de cautare pot gasi pagina cursului si daca asistentii AI pot raspunde la intrebarile clientilor.",

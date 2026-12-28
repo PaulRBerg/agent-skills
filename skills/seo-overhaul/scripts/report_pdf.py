@@ -44,6 +44,7 @@ footer { margin-top: 4mm; border-top: 1pt solid #14283e; padding-top: 2mm;
          font-size: 9pt; color: #46596f; break-inside: avoid; }
 footer p { margin-top: 1.5mm; }
 footer strong { color: #14283e; }
+footer a { color: #08695b; text-decoration: none; }
 .short h1 { font-size: 29pt; margin: 10mm 0 4mm; }
 .short .scores { margin: 9mm 0; padding: 9mm 0; }
 .short .summary { font-size: 14pt; }
@@ -74,6 +75,21 @@ def _score(name: str, data: dict, score: dict) -> str:
       </section>"""
 
 
+def _byline(data: dict) -> str:
+    author = data["author"]
+    if author is None:
+        return ""
+    email = escape(author["email"])
+    details = [
+        f"<span>{escape(data['labels']['author'])} <strong>{escape(author['name'])}</strong></span>",
+        f'<a dir="ltr" href="mailto:{email}">{email}</a>',
+    ]
+    if phone := author.get("phone"):
+        number = phone.replace(" ", "")
+        details.append(f'<a dir="ltr" href="tel:{escape(number)}">{escape(phone)}</a>')
+    return "<p>" + "&emsp;•&emsp;".join(details) + "</p>"
+
+
 def render_pdf(data: dict, scores: dict, logo: bytes | None) -> bytes:
     """Return an A4 PDF. Only embedded resources can be loaded."""
     from weasyprint import HTML
@@ -98,8 +114,6 @@ def render_pdf(data: dict, scores: dict, logo: bytes | None) -> bytes:
         for key in ("method", "limitations")
         if data[key]
     )
-    if author := data["author"]:
-        notes += f"<p>{escape(labels['author'])} <strong>{escape(author['name'])}</strong></p>"
     # Detect the reading direction from the localized prose, which can use different scripts for one language.
     directions = list(map(bidirectional, data["intro"] + data["summary"]))
     direction = "rtl" if directions.count("R") + directions.count("AL") > directions.count("L") else "ltr"
@@ -115,7 +129,7 @@ def render_pdf(data: dict, scores: dict, logo: bytes | None) -> bytes:
       <div class="scores">{_score("seo", data, scores["seo"])}{_score("geo", data, scores["geo"])}</div>
       <p class="summary">{escape(data["summary"])}</p>
       {priorities}
-      <footer>{notes}</footer>
+      <footer>{notes}{_byline(data)}</footer>
     </body></html>"""
     fetcher = URLFetcher(allowed_protocols=["data"], fail_on_errors=True)
     return HTML(string=html, url_fetcher=fetcher).write_pdf()

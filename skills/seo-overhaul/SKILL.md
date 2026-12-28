@@ -222,11 +222,11 @@ access needed for the fixes. Do not claim a fix or show a final measurement. Mak
 **Live site.** Complete [External reports](references/external-reports.md) even when access fails. Create the localized
 PDF with the site logo and SEO and GEO scores, plus the technical Markdown report. Explain GEO briefly beside its score
 in the audited page's language. Use the same explanation in the owner message. Credit the author in both reports.
-Include the feedback email only in Markdown. Verify both files in the system temporary directory. Write a short,
-friendly message from the user to the owner in the site's language. Run `deliver` with `--message`. It copies the PDF
-path, the Markdown path, and the message separately, in that order. On macOS, it then opens the final PDF. Show the
-exact message in chat. Keep both absolute paths and the audit summary separate from the message. End read-only audits
-here.
+Separate the author's name, email, and phone number with spaced bullets in the PDF footer. Keep the feedback email in
+Markdown. Verify both files in the system temporary directory. Write a short, friendly message from the user to the
+owner in the site's language. Run `deliver` with `--message`. It copies the PDF path, the Markdown path, and the message
+separately, in that order. On macOS, it then opens the final PDF. Show the exact message in chat. Keep both absolute
+paths and the audit summary separate from the message. End read-only audits here.
 
 For an implementation, include only the sections that have content:
 

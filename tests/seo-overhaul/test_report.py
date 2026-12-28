@@ -92,12 +92,32 @@ class ReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "email"):
             report.validate_and_score(self.data)
         self.data["author"] = None
+        self.assertEqual(report_pdf._byline(self.data), "")
         markdown = report.developer_markdown(self.data, report.validate_and_score(self.data))
         self.assertNotIn("Raport realizat de", markdown)
         self.assertNotIn("feedback", markdown)
         del self.data["author"]
         with self.assertRaisesRegex(ValueError, "author"):
             report.validate_and_score(self.data)
+
+    def test_pdf_author_contacts(self):
+        markdown = report.developer_markdown(self.data, report.validate_and_score(self.data))
+        self.assertNotIn(self.data["author"]["phone"], markdown)
+        name, email, phone = report_pdf._byline(self.data).split("&emsp;•&emsp;")
+        self.assertIn("Raport realizat de <strong>Ana Popescu</strong>", name)
+        self.assertIn('href="mailto:ana@example.com">ana@example.com</a>', email)
+        self.assertIn('href="tel:+40000000000">+40 000 000 000</a>', phone)
+        self.data["author"]["phone"] = "123;ext=456"
+        with self.assertRaisesRegex(ValueError, "phone"):
+            report.validate_and_score(self.data)
+        self.data["author"]["phone"] = None
+        report.validate_and_score(self.data)
+        byline = report_pdf._byline(self.data)
+        self.assertEqual(byline.count("•"), 1)
+        self.assertNotIn("tel:", byline)
+        del self.data["author"]["phone"]
+        report.validate_and_score(self.data)
+        self.assertEqual(report_pdf._byline(self.data), byline)
 
     def test_pdf_geo_explainer(self):
         scores = report.validate_and_score(self.data)

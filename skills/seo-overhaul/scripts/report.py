@@ -69,6 +69,10 @@ def validate_and_score(data: dict) -> dict:
         require_text(author, "name email")
         if not re.fullmatch(r"[\w.+-]+@[\w.-]+", author["email"]):
             raise ValueError("Expected a plain author email address")
+        if author.get("phone") is not None:
+            require_text(author, "phone")
+            if not re.fullmatch(r"\+?[0-9]+(?: [0-9]+)*", author["phone"]):
+                raise ValueError("Expected phone digits with optional spaces and a leading plus sign")
     require_text(
         data.get("labels"),
         "author contact priorities method unavailable passed limitations developer scope checks findings "
