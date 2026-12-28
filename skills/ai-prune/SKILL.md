@@ -64,8 +64,10 @@ This skill runs only on macOS. If `uname -s` is not `Darwin` or `/usr/bin/trash`
      from a task that has finished.
    - Caches or outputs for tooling the repository no longer configures.
 
-   Assess `.ai/archive/` entries by the same evidence. Their location in the archive alone does not prove that they are
-   outdated.
+   An earlier prune already judged the entries in a dated `.ai/archive/YYYY-MM-DD/` folder to be outdated. Treat each of
+   these entries as clearly outdated, with two exceptions. Keep an entry that live docs, scripts, or configuration
+   reference. Keep an entry that holds the only copy of a record that the user may still need. Assess all other
+   `.ai/archive/` entries by the evidence listed above.
 
    Keep and list as uncertain anything without such evidence, anything still referenced by live docs, scripts, or
    configuration, and anything protected above.
