@@ -64,6 +64,9 @@ Increase line spacing if the tallest glyphs clip. Widen the hanging indent if lo
 - Enable widow and orphan control. Keep each heading with its first paragraph. Avoid chaining entire sections together.
 - Use editable Word tables. Fit columns within the text area. Align numbers by decimal point or right edge. Repeat
   header rows across pages. Keep short rows intact and allow rows taller than a page to split.
+- Set cell alignment separately from table placement. Center short labels and category names horizontally and
+  vertically. Left-align longer text with consistent cell margins so wrapped lines share a common edge. In compact rows,
+  center the text vertically. Check that the longest label fits and that text clears adjacent cells.
 - Reserve room for handwriting where needed. Keep each signature line, name, role, and date together. Use a borderless
   table for parallel signatories when both blocks fit comfortably.
 - Put running information in Word headers and footers. Check section links and page numbering after section breaks.

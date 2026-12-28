@@ -288,7 +288,8 @@
     "docx-design": {
       "positive": {
         "preserve-source": "Restyle this agreement in Word to match the attached sample without changing any clauses.",
-        "typography": "Create an editable DOCX technical brief from these notes. Make the tables easy to read."
+        "typography": "Create an editable DOCX technical brief from these notes. Make the tables easy to read.",
+        "cell-alignment": "Fix this Word form so the short row labels sit in the middle of their cells and multiline addresses have a consistent inset."
       },
       "negative": {
         "pdf-design": "Design a print-ready PDF proposal for the board. The Word draft is just the source.",
@@ -298,6 +299,7 @@
         "preserve-source": "SKILL.md#Establish the brief :: Never copy private information … For a restyle, preserve the wording, order, numbering, and legal effect of the source",
         "typography": "SKILL.md#Choose the typography :: Choose the typeface for the document's purpose and script … Check font availability … Use black or charcoal text on white",
         "editability": "SKILL.md#Build the Word layout :: Set named Word styles for each role … Do not flatten pages into images … Use editable Word tables",
+        "cell-alignment": "SKILL.md#Build the Word layout :: Set cell alignment separately from table placement … Center short labels and category names horizontally and vertically … Left-align longer text with consistent cell margins … Check that the longest label fits",
         "completion": "SKILL.md#Verify the saved file :: Compare the saved content with the source … Render the saved DOCX and inspect every page at reading size … Deliver the editable file"
       }
     },
