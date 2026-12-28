@@ -18,6 +18,7 @@ SKILL = Path(__file__).resolve().parents[2] / "skills/seo-overhaul"
 AUDIT = SKILL / "examples/audit.ro.json"
 sys.path.insert(0, str(SKILL / "scripts"))
 import report
+import report_pdf
 
 
 class ReportTests(unittest.TestCase):
@@ -98,11 +99,26 @@ class ReportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "author"):
             report.validate_and_score(self.data)
 
+    def test_pdf_geo_explainer(self):
+        scores = report.validate_and_score(self.data)
+        phrase = "cat de usor gaseste si intelege AI-ul informatiile de pe site"
+        self.assertIn(f"({phrase})", report_pdf._score("geo", self.data, scores["geo"]))
+        self.assertNotIn(phrase, report_pdf._score("seo", self.data, scores["seo"]))
+        self.data["language"] = "en-GB"
+        self.data["geo"]["explainer"] = "how easily AI can find & understand your site"
+        heading = report_pdf._score("geo", self.data, scores["geo"])
+        self.assertIn("(how easily AI can find &amp; understand your site)", heading)
+        self.assertNotIn(phrase, heading)
+        self.data["geo"]["explainer"] = " "
+        with self.assertRaisesRegex(ValueError, "explainer"):
+            report.validate_and_score(self.data)
+
     def test_no_verified_checks(self):
         for check in self.data["geo"]["checks"][1:]:
             check["status"] = "na"
         scores = report.validate_and_score(self.data)
         self.assertEqual(scores["geo"], {"passed": 0, "verified": 0, "grade": None})
+        self.assertIn(self.data["geo"]["explainer"], report_pdf._score("geo", self.data, scores["geo"]))
         self.assertIn("GEO — Nota indisponibila", report.developer_markdown(self.data, scores))
 
     def test_bad_check(self):

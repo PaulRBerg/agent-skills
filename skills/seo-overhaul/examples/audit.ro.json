@@ -78,7 +78,8 @@
     ]
   },
   "geo": {
-    "description": "Pot asistentii AI sa extraga raspunsuri clare si sa identifice sursa?",
+    "explainer": "cat de usor gaseste si intelege AI-ul informatiile de pe site",
+    "description": "Pagina prezinta cursul, dar nu spune cat dureaza o sedinta.",
     "checks": [
       {
         "id": "access",

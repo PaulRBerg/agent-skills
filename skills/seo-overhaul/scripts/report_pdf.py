@@ -4,9 +4,6 @@ from base64 import b64encode
 from html import escape
 from unicodedata import bidirectional
 
-from weasyprint import HTML
-from weasyprint.urls import URLFetcher
-
 _STYLE = """
 @page { size: A4; margin: 15mm 17mm; }
 body {
@@ -30,8 +27,9 @@ h1 { margin: 7mm 0 2mm; font: bold 25pt/1.14 Georgia, serif; }
 }
 .score { flex: 1; min-width: 0; padding: 0 7mm; --accent: #70ebc7; }
 .score + .score { --accent: #ffd08b; border-inline-start: .65pt solid #536274; }
-.heading { justify-content: space-between; font-weight: bold; font-size: 15pt; min-height: 29pt; }
-.value { font-size: 26pt; color: var(--accent); line-height: 1.1; }
+.heading { justify-content: space-between; font-weight: bold; font-size: 15pt; min-height: 53pt; }
+.heading small { display: block; font-size: 9pt; line-height: 1.2; font-weight: normal; color: #d7e2ee; }
+.value { flex: none; font-size: 26pt; color: var(--accent); line-height: 1.1; }
 .track { background: #40546a; margin: 3mm 0 2mm; }
 .track div { height: 1.8mm; background: var(--accent); }
 .count { font-size: 9pt; color: var(--accent); font-weight: 600; }
@@ -57,6 +55,9 @@ footer strong { color: #14283e; }
 
 def _score(name: str, data: dict, score: dict) -> str:
     labels = data["labels"]
+    heading = name.upper()
+    if name == "geo":
+        heading += f" <small>({escape(data['geo']['explainer'])})</small>"
     value = score["grade"] or ""
     if not score["verified"]:
         width = 0
@@ -66,7 +67,7 @@ def _score(name: str, data: dict, score: dict) -> str:
         caption = f'<span dir="ltr">{score["passed"]:d}/{score["verified"]:d}</span> {escape(labels["passed"])}'
     return f"""
       <section class="score">
-        <div class="heading">{name.upper()}<span class="value" dir="ltr">{value}</span></div>
+        <div class="heading"><span>{heading}</span><span class="value" dir="ltr">{value}</span></div>
         <div class="track"><div style="width: {width}%"></div></div>
         <div class="count">{caption}</div>
         <p>{escape(data[name]["description"])}</p>
@@ -75,6 +76,9 @@ def _score(name: str, data: dict, score: dict) -> str:
 
 def render_pdf(data: dict, scores: dict, logo: bytes | None) -> bytes:
     """Return an A4 PDF. Only embedded resources can be loaded."""
+    from weasyprint import HTML
+    from weasyprint.urls import URLFetcher
+
     labels = data["labels"]
     brand = escape(data["brand"])
     identity = f"<strong>{brand}</strong>"

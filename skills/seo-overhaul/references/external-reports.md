@@ -40,10 +40,13 @@ Replace all sample content. Keep all keys. Write plain text in the string fields
   month names. For example, use `21 decembrie 2026` for Romania. If the region is unclear, use the report locale. List
   the sampled URLs in `urls`. Distinguish attempted and accessible pages in the evidence.
 - Give the PDF a specific `title`. Use `intro` to explain why the audit matters for this site's customers. In `summary`,
-  state the main observed result and consequence. Explain each grade in its `description`. In `method`, state the sample
-  size and explain how the verified criteria determine each grade out of 10. Expand GEO as Generative Engine
-  Optimization. Explain in the report language that the grade measures AI search readiness. State that observed mentions
-  and citations are outside the grade. Use an empty string for `limitations` only when none apply.
+  state the main observed result and consequence. Explain each grade in its `description`.
+- In `geo.explainer`, describe how easily AI can find and understand the site's content. Write one short phrase in the
+  audited page's language. If the language is unclear, use the report language. Omit the acronym and parentheses. The
+  PDF adds both beside the score, even when the grade is unavailable.
+- In `method`, state the sample size and explain how the verified criteria determine each grade out of 10. Expand GEO as
+  Generative Engine Optimization. Explain in the report language that the grade measures AI search readiness. State that
+  observed mentions and citations are outside the grade. Use an empty string for `limitations` only when none apply.
 - Select up to three `priorities` from the findings. Give each a short action and a concrete benefit. Use an empty list
   when no action has evidence.
 - Aim for about 45 characters per title, 90 per description, and 100 per priority detail. Allow about 150 for the
@@ -102,8 +105,9 @@ seo-geo-atelier.example-2026-10-08-7k2m4p9q/
 Other languages use `-Developer.md`. Keep both files together in `<output-directory>`.
 
 For older inputs, `build` accepts the previous `aeo` key instead of `geo`. It rejects inputs with both keys. Before you
-rebuild an older report, update its labels and method to explain GEO. Preserve quoted evidence. For existing reports,
-`copy` and `deliver` also accept dated AEO filenames and the fixed `seo-aeo.pdf` and `developer.md` pair.
+rebuild an older report, add `explainer` to the GEO or AEO section and update its labels and method to explain GEO.
+Preserve quoted evidence. For existing reports, `copy` and `deliver` also accept dated AEO filenames and the fixed
+`seo-aeo.pdf` and `developer.md` pair.
 
 Use the printed paths for these checks.
 
@@ -116,15 +120,16 @@ cat <markdown-path>
 
 Inspect every preview at reading size. Check the logo, typography, glyphs, spacing, score bars, contrast, and page
 breaks. Aim for one balanced page without clipping. Compare the extracted text and Markdown with the evidence. Verify
-both scores, counts, language, localized audit date, URLs, limitations, and retests. Check the byline in both reports
-and the feedback email link in Markdown only. Correct defects and rebuild before delivery.
+both scores, counts, language, localized audit date, URLs, limitations, and retests. Check that the PDF shows
+`geo.explainer` beside GEO in the site's language. Check the byline in both reports and the feedback email link in
+Markdown only. Correct defects and rebuild before delivery.
 
 ### Message for the site owner
 
 Write one or two short, casual sentences in the first person as the user. Address the owner directly in the language of
 the audited page. If the language is unclear, use the report language. Say you reviewed the site's SEO and GEO. At the
 first mention of GEO, add a short explanation in parentheses. Describe how easily AI can find and understand the site's
-content.
+content. Reuse `geo.explainer` from the PDF.
 
 Mention that you prepared a PDF summary for the owner and a technical report for their developer. If access limited the
 review, say what you could check. If no page was accessible, describe the attempt.

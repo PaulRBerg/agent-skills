@@ -89,6 +89,7 @@ def validate_and_score(data: dict) -> dict:
             raise ValueError("Expected one GEO section, not both geo and aeo")
         data["geo"] = data.pop("aeo")
 
+    require_text(data.get("geo"), "explainer")
     scores = {}
     for group, expected in CHECKS.items():
         section = data.get(group)
