@@ -16,6 +16,7 @@ import sys
 import tempfile
 from datetime import date
 from pathlib import Path
+from time import sleep
 from urllib.parse import urlsplit
 
 CHECKS = {
@@ -289,12 +290,12 @@ def main() -> int:
     create.add_argument("audit", type=Path)
     create.add_argument("--logo", type=Path)
     for name, description in (
-        ("copy", "Copy the owner message or report paths"),
-        ("deliver", "Copy the owner message or report paths and open the PDF on macOS"),
+        ("copy", "Copy each report path separately"),
+        ("deliver", "Copy each report path separately and open the PDF on macOS"),
     ):
         delivery = commands.add_parser(name, help=description)
         delivery.add_argument("directory", type=Path)
-        delivery.add_argument("--message", help="Copy this message instead of the report paths")
+        delivery.add_argument("--message", help="Copy this message after the PDF and Markdown paths")
     args = parser.parse_args()
     try:
         if args.command == "build":
@@ -309,24 +310,27 @@ def main() -> int:
         for file in files:
             if file.is_symlink() or not file.is_file() or not file.stat().st_size:
                 raise ValueError(f"Expected a nonempty regular file: {file}")
-        paths = "\n".join(map(str, files))
-        print(paths, flush=True)
+        print(*files, sep="\n", flush=True)
     except (ValueError, TypeError, OSError, subprocess.SubprocessError) as error:
         print(f"{args.command} failed: {error}", file=sys.stderr)
         return 1
     if args.command == "build":
         return 0
 
-    text = paths
+    entries = [("PDF path", str(files[0])), ("Markdown path", str(files[1]))]
     if args.message is not None:
-        text = args.message
-        print(text, flush=True)
+        entries.append(("owner message", args.message))
+        print(args.message, flush=True)
     failed = False
-    try:
-        copy_text(text)
-    except (ValueError, OSError, subprocess.SubprocessError) as error:
-        print(f"copy failed: {error}", file=sys.stderr)
-        failed = True
+    for index, (label, text) in enumerate(entries):
+        if index:
+            # Give clipboard history tools time to capture the previous entry.
+            sleep(1)
+        try:
+            copy_text(text)
+        except (ValueError, OSError, subprocess.SubprocessError) as error:
+            print(f"copy failed for {label}: {error}", file=sys.stderr)
+            failed = True
     if args.command == "deliver" and sys.platform == "darwin":
         try:
             subprocess.run(["/usr/bin/open", files[0]], check=True, timeout=10)

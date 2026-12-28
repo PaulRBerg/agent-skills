@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from PIL import Image
 
@@ -206,6 +206,7 @@ class ReportTests(unittest.TestCase):
         message = "Salut! Am verificat SEO si ti-am pregatit un PDF si un raport tehnic."
         self.enterContext(patch.object(sys, "argv", ["report.py", "deliver", str(self.root), "--message", message]))
         copy = self.enterContext(patch.object(report, "copy_text"))
+        pause = self.enterContext(patch.object(report, "sleep"))
         run = self.enterContext(patch.object(report.subprocess, "run"))
         for platform, failure in (("linux", None), ("darwin", None), ("darwin", "copy"), ("darwin", "open PDF")):
             with (
@@ -215,18 +216,22 @@ class ReportTests(unittest.TestCase):
                 redirect_stderr(io.StringIO()) as err,
             ):
                 copy.reset_mock()
+                pause.reset_mock()
                 run.reset_mock()
-                copy.side_effect = ValueError("clipboard unavailable") if failure == "copy" else None
+                copy.side_effect = [ValueError("clipboard unavailable"), None, None] if failure == "copy" else None
                 run.side_effect = OSError("no viewer") if failure == "open PDF" else None
                 self.assertEqual(report.main(), int(bool(failure)))
                 self.assertEqual(out.getvalue(), f"{pdf}\n{markdown}\n{message}\n")
-                copy.assert_called_once_with(message)
+                self.assertEqual(copy.call_args_list, [call(str(pdf)), call(str(markdown)), call(message)])
+                self.assertEqual(pause.call_args_list, [call(1), call(1)])
                 if platform == "darwin":
                     run.assert_called_once_with(["/usr/bin/open", pdf], check=True, timeout=10)
                 else:
                     run.assert_not_called()
                 if failure:
                     self.assertIn(f"{failure} failed", err.getvalue())
+                if failure == "copy":
+                    self.assertIn("PDF path", err.getvalue())
 
     def test_copy_legacy_reports(self):
         pdf = self.root / "seo-aeo.pdf"
@@ -235,6 +240,7 @@ class ReportTests(unittest.TestCase):
         paths = f"{pdf}\n{markdown}"
         message = "Salut! Ti-am pregatit un rezumat al auditului SEO si un raport tehnic."
         argv = ["report.py", "copy", str(self.root)]
+        pause = self.enterContext(patch.object(report, "sleep"))
         run = self.enterContext(patch.object(report.subprocess, "run"))
         which = self.enterContext(patch.object(report.shutil, "which"))
         with patch.object(sys, "argv", argv), redirect_stderr(io.StringIO()):
@@ -243,7 +249,8 @@ class ReportTests(unittest.TestCase):
         markdown.write_text("# Audit")
         with patch.object(sys, "argv", argv), patch.object(report, "copy_text") as copy, redirect_stdout(io.StringIO()):
             self.assertEqual(report.main(), 0)
-            copy.assert_called_once_with(paths)
+            self.assertEqual(copy.call_args_list, [call(str(pdf)), call(str(markdown))])
+            pause.assert_called_once_with(1)
         self.enterContext(patch.object(sys, "argv", [*argv, "--message", message]))
         for installed, readback, expected in ((True, message.encode(), 0), (True, b"private", 1), (False, None, 1)):
             with (
@@ -253,16 +260,24 @@ class ReportTests(unittest.TestCase):
             ):
                 run.reset_mock()
                 which.return_value = installed
-                run.return_value.stdout = readback
+                run.side_effect = [
+                    None,
+                    Mock(stdout=bytes(pdf)),
+                    None,
+                    Mock(stdout=bytes(markdown)),
+                    None,
+                    Mock(stdout=readback),
+                ]
                 self.assertEqual(report.main(), expected)
                 self.assertEqual(out.getvalue(), f"{paths}\n{message}\n")
                 self.assertNotIn("private", err.getvalue())
                 self.assertEqual(bool(err.getvalue()), bool(expected))
                 if installed:
-                    write, read = run.call_args_list
-                    self.assertEqual(write.args[0], ["pbcopy"])
-                    self.assertEqual(write.kwargs["input"], message.encode())
-                    self.assertEqual(read.args[0], ["pbpaste"])
+                    self.assertEqual([c.args[0] for c in run.call_args_list], [["pbcopy"], ["pbpaste"]] * 3)
+                    self.assertEqual(
+                        [c.kwargs["input"] for c in run.call_args_list[::2]],
+                        [bytes(pdf), bytes(markdown), message.encode()],
+                    )
                 else:
                     run.assert_not_called()
 

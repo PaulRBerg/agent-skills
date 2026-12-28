@@ -140,9 +140,13 @@ Set `message` to the plain text for the owner. Keep file paths and delivery deta
 uv run <skill-dir>/scripts/report.py deliver <output-directory> --message "$message"
 ```
 
-The helper copies only the message. It checks clipboard readback with `pbcopy` and `pbpaste` on macOS, `wl-copy` and
-`wl-paste` on Wayland, or `xclip` on X11. On macOS, `deliver` then opens the final PDF even if copying fails. If the
-user declines automatic opening, replace `deliver` with `copy` and keep `--message`.
+The helper copies each absolute path separately, first the PDF and then the Markdown report. With `--message`, it copies
+the owner message last. It waits one second between copies so clipboard history can capture each entry. Only the last
+successful copy is available for ordinary paste. Do not copy the paths together afterward.
+
+The helper verifies each copy with `pbcopy` and `pbpaste` on macOS, `wl-copy` and `wl-paste` on Wayland, or `xclip` on
+X11. On macOS, `deliver` then opens the final PDF even if copying fails. If the user declines automatic opening, replace
+`deliver` with `copy` and keep `--message`.
 
 Show the exact message in chat as a separate paragraph, even if copying fails. Print both absolute paths on separate
 lines. Confirm clipboard success only after verified readback. If a step remains blocked, state the specific failure and
