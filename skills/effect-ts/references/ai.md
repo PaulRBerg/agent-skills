@@ -39,6 +39,13 @@ Group tools with `Toolkit.make(...)`, provide handlers with `toolkit.toLayer({ .
 (`RateLimitError`, `InvalidOutputError`, `ToolParameterValidationError`, ...). Handle one reason with
 `Effect.catchReason("AiError", "<ReasonTag>", ...)`.
 
+From 4.2.2, include `RequestRejectedError` when matching `AiErrorReason` exhaustively. It indicates a local rejection.
+The experimental `LanguageModel.layerProviderTransformer` can wrap provider requests. `Chat` records response ID, model,
+timestamp, finish reason, and token usage under `message.options["effect/ai"]`.
+
+From 4.2.2, use `Tool.DeferLoading` for provider-neutral deferred tool loading. Anthropic defers tools only when the
+request includes a tool search tool.
+
 ## OpenAI Structured Output
 
 `OpenAiLanguageModel` config `strictJsonSchema` defaults to `true` for tools and response formats. Set

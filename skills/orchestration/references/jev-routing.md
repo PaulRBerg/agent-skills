@@ -17,6 +17,9 @@ precedence over this workflow.
    effort support per model. Never infer pair support from a flag alone. If separate filters would admit an unsupported
    pair, pass only the allowed pairs as `candidates`. Preserve preset order and demand levels.
 
+When a Claude alias resolves to a different model version, check effort again on representative tasks. Start calibration
+at the model's recommended effort. Retain the highest levels for work that shows a measured quality gain.
+
 Native and CLI routes use the same candidates within each worker family. The table lists candidates in preset order.
 When candidates share a level, the helper keeps the last one that passes the filters.
 

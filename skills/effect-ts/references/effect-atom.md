@@ -24,6 +24,8 @@ import { RegistryProvider, useAtomSet, useAtomValue } from "@effect/atom-react";
   Effects requiring those services.
 - `Atom.fn` creates a writable Effect/Stream function. Its handler receives the written argument and an `FnContext`.
 - Use `get.addFinalizer` or a scoped Effect for listeners and resources owned by an atom.
+- From 4.2.2, unobserved lazy atoms stay stale after `Atom.batch` and recompute on the next read. If an
+  `Atom.withEquality` equality function throws, the next read retries.
 
 ## React Boundaries
 

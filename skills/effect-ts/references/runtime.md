@@ -11,6 +11,9 @@ Use `Effect.forkChild` (v3 `fork`), `Effect.forkScoped`, `Effect.forkIn`, or, on
 `Effect.forkDetach` (v3 `forkDaemon`). Observe results with `Fiber.join` or `Fiber.await`. Fibers are not yieldable. Do
 not create fire-and-forget fibers whose failures and finalizers become invisible.
 
+From 4.2.2, concurrent `Effect.all` and `Effect.forEach` skip pending work when a sibling fails during startup. They
+wait for interrupted fibers to finish cleanup.
+
 ## Runtime Boundaries
 
 `Runtime<R>` is gone. Capture services with `Effect.context<R>()` and run with `Effect.runForkWith(context)` or

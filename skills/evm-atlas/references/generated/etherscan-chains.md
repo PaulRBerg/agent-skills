@@ -5,7 +5,7 @@
 Source: <https://docs.etherscan.io/supported-chains> Access changes: <https://docs.etherscan.io/changelog> Live list:
 <https://api.etherscan.io/v2/chainlist> (returns the provider's authoritative `chainid` set)
 
-Verified against the live `chainlist` endpoint on 2026-11-09 (55 provider chains). This file intentionally lists only
+Verified against the live `chainlist` endpoint on 2026-12-28 (55 provider chains). This file intentionally lists only
 chains from `references/generated/target-mainnets.json`; provider-supported chains outside that list are out of scope
 for this skill. Apply dated notes using the current UTC execution date, not the historical checkpoint. Scheduled
 paid-plan requirements and API retirements override the table grouping when effective. Chainlist membership does not

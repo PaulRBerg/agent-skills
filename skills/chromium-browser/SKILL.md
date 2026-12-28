@@ -61,8 +61,8 @@ Every browser call costs a round trip, and every response costs context. Spend b
 - Every response from `list_pages`, `new_page`, `select_page`, `close_page`, and `navigate_page` lists all open pages.
   Do not call `list_pages` to confirm what one of those responses already shows.
 - Choose the cheapest evidence that answers the question. `evaluate_script` returns only the values you select.
-  `take_snapshot` returns the whole accessibility tree by default. `take_screenshot` returns an image, which costs more
-  context and more model time than either.
+  `take_snapshot` returns the page's accessibility tree. In 1.17.0, it has no `selector` parameter. `take_screenshot`
+  returns an image, which costs more context and more model time than either.
 - An inline snapshot is typically about 8 KB, and one in ten exceeds 20 KB. A long article, repository page, or feed can
   produce hundreds of kilobytes and exceed the host's result limit. If one region suffices, extract the needed data with
   `evaluate_script`, or save the snapshot with `filePath` and search the file with `rg`.
@@ -263,8 +263,9 @@ Use these workflows only when the tools are exposed in the current session.
   `list_console_messages`. Each call replaces the complete logpoint set for that page. Logpoints persist across reloads
   and navigations. Before completion, clear logpoints this task set on a page that stays open with an empty `logpoints`
   array.
-- Each server permits one active screencast. Record whether this task started it, then call `screencast_stop` during
-  cleanup. Never stop another task's recording to make room.
+- Keep `screencast_start` scoped to the target page. Leave `browserWindow` unset because window capture can show browser
+  UI and other active tabs. Each server permits one active screencast. Record whether this task started it, then call
+  `screencast_stop` during cleanup. Never stop another task's recording to make room.
 
 ## Authority and Privacy
 

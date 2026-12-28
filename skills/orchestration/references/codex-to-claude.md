@@ -111,6 +111,9 @@ Check `stop_reason` before accepting a result. Treat
 [`tool_deferred` and `tool_deferred_unavailable`](https://code.claude.com/docs/en/hooks#defer-a-tool-call-for-later) as
 blockers even with `subtype: success`. Report the pending decision or missing tool. Do not replay the call.
 
+A text-only `end_turn` can be a progress report. Check the brief's completion criteria and any running checks before
+accepting completion. When the result lacks required evidence, use the continuation rules below.
+
 Require exit zero, `subtype: success`, no error flag, a valid session ID, and `structured_output` matching the schema.
 Use `jq '.structured_output' '<agent-dir>/result.json'` to read the result. A structured `status: blocked` remains a
 task blocker. Inspect permission denials when work is incomplete. Require final evidence for every background check.

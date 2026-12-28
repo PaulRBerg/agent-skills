@@ -19,7 +19,7 @@ const AppConfig = Config.all({
 - Use `Config.Redacted` for credentials and tokens. Call `Redacted.value` only at the narrow boundary that passes the
   secret to a client. Never interpolate the value into logs or errors.
 - Use `Config.nested` for stable prefixes instead of repeating names. With `ConfigProvider.fromEnv`, the prefix joins
-  with `_`.
+  with `_`. From 4.2.2, structured values under path segments that contain `_` (such as `MY_APP`) resolve correctly.
 - Validate constrained or structured values with `Config.schema(schema, path)` so startup fails before partially
   constructing the application. `Config.withDefault` applies only when the value is absent, not when it is invalid.
   Default individual leaves because a default on a `Config.all` group replaces the whole group when any child is absent.

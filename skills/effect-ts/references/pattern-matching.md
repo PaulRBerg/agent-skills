@@ -17,6 +17,9 @@ of per-tag handlers, `Match.valueTags` and `Match.typeTags` are exhaustive short
 `Match.literalsExhaustive({ ... })` in a matcher pipeline for string or number literal unions (`@stability unstable`).
 `Match.either` is now `Match.result`.
 
+From 4.2.2, `Match.exhaustive` rejects object patterns that miss an absent optional key. Handle the absent key with
+`Match.not` or `Match.orElse`.
+
 For a `Data.taggedEnum`, prefer its `$match` helper when generic variant payloads or recursive unions would otherwise
 require assertions. Verify constructor and matcher signatures against the installed `Data` source before changing a
 generic union.

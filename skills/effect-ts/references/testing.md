@@ -19,6 +19,9 @@ inside an Effect test. That escapes the test runtime and can silently replace te
 (`Arbitrary.schema(S)`). Import `fast-check` directly only when a test needs its own API. Use `it.effect.prop` when the
 property returns an Effect. From 4.0.6, `it.prop` rejects a callback that returns an Effect or a Promise.
 
+From 4.2.2, `effect/testing` exposes the unstable `Assert` module for standalone Effect assertions with redacted
+diagnostics. Use `Spy` from the same subpath to record or wait for function calls and Effect executions.
+
 ## Destructure Tuple Cases
 
 `it.effect.each(cases)` passes each case as one argument, followed by the test context. For tuple rows, use a callback
@@ -46,6 +49,8 @@ Bound infinite streams and polling loops. Join or interrupt every fiber. Effect 
 test or Layer scope own finalizers instead of launching detached runtimes. From 4.0.6, `beforeAll` and `beforeEach` from
 `@effect/vitest` run a returned Effect with a `Scope` that closes after the suite or test. That Effect must not require
 other services.
+
+From 4.2.2, the adapter reports multiple failures to Vitest, including finalizer failures after a timeout.
 
 In `@effect/vitest/utils`, `assertSuccess`/`assertFailure` now assert `Result` values. Use `assertExitSuccess` and
 `assertExitFailure` for `Exit`.
