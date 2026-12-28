@@ -289,7 +289,8 @@
       "positive": {
         "preserve-source": "Restyle this agreement in Word to match the attached sample without changing any clauses.",
         "typography": "Create an editable DOCX technical brief from these notes. Make the tables easy to read.",
-        "cell-alignment": "Fix this Word form so the short row labels sit in the middle of their cells and multiline addresses have a consistent inset."
+        "cell-alignment": "Fix this Word form so the short row labels sit in the middle of their cells and multiline addresses have a consistent inset.",
+        "signature-space": "Leave enough room to sign and date this Word agreement by hand immediately below the table."
       },
       "negative": {
         "pdf-design": "Design a print-ready PDF proposal for the board. The Word draft is just the source.",
@@ -300,6 +301,7 @@
         "typography": "SKILL.md#Choose the typography :: Choose the typeface for the document's purpose and script … Check font availability … Use black or charcoal text on white",
         "editability": "SKILL.md#Build the Word layout :: Set named Word styles for each role … Do not flatten pages into images … Use editable Word tables",
         "cell-alignment": "SKILL.md#Build the Word layout :: Set cell alignment separately from table placement … Center short labels and category names horizontally and vertically … Left-align longer text with consistent cell margins … Check that the longest label fits",
+        "signature-space": "SKILL.md#Build the Word layout :: Leave clear space above each handwritten signature and date … 18–24 pt of paragraph spacing … check that each person can sign without crossing a border or adjacent text",
         "completion": "SKILL.md#Verify the saved file :: Compare the saved content with the source … Render the saved DOCX and inspect every page at reading size … Deliver the editable file"
       }
     },

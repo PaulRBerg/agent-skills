@@ -67,8 +67,10 @@ Increase line spacing if the tallest glyphs clip. Widen the hanging indent if lo
 - Set cell alignment separately from table placement. Center short labels and category names horizontally and
   vertically. Left-align longer text with consistent cell margins so wrapped lines share a common edge. In compact rows,
   center the text vertically. Check that the longest label fits and that text clears adjacent cells.
-- Reserve room for handwriting where needed. Keep each signature line, name, role, and date together. Use a borderless
-  table for parallel signatories when both blocks fit comfortably.
+- Leave clear space above each handwritten signature and date, especially below a table. For a standalone signature row,
+  start with 18–24 pt of paragraph spacing before it. In tables, adjust the minimum row height and cell alignment. At
+  print size, check that each person can sign without crossing a border or adjacent text. Keep each signature line,
+  name, role, and date together. Use a borderless table for parallel signatories when both blocks fit comfortably.
 - Put running information in Word headers and footers. Check section links and page numbering after section breaks.
 
 ## Verify the saved file
