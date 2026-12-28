@@ -309,11 +309,15 @@ For every change:
 - Attribute an aggregate failure before acting: first rule out effects of this task's changes, formatters, hooks, and
   generators, including downstream failures outside the approved files. Continue past a failure only when evidence
   establishes that it is unrelated and the task's own checks still pass.
-- When `$commit` is available, use it after validation, passing only task files. Never bypass it with `git add -A`,
-  `git commit -a`, stash, or reset.
+- The orchestrator owns required polish and authorized commits. When using `$orchestration`, reuse its polish results
+  and per-repository receipts. Never repeat a completed pass, commit, or push.
+- After validation and required polish, run `$commit` for each remaining authorized commit from its repository. Pass
+  only the approved task files. If the skill is absent, use only a repository-approved process with the same scope.
+  Never bypass a failure. Never use `git add -A`, `git commit -a`, stash, or reset.
 - Commit per repository so histories, hooks, and publication states remain independently auditable. Where practical,
   commit each transfer separately so it stays independently revertible.
-- Inspect each scoped commit before creating the next so an upstream commit remains independently reversible.
+- Inspect each scoped commit before the next. Verify the commit ID and any separately authorized push from the receipt.
+  Report blocked steps and hold dependent publication.
 - Rerun every required publish or install flow after its source changes. Do not publish an unvalidated source or an
   installed artifact that no longer matches its source.
 - If publication is held by user decision, leave the validated source commit ready and report the required release step.

@@ -15,7 +15,7 @@ description:
 
 # Repo Fan-out
 
-CLI versions checked: Claude Code `2.1.353` and Codex CLI `0.179.0` for personal skill paths when a host omits a skill
+CLI versions checked: Claude Code `2.1.358` and Codex CLI `0.180.0` for personal skill paths when a host omits a skill
 from its list.
 
 If a slash or dollar invocation already placed these instructions in the conversation, follow them directly. In that
@@ -53,10 +53,10 @@ Give each rejected path one named obstacle: `missing path`, `not a Git repositor
 For each accepted repository, record the output of `git -C '<root>' status --short`. Treat that output as the work of
 other agents. Preserve those files byte-for-byte.
 
-When the task names a `$skill`, read the `SKILL.md` of that skill before classification. If the host skill list does not
-show the skill, read it from the host skill root. The root is `~/.claude/skills/<name>/` in Claude Code and
-`~/.agents/skills/<name>/` in Codex. If you cannot find the skill, stop and report the missing skill. Apply the
-`$orchestration` Companion Skills rules to that skill.
+Resolve `$orchestration` before delegation. When the task names a `$skill`, read its `SKILL.md` before classification.
+If the host skill list does not show the skill, read it from the host skill root. The root is `~/.claude/skills/<name>/`
+in Claude Code and `~/.agents/skills/<name>/` in Codex. If you cannot find the skill, stop and report the missing skill.
+Apply the `$orchestration` Companion Skills rules to that skill.
 
 ## Classify
 
@@ -142,20 +142,25 @@ agents. Build each brief with the `$orchestration` Implementation Prompt Contrac
 - The repository root, the constraints from discovery, and the dirty-file snapshot.
 - The exact write scope from the claim.
 - The validation commands of the repository, as the scoped validation of the agent.
-- The authority boundary. The agent must not commit, push, or run coordination lifecycle commands.
+- The authority boundary. The parent owns required polish and commits. The agent must not run those passes, commit,
+  push, or run coordination lifecycle commands.
 
 The parent owns any check that spans more than one repository. Run each such check once, after the wave.
 
 ### Reconcile, Commit, and Release
 
-After the wave, do these steps for each repository:
+After the wave, reconcile all repositories before batch completion.
 
-1. Reconcile the agent result with the working tree of the repository and its claimed write scope. Use the
+1. Reconcile each agent result with the working tree of its repository and its claimed write scope. Use the
    `$orchestration` reconciliation rules.
 2. Fix a failure or a gap inside the requested outcome with `$orchestration` follow-on work before you commit.
-3. Run each polish pass that `$orchestration` requires.
-4. Run `$commit` from the repository directory. Pass only the files that this batch changed in that repository.
-5. Push when the request or standing user instructions authorize it.
+3. Apply the `$orchestration` completion rules once per batch. Reuse its polish results and per-repository commit
+   receipts. Never repeat a completed pass, commit, or push.
+4. For each authorized commit outside that coverage, run `$commit` from the repository directory after validation and
+   required polish. Pass only the files that this batch changed in that repository. If the skill is absent, use only a
+   repository-approved process with the same scope. Never bypass a failure.
+5. For each repository, push when the request or standing user instructions authorize it. Verify the commit ID and push
+   state from the receipt. Report any blocked step.
 
 Do not commit a blocked, incomplete, or out-of-scope change. When every repository in the batch has a commit or a final
 status, run `ai-coord done` to release the claim. Then start the next batch.

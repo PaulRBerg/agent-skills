@@ -7,6 +7,8 @@ compatibility:
   OpenAI prompting guides and the agentskills.io specification. Script authoring also requires uv and the relevant
   language tools listed in references/script-standards.md.
 name: agents-brain
+skill-dependencies:
+  - commit
 description:
   Maintain README.md, AGENTS.md/CLAUDE.md, skills, and repo context. Create, scaffold, or initialize AGENTS.md files and
   project-local agent skills. Use task evidence to delete obsolete skills, merge overlapping skills, and capture
@@ -39,6 +41,16 @@ silently.
 
 Choose the route before discovery or writes. All routes use the prompting and STE requirements below. The maintenance
 sections govern `maintain`. Each creation reference owns its route's scope, workflow, validation, and report.
+
+## Git Commits
+
+For all routes, commit only in Git repositories when the request or standing instructions authorize it. If a parent
+workflow owns polish or commits, return the changed paths and check results to that owner. Reuse existing results and
+receipts. Do not repeat completed work.
+
+After validation, the commit owner runs `$commit` from the target repository with only the completed change's files. If
+the skill is absent, use only a repository-approved process that preserves the same scope. Never bypass a failure.
+Verify the commit ID and any separately authorized push from the receipt. Report any blocked step.
 
 ## Maintenance Scope
 
@@ -283,6 +295,8 @@ If skill frontmatter or `agents/openai.yaml` changed in a project-installed skil
 Verify the resulting instruction chain with [Claude Code Compatibility](#claude-code-compatibility). Check that each
 retired link is absent and each retained or created sibling symlink resolves to its AGENTS.md. Report any loading you
 could not verify. In `--dry-run`, report commands that would depend on planned files instead of running them.
+
+After maintenance writes pass validation, apply [Git Commits](#git-commits).
 
 Lead with `### ✅ Context updated` only after writes and required validation pass,
 `### ⚠️ Context updated — validation failed` when files were written but required checks fail,

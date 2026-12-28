@@ -60,8 +60,13 @@ Run the single-repository baseline (Workflow step 5) in each repository before i
 ## 6. Validate and Commit Per Repository
 
 Rerun each repository's recorded baseline plus the narrowest checks that exercise the updated packages, fixing or
-escalating regressions exactly as in Workflow steps 8-9. Commit each repository separately with only its manifest,
-catalog, lockfile, and required migration changes, following that repository's commit conventions.
+escalating regressions exactly as in Workflow steps 8-9. When a parent workflow owns polish or commits, return the
+validated paths and results to that owner. Reuse its receipts.
+
+For each validated Git repository, the commit owner runs `$commit` there when authorized. Include only its manifest,
+catalog, lockfile, and required migration changes. Follow the repository's commit conventions. If the skill is absent,
+use only a repository-approved process with the same scope. Never bypass a failure. Verify the commit ID and any
+separately authorized push from the receipt. Report any blocked step.
 
 ## Report
 

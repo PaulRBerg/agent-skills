@@ -120,5 +120,5 @@ Lead with `### ✅ AGENTS.md created` only after writes and checks pass. Use
 decisions. Give each considered subtree one row with its path, its decision (created, kept in parent, or recommended),
 and the deciding evidence. End with the exact checks and outcomes.
 
-Commit when the request or standing instructions authorize it. Otherwise, offer to commit. Do not ask again for
-authorization already given.
+After successful creation in Git, apply [Git Commits](../SKILL.md#git-commits). If commit authorization is missing,
+offer to commit.

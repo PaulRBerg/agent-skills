@@ -4,6 +4,8 @@ compatibility: The plan and catalog helpers require uv and Python 3.14+. The dir
 effort: medium
 model: sonnet
 name: node-deps-bumper
+skill-dependencies:
+  - commit
 description: "Use for dependency updates: bump npm/pnpm/yarn/bun packages, check outdated, or run taze."
 ---
 

@@ -171,8 +171,8 @@ ln -s "../../.agents/skills/<name>" "<scope>/.claude/skills/<name>"
   and precision exceptions explicitly.
 - Finish with `### 🧩 Skill created: <name>`, a tree of created paths, and `### ✅ Verified` with the exact checks. Link
   files by their absolute `.agents/skills/<name>/` source paths, never through the `.claude/skills/<name>` symlink.
-- Commit when the request or standing instructions authorize it. Otherwise, offer to commit. Do not ask again for
-  authorization already given.
+- After successful creation in Git, apply [Git Commits](../SKILL.md#git-commits). If commit authorization is missing,
+  offer to commit.
 
 Keep helper stdout, commands, paths, frontmatter, and generated skill content undecorated unless the new skill's output
 contract requires otherwise.

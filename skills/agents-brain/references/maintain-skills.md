@@ -92,10 +92,10 @@ Complete the [script checks](script-standards.md#verification) on affected scrip
 their usage changed, run affected helper tests. For a new skill, use the completion checks in this skill's
 `references/create-skill.md`.
 
-Commit through the repository's authorized workflow. Report deleted names, merge mappings, created names, the evidence
-for each decision, exact checks and outcomes, and any concrete blocker. When this is a pass within another task, fold
-its material results into that task's final report. A no-op needs no separate report. Stop when the task-backed
-candidates are settled, without expanding into a fresh audit.
+Apply [Git Commits](../SKILL.md#git-commits) after validation. Report deleted names, merge mappings, created names, the
+evidence for each decision, exact checks and outcomes, and any concrete blocker. When this is a pass within another
+task, fold its material results into that task's final report. A no-op needs no separate report. Stop when the
+task-backed candidates are settled, without expanding into a fresh audit.
 
 ## Establish the Standing Instruction
 
