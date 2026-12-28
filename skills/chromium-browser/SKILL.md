@@ -157,7 +157,7 @@ and requests for raw logs. Preserve browser security settings and the original D
 
 When the requested task needs website authentication, task authorization covers signing in to the intended account.
 Follow explicit user restrictions. Do not ask for separate permission for this prerequisite. Use the existing 1Password
-extension for saved credentials. The separate `$1password` CLI workflow does not handle website sign-in.
+extension for saved credentials. The separate `$1password-cli` workflow does not handle website sign-in.
 
 1. Open the site's sign-in flow. Verify the destination origin, including any expected identity provider. Never override
    a domain-mismatch or browser security warning. Never sign in through an `isolatedContext`, which runs without

@@ -1,6 +1,6 @@
 ---
 compatibility: Requires 1Password CLI v2 (op) and access to the intended account.
-name: 1password
+name: 1password-cli
 description: >-
   Use the 1Password (1p) CLI, op, to find, read, create or update items and vaults. Use it for passwords, Secure Notes
   and op:// references. Leave website sign-in and passkeys to the browser.

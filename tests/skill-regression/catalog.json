@@ -1,7 +1,7 @@
 {
   "version": 1,
   "skills": {
-    "1password": {
+    "1password-cli": {
       "positive": {
         "read-password": "Use the database password from 1p to check the staging connection without printing it.",
         "create-note": "Save the recovery instructions as a Secure Note in the Operations vault in 1Password.",
@@ -864,7 +864,7 @@
     }
   },
   "boundaries": {
-    "1password|chromium-browser": "chromium-browser/SKILL.md#Website Sign-In with 1Password :: Use the existing 1Password extension for saved credentials … The separate $1password CLI workflow does not handle website sign-in",
+    "1password-cli|chromium-browser": "chromium-browser/SKILL.md#Website Sign-In with 1Password :: Use the existing 1Password extension for saved credentials … The separate $1password-cli workflow does not handle website sign-in",
     "agents-brain|deslop": "agents-brain/SKILL.md#Maintenance Authority :: Keep context edits documentation-only",
     "agents-brain|skill-harmonization": "agents-brain/SKILL.md#Maintain Workflow :: Installation and skill management outside this repository belong to a dedicated workflow",
     "agents-docs|agents-introspection": "agents-docs/SKILL.md#Classify the request :: Use this skill only for those products and their documented behavior",
