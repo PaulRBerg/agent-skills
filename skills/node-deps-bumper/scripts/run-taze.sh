@@ -154,9 +154,16 @@ if [[ -f bun.lock || -f bun.lockb ]]; then
   if [[ "$taze_help" == *--maturity-period-exclude* ]]; then
     policy_args+=("--exclude-supported")
   fi
+  if [[ -n "$accepted_plan" ]]; then
+    policy_args+=("--accepted-plan" "$accepted_plan")
+  fi
   # Parse TOML rather than lines: lists may span lines and local keys override global keys.
   maturity_args="$(uv run "$script_dir/bun-maturity.py" ${policy_args[@]+"${policy_args[@]}"})"
   if [[ -n "$maturity_args" ]]; then
+    if [[ "$write" == true && -z "$accepted_plan" ]]; then
+      echo "ERROR: Bun release-age checks require --accepted-plan for writes" >&2
+      exit 64
+    fi
     while IFS= read -r argument; do
       taze_args+=("$argument")
     done <<<"$maturity_args"

@@ -39,17 +39,19 @@ adds shared-target selection, one cross-repository major batch, and per-reposito
    bash <skill-dir>/scripts/run-taze.sh --plan [--include package-a,package-b] > <taze-plan.json>
    ```
 
-   The JSON plan classifies every discovered update as `apply`, `review-major`, `review`, or `skip-fixed`. The helper
-   detects monorepos, includes locked versions during scans, and mirrors Bun minimum-release-age settings. If the
-   repository uses package-manager age gates or Bun catalogs, read
+   The JSON plan classifies updates as `apply`, `review-major`, `review`, `skip-fixed`, or `skip-age`. The helper
+   detects monorepos and includes locked versions during scans. With a Bun lockfile and an active age policy, it also
+   uses the installed Bun CLI to test transitive resolution in a temporary directory. If the repository uses
+   package-manager age gates or Bun catalogs, read
    [references/conditional-workflows.md](references/conditional-workflows.md) for that active branch only.
 
 2. If `--dry-run` was requested, present the plan and counts, then stop without changing manifests or lockfiles.
 
-3. Select every ranged minor/patch update marked `apply`. Reuse explicit approval of package/version transitions. Never
-   auto-approve a major merely from its package name. Present unresolved `review-major` and unknown updates in one
-   decision batch with current version, target version, package role, and relevant migration/release notes. Apply only
-   authorized majors.
+3. Keep `skip-age` rows out of accepted plans. Report the blocked dependency from `reason` and continue with eligible
+   updates. Select every ranged minor/patch update marked `apply`. Reuse explicit approval of package/version
+   transitions. Never auto-approve a major merely from its package name. Present unresolved `review-major` and unknown
+   updates in one decision batch with current version, target version, package role, and relevant migration/release
+   notes. Apply only authorized majors.
 
 4. If nothing is selected, report the no-op and stop. Save selected direct dependency rows in an `updates` array. For
    selected Bun catalog rows, save a separate plan with the same shape. Keep each row's exact `package`, `current`, and
@@ -118,9 +120,9 @@ Present plans as `### 📦 Dependency plan` with counts and a compact table:
 | ID  | Plan value | Decision | Package | Current → target | Type | Notes |
 | --- | ---------- | -------- | ------- | ---------------- | ---- | ----- |
 
-Use the plan's exact `apply`, `review-major`, `review`, and `skip-fixed` values alongside plain-language decisions.
-Assign stable IDs to rows needing a choice so the user can answer once. Use `### 🔎 Dry run — no files written` for a
-preview and `### ✅ No selected updates` for a no-op.
+Use the plan's exact `apply`, `review-major`, `review`, `skip-fixed`, and `skip-age` values alongside plain-language
+decisions. Assign stable IDs to rows needing a choice so the user can answer once. Use
+`### 🔎 Dry run — no files written` for a preview and `### ✅ No selected updates` for a no-op.
 
 Finish applied work with `### 🏁 Dependencies updated`, a tree of changed manifests/lockfiles, and
 `### 🧪 Verification`. Use `### ⚠️ Remaining review` only for non-blocking informational matters, never for an

@@ -14,6 +14,8 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from bun_preflight import manifests, policy_for, resolve
+
 VERSION_RE = re.compile(r"^(?P<prefix>\^|~)?(?P<version>\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$")
 
 
@@ -82,7 +84,7 @@ def accepted_targets(package: str, entries: list[dict[str, Any]]) -> dict[str, s
         current, available = entry.get("current"), entry.get("available")
         prefix, _ = parse_version(current, f"plan current for {package}")
         target_prefix, _ = parse_version(available, f"plan available for {package}")
-        if entry.get("action") == "skip-fixed" or target_prefix != prefix:
+        if entry.get("action") in ("skip-fixed", "skip-age") or target_prefix != prefix:
             raise CatalogError(f"invalid accepted range transition for {package}: {current} to {available}")
         if current in targets and targets[current] != available:
             raise CatalogError(f"ambiguous accepted targets for {package}: {current}")
@@ -184,9 +186,15 @@ def main() -> int:
         changes = update_document(
             document, plan_updates(plan, names), args.catalog, exact=args.accepted_plan is not None
         )
+        root = package_path.parent.resolve()
+        if changes and policy_for(root)[0]:
+            documents = manifests(root)
+            documents[Path("package.json")] = document
+            if reason := resolve(root, documents):
+                raise CatalogError(reason)
         if args.write:
             atomic_write(package_path, document)
-    except (OSError, json.JSONDecodeError, CatalogError) as exc:
+    except (OSError, TypeError, ValueError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 64
     print(

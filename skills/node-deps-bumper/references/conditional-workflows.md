@@ -46,8 +46,18 @@ taze major -r --no-write --no-interactive --maturity-period 7 --maturity-period-
 ```
 
 `run-taze.sh` adds these flags for Bun lockfile projects. Taze infers them for pnpm and Yarn. For a direct Taze scan,
-pass the same maturity flags. After the manifest edits, run the project's package manager install. The package manager
-enforces the age policy for direct and transitive resolution.
+pass the same maturity flags. An exclusion for a direct dependency does not exempt its children.
+
+With an active Bun age policy, `--plan` runs `bun install --dry-run --ignore-scripts` on temporary copies of manifests,
+lockfiles, registry settings and patches. If Bun reports an age failure, the helper checks the original graph and
+isolates blocked updates. Keep `skip-age` rows on hold. Report the target and Bun diagnostic. Preserve the age floor and
+exclusions. Continue with the remaining updates only after their combined preflight passes.
+
+For these Bun projects, use `--accepted-plan` for direct writes. The direct and catalog helpers repeat resolution with
+the selected ranges before writing. If a check fails, correct the plan or the reported prerequisite and retry. For
+manual edits, new packages or another package manager, test the proposed manifest and lockfile in a temporary copy with
+the same configuration before editing the project. Include local dependencies if resolution needs them. Run the normal
+install and frozen verification after applying the selected changes.
 
 ### Approved Release-Age Exceptions
 

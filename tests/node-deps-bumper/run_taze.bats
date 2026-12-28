@@ -204,8 +204,17 @@ EOF
 
   printf '%s\n' '[install]' 'linker = "hoisted"' >"$project/bunfig.toml"
   run "$helper" --write --include react "$project"
-  [ "$status" -eq 0 ]
-  assert_taze_args $'major\n--force\n--no-github-actions\n--no-node-version\n--include\nreact\n--maturity-period\n7\n--maturity-period-exclude\nreact,@types/node\n--write'
+  [ "$status" -eq 64 ]
+  [[ "$output" == *"require --accepted-plan"* ]]
+
+  printf '%s\n' '{"updates":[{"package":"react","current":"^1.0.0","available":"^1.1.0"}]}' >"$project/accepted.json"
+  write_package_json '{"dependencies":{"react":"^1.0.0"}}'
+  printf '%s\n' '#!/bin/bash' 'echo "blocked by minimum-release-age: 604800 seconds" >&2' 'exit 1' >"$mock_bin/bun"
+  chmod 755 "$mock_bin/bun"
+  run "$helper" --write --accepted-plan "$project/accepted.json" --include react "$project"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"blocked by minimum-release-age"* ]]
+  [ "$(cat "$project/package.json")" = '{"dependencies":{"react":"^1.0.0"}}' ]
 }
 
 @test "uses XDG global config and overlays individual local policy keys" {
@@ -310,7 +319,7 @@ EOF
 }
 
 @test "direct-only requires write and forwards protected write arguments to the API helper" {
-  write_package_json '{"name":"fixture","workspaces":["packages/*"]}'
+  write_package_json '{"name":"fixture","workspaces":["packages/*"],"dependencies":{"react":"^1.0.0"}}'
   run "$helper" --direct-only --include react "$project"
   [ "$status" -eq 64 ]
   [[ "$output" == *'--direct-only requires --write'* ]]
@@ -322,9 +331,12 @@ EOF
 printf '%s\n' "$@" >"$TAZE_LOG"
 MOCK
   chmod 755 "$mock_bin/node"
-  run "$helper" --direct-only --write --include react --concurrency 3 "$project"
+  printf '%s\n' '{"updates":[{"package":"react","current":"^1.0.0","available":"^1.1.0"}]}' >"$project/accepted.json"
+  printf '%s\n' '#!/bin/bash' 'grep -Fq "^1.1.0" package.json' >"$mock_bin/bun"
+  chmod 755 "$mock_bin/bun"
+  run "$helper" --direct-only --write --accepted-plan "$project/accepted.json" --include react --concurrency 3 "$project"
   [ "$status" -eq 0 ]
-  assert_taze_args "$repo_root/skills/node-deps-bumper/scripts/write-taze-direct.mjs"$'\n'"$mock_bin/taze"$'\nmajor\n--force\n--no-github-actions\n--no-node-version\n-r\n--include\nreact\n--concurrency\n3\n--maturity-period\n7\n--write'
+  assert_taze_args "$repo_root/skills/node-deps-bumper/scripts/write-taze-direct.mjs"$'\n'"$mock_bin/taze"$'\nmajor\n--force\n--no-github-actions\n--no-node-version\n-r\n--include\nreact\n--concurrency\n3\n--maturity-period\n7\n--write\n--accepted-plan\n'"$project/accepted.json"
 }
 
 @test "accepted plan routes writes to the API helper and resolves paths before changing directory" {

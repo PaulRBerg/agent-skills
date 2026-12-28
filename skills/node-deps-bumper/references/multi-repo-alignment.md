@@ -12,9 +12,9 @@ Save one plan per repository:
 bash <skill-dir>/scripts/run-taze.sh --plan <repo> > <repo-plan.json>
 ```
 
-The helper applies that repository's own minimum-release-age policy, so each row's `available` is the newest version
-that repository admits. Plans list only packages with updates. Also record every direct dependency and catalog entry
-from each manifest so packages that are already current still count as shared.
+The helper applies each repository's minimum-release-age policy. A `skip-age` row records a blocked candidate. Use its
+current version as the ceiling for that repository. Plans list only packages with updates. Also record every direct
+dependency and catalog entry from each manifest so packages that are already current still count as shared.
 
 ## 2. Respect Holds
 
@@ -26,7 +26,7 @@ the package. Never override it silently. Report every hold with its source and e
 
 For every package declared directly in two or more repositories:
 
-- A repository's ceiling is its plan row's `available`, or its current version when its plan has no row.
+- A repository's ceiling is its plan row's `available`, or its current version for a missing or held row.
 - The shared target is the highest version every repository's plan allows: the lowest ceiling.
 - Never move a repository below its current version. When one repository is already ahead of another's ceiling, leave
   the package unaligned and report why.

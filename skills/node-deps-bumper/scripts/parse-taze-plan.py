@@ -8,6 +8,7 @@
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
@@ -89,10 +90,17 @@ def parse(text: str) -> list[dict[str, str]]:
 
 
 def main() -> int:
+    from bun_preflight import check_updates
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", required=True, type=Path)
     args = parser.parse_args()
     entries = parse(args.input.read_text(encoding="utf-8", errors="replace"))
+    try:
+        check_updates(Path.cwd(), entries, preview=True)
+    except (OSError, TypeError, ValueError) as error:
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 64
     counts = {key: sum(item["type"] == key for item in entries) for key in ("major", "minor", "patch", "unknown")}
     print(json.dumps({"updates": entries, "counts": counts, "total": len(entries)}, indent=2, sort_keys=True))
     return 0
