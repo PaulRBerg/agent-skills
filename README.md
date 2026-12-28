@@ -74,7 +74,7 @@ From a clone, `just toolkit::install-cli` installs the supported CLIs into `~/.l
 | repo-rename              | Git & GitHub  | Rename or relocate repos and preserve agent thread references             |
 | yeet                     | Git & GitHub  | GitHub contribution workflows                                             |
 | 1password-cli            | Productivity  | Read and write 1Password items and vaults with the CLI                    |
-| ai-prune                 | Productivity  | Archive stale .ai files and trash stale .cache entries on macOS           |
+| ai-prune                 | Productivity  | Trash stale .ai and .cache entries on macOS                               |
 | brainstorm-with-me       | Productivity  | Co-create novel ideas and converge on a testable concept                  |
 | grill-me                 | Productivity  | Relentlessly stress-test plans and designs                                |
 | interview-me             | Productivity  | Clarify plans and ideas through a focused, lightweight interview          |

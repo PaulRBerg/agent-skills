@@ -88,7 +88,7 @@ test("removing any cited claim fails at the contract that cites it", () => {
 test("realistic skill regressions fail with a localized diagnostic", () => {
   const regressions: [string, RegExp | string, string, string[]][] = [
     // An inverted prohibition.
-    ["skills/ai-prune/SKILL.md", "Never use `rm`", "Use `rm`", ["evidence.claim ai-prune contract.collision-safe"]],
+    ["skills/ai-prune/SKILL.md", "Never use `rm`", "Use `rm`", ["evidence.claim ai-prune contract.trash-only"]],
     // An inserted negation that leaves the cited words intact.
     [
       "skills/pdf/SKILL.md",
