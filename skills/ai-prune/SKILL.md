@@ -26,7 +26,7 @@ This skill runs only on macOS. If `uname -s` is not `Darwin` or `/usr/bin/trash`
 
 ## Never Touch
 
-- `.ai/todos/` and `.ai/archive/` (including everything beneath them).
+- `.ai/todos/` (including everything beneath it).
 - `TODO.md` and `PROMPT.md` files anywhere: they are user-owned notes. Do not read or move them.
 - Live agent state: coordination ledgers, leases, locks, inboxes, and notification queues (for example `.ai/coord/`,
   `.cache/job-leases/`). If another agent may currently write to a directory, treat it as live, not outdated.
@@ -45,7 +45,7 @@ This skill runs only on macOS. If `uname -s` is not `Darwin` or `/usr/bin/trash`
 2. Inventory both trees with modification times, excluding the protected paths:
 
    ```sh
-   fd -H -I -l -t f -E todos -E archive -E TODO.md -E PROMPT.md . "$repo_root/.ai"
+   fd -H -I -l -t f -E todos -E TODO.md -E PROMPT.md . "$repo_root/.ai"
    fd -H -I -l -t f . "$repo_root/.cache"
    ```
 
@@ -63,6 +63,9 @@ This skill runs only on macOS. If `uname -s` is not `Darwin` or `/usr/bin/trash`
    - Debriefs, evidence captures, renders, logs, or temporary directories (random suffixes, `.tmp`, dated run folders)
      from a task that has finished.
    - Caches or outputs for tooling the repository no longer configures.
+
+   Assess `.ai/archive/` entries by the same evidence. Their location in the archive alone does not prove that they are
+   outdated.
 
    Keep and list as uncertain anything without such evidence, anything still referenced by live docs, scripts, or
    configuration, and anything protected above.

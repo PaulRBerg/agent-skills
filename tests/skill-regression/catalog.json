@@ -72,7 +72,8 @@
     "ai-prune": {
       "positive": {
         "keep-by-default": "Clean out the old agent scratch files under .ai and .cache.",
-        "trash-only": "Throw out the finished plans in .ai, but let me restore them if I change my mind."
+        "trash-only": "Throw out the finished plans in .ai, but let me restore them if I change my mind.",
+        "archive-assessed": "Clear out whatever is no longer needed in .ai/archive."
       },
       "negative": {
         "todo-archive": "Move the checked items out of my .ai to-do list.",
@@ -81,8 +82,9 @@
       "contract": {
         "user-only": "SKILL.md@frontmatter :: disable-model-invocation: true",
         "keep-by-default": "SKILL.md#AI Prune :: Prefer to keep entries. Change only entries with concrete evidence that they are outdated",
-        "protected-paths": "SKILL.md#Never Touch :: .ai/todos/ and .ai/archive/ … TODO.md and PROMPT.md files anywhere … Live agent state",
+        "protected-paths": "SKILL.md#Never Touch :: .ai/todos/ … TODO.md and PROMPT.md files anywhere … Live agent state",
         "trash-only": "SKILL.md#Workflow :: Move the outdated .ai/ and .cache/ entries to the Trash … Never use rm … Do not move entries to .ai/archive/",
+        "archive-assessed": "SKILL.md#Workflow :: Assess .ai/archive/ entries by the same evidence. Their location in the archive alone does not prove that they are outdated",
         "completion": "SKILL.md#Workflow :: Every path you acted on must be absent from its source"
       }
     },
