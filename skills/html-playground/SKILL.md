@@ -1,6 +1,9 @@
 ---
 argument-hint: "[debrief [<slug>] | <topic>]"
 name: html-playground
+skill-dependencies:
+  - chromium-browser
+  - frontend-design
 description:
   Use to build interactive single-file HTML playgrounds, explorers, or tools with visual controls, live preview, and
   prompt copy-out, or to save the current task's findings as an interactive HTML debrief/report.
@@ -26,11 +29,18 @@ Use **debrief mode** when the user asks for a debrief or a saved HTML findings/r
    - `templates/code-map.md`
 3. Write one HTML file with inline CSS and JavaScript and no external runtime dependencies. Apply
    [Visual-First Content](#visual-first-content) to everything that the page shows.
-4. Open it in a desktop browser, interact with every control and preset, and verify live preview, prompt output, copy
-   feedback, empty/error states, and keyboard usability. Fix rendered defects before completion.
-5. Audit the visible text in the render. List each sentence, caption, helper line, and legend. Keep a line only when
-   [Visual-First Content](#visual-first-content) lets it stay. Replace or remove the other lines, then render again.
-   Confirm that each cue remains understandable without the text that it replaced.
+4. Open the file in a task-owned desktop tab with `$chromium-browser` when available. Otherwise, use the host's browser
+   tools. Exercise every control and preset. Verify live preview, prompt output, copy feedback and fallback, empty/error
+   states, and keyboard usability.
+5. Run only the **Rendered visual audit** from `$frontend-design`. Pass the tab, brief, viewport, theme, states, and
+   required content from [Visual-First Content](#visual-first-content). Keep this skill's layout and theme rules.
+   Require rendered evidence for each state and a list of defects and unverified checks. If `$frontend-design` is
+   unavailable, inspect hierarchy, grouping, layout, contrast, focus, and cue accessibility directly. In that case, list
+   each sentence, subtitle, caption, helper line, and legend against the local text rules.
+6. Fix defects and replace or remove unnecessary text. After edits, render again and repeat the affected checks. Verify
+   that each replacement conveys the same meaning. Require passing visual and interaction checks for every requested
+   state. Close only your inspection tabs. If rendering fails, report the file and unverified checks without claiming
+   completion.
 
 ## Debrief Mode
 
@@ -59,27 +69,13 @@ and that the output contains no placeholders. Then run `open "$DEBRIEF_PATH"`.
 
 ## Visual-First Content
 
-Communicate with visual form before words. Visible text needs a reason that a visual cue cannot serve. Apply this rule
-to general playgrounds and to debriefs.
+Before writing copy, run **Select visual cues** from `$frontend-design` with the brief, content, and constraints below.
+Use each item's cue, remaining text, and accessible equivalent. Keep names, values with units, action labels, error
+recovery steps, code, verbatim evidence, and the generated prompt. Preserve required text and content the user supplied
+or requested.
 
-Before you write a sentence, decide what the content tells the reader. Then give the content this form:
-
-| Content                | Visual form                                  |
-| ---------------------- | -------------------------------------------- |
-| State or severity      | Icon with color and shape                    |
-| Quantity or comparison | Meter, bar, sparkline, or chart on one scale |
-| Category               | Icon chip or color tag                       |
-| Sequence or time       | Numbered flow or proportional timeline       |
-| Relation or structure  | Diagram with labeled nodes                   |
-| Concept                | Illustration or annotated example            |
-| Interactivity          | Control shape, hover state, and cursor       |
-| Secondary detail       | Tooltip or collapsed disclosure              |
-
-Keep these kinds of text: names, values with units, action labels, recovery steps in errors, code, verbatim evidence,
-and the generated prompt. Also keep text that a requirement demands and content that the user supplied or requested.
-Replace every other string with a visual cue, move it behind a tooltip or a disclosure, or remove it. Question these
-defaults first: intro paragraphs, section descriptions, helper lines under controls, status sentences, chart captions,
-legends, and prose that repeats a graphic.
+If the skill is unavailable, choose cues directly. Use icons for states, charts for comparisons, and diagrams for
+sequences and relationships. Move secondary details into disclosures. Replace or remove other unnecessary text.
 
 - Draw icons and graphics as inline SVG. The file must not load an external icon library. Do not use emoji as icons
   unless the design system does.
@@ -88,7 +84,7 @@ legends, and prose that repeats a graphic.
 - Use one cue for one meaning. Pair color with a shape or an icon. When space permits, label chart marks directly.
 - When a cue replaces visible text, keep that text as the accessible name or in a tooltip.
 - Decoration must not look like data.
-- In debrief mode, apply the table to each finding before you write prose about it. Draw each graphic only from task
+- In debrief mode, select a cue for each finding before you write prose about it. Draw each graphic only from task
   evidence. Keep paths, metrics, and quotations exact.
 - When the user asks for less text, convert or remove text. Do not only restyle it. When the user asks for more
   explanation, add a diagram or an annotated example first, and keep the existing graphics.

@@ -91,8 +91,9 @@ request, or the local design system excludes it. A request for a simple page lim
 ask for a text-only page. Read [SVG design](references/svg-design.md) when choosing or building an original SVG motif.
 
 When stock imagery suits the direction, use `$chromium-browser` to search Google or [Unsplash](https://unsplash.com/).
-Open the original source to verify usage rights and any attribution requirements before using an image. Search results
-alone do not establish permission to reuse an asset.
+If the skill is unavailable, use an available search tool or the host's browser. Open the original source to verify
+usage rights and any attribution requirements before using an image. Search results alone do not establish permission to
+reuse an asset.
 
 Compose imagery and colorful backgrounds as one palette. Choose complementary colors, deliberate crops, and quiet space
 behind text and controls. Avoid generic stock images that could fit any unrelated site.
@@ -136,9 +137,7 @@ the brief or a clear function. After the first render, identify other unexamined
   solely for novelty. One or two font families can provide these roles.
 - Keep body text readable, usually below 80 characters per line. Adjust the measure and line height to the typeface and
   content.
-- Choose a visual form for each piece of information before you write a sentence for it. Show state with an icon, color,
-  and shape. Show activity with a spinner or a progress indicator. Show quantity with a meter or a chart. Show sequence
-  and relation with a diagram. [Visual cues](references/visual-cues.md) gives the full mapping.
+- Before writing copy, [Select visual cues](#select-visual-cues) for each piece of information.
 - Keep the remaining copy short and write it from the user's side: specific nouns, active verbs, consistent action
   names, and sentence case. A control's label must describe its result. Give empty and error states a visual treatment
   and one clear next action.
@@ -160,6 +159,14 @@ the brief or a clear function. After the first render, identify other unexamined
 - Keep selector specificity and component ownership predictable. Do not rely on competing selectors or fragile cascade
   order to establish spacing and state.
 
+#### Select visual cues
+
+Use the brief, content, required text, and display constraints to
+[choose the form](references/visual-cues.md#choose-the-form) for each item. Apply the text test in step 3. Preserve
+required text and use one cue for one meaning. Return each item's cue, remaining visible text, and accessible
+equivalent. When another workflow requests only cue selection, leave implementation, rendering, and delivery to the
+caller.
+
 ### 5. Render, inspect, and revise
 
 Run repository-required checks and the narrowest additional checks that prove the changed behavior. Select among
@@ -175,17 +182,29 @@ one desktop viewport in its single theme and every changed interaction and state
 behavior or several themes, add representative narrow and wide viewports and each requested theme. Behavior belongs in
 the repository's automated tests where they exist. Use the browser for visual, layout, and theme questions.
 
-Check the rendered result for content hierarchy, group boundaries, subject specificity, asset loading, overflow,
-overlap, truncation, contrast, focus, hover, motion, empty/error states, and theme variants in scope. Confirm that each
-item's group and each group's extent remain obvious at the tested widths and in each theme. Compare the result with the
-brief and the art direction. Fix visible defects and remove any element that does not materially serve either.
-
-Audit the visible text in the render. List each sentence, subtitle, caption, helper line, and legend. Keep a line only
-when it passes the text test in step 3. Replace or remove the other lines, then render again. Confirm that each cue
-remains understandable without the text that it replaced.
+Run the [Rendered visual audit](#rendered-visual-audit) on this inspection matrix. Fix visible defects. Replace or
+remove text that fails the audit. Remove elements that serve neither the brief nor the art direction. Repeat the
+affected checks after edits.
 
 Do not claim visual verification from source inspection alone when rendering is available. If the environment cannot
 render the UI, state that limitation and report exactly what was verified instead.
+
+#### Rendered visual audit
+
+For an existing render, accept the task-owned tab, brief, viewport, themes, states, and required content. When another
+workflow requests only this audit, leave edits, tab management, and delivery to the caller.
+
+Check the rendered result for content hierarchy, group boundaries, subject specificity, asset loading, overflow,
+overlap, truncation, contrast, focus, hover, motion, empty/error states, and theme variants in scope. Confirm that each
+item's group and each group's extent remain obvious at the tested widths and in each theme. Compare the result with the
+brief and the art direction.
+
+Use the criteria in [Audit the render](references/visual-cues.md#audit-the-render) and the text test in step 3. Preserve
+the caller's required content. Identify each line to replace or remove. After revision, confirm that each cue remains
+understandable without the text that it replaced.
+
+Return the inspected viewports, themes, and states, observed defects, proposed corrections, and any unverified checks.
+Only report a pass when rendered evidence covers the requested scope and no defects remain.
 
 ## Completion
 
