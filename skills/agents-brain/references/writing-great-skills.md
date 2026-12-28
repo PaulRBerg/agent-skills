@@ -14,6 +14,7 @@ outcome while preserving the contract, not following an identical path.
 - [Observable contract](#define-the-observable-contract)
 - [STE authoring and review](#apply-the-ste-profile)
 - [Self-containment](#keep-independently-installed-skills-self-contained)
+- [Shared workflows](#compose-skills-around-a-shared-operation)
 - [Context and invocation](#spend-context-deliberately)
 - [Structure and examples](#structure-instructions-and-examples)
 - [Frontmatter dialect](#frontmatter-dialect)
@@ -55,6 +56,22 @@ Make completion criteria both checkable and demanding enough to force the requir
 
 Put reusable guidance in the owning skill. Discover target-project conventions at runtime. Do not share references
 across skills or depend on another repository unless that repository is required to perform the task.
+
+## Compose Skills Around a Shared Operation
+
+When different workflows need the same stable operation, check whether it has a useful standalone outcome. If it does,
+reuse an existing skill or apply the [creation criteria](maintain-skills.md#choose-the-smallest-useful-change). Keep a
+small implementation detail in a helper when the project can distribute it with its callers.
+
+- Give the shared skill one contract for inputs, outputs, checks and failure handling. Keep its rules, scripts and
+  assets together. Resolve their paths from the owning skill. Avoid dependencies back to callers.
+- Each caller retains its trigger, preparation, permissions and delivery. Name the shared step, when it applies and what
+  evidence the caller needs to continue. For example, a converter can run the same checks as a standalone repair skill,
+  then correct its source and rebuild instead of editing the generated file.
+- Declare each direct dependency in `skill-dependencies`, including conditional calls. Verify that every supported
+  installation can resolve it. If users install skills separately, avoid reaching into a sibling directory.
+- Check the shared operation alone and through each caller. Verify that a missing dependency or failed check cannot
+  produce a false success report.
 
 ## Spend Context Deliberately
 

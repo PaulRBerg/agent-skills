@@ -42,6 +42,10 @@ Prefer updating an existing skill or placing a short rule in existing context wh
 useful independent skills separate. If evidence is insufficient, keep the existing skills. In that case, omit
 speculative creation. Ask only when missing user-owned requirements prevent a required decision.
 
+When distinct workflows share an independently useful step, consider
+[composition](writing-great-skills.md#compose-skills-around-a-shared-operation) before merging them. Apply the same
+creation criteria if the shared step needs a new skill.
+
 ## Apply the Lifecycle Change
 
 Follow a repository-owned catalog lifecycle when one exists. Its protected contracts and publication requirements take

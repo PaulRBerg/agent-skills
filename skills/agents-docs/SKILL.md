@@ -35,6 +35,19 @@ detailed supporting model guidance is in OpenAI's API Cookbook.
 Treat model prompting for Codex or Claude Code as a product question, with supporting guidance from the provider's model
 docs.
 
+## Shared skill architecture
+
+When advising on skill dependencies, distinguish host behavior from repository design. Verify host behavior against the
+official sources below. Present these design choices as recommendations.
+
+- If distinct workflows need the same independently useful operation, give that operation one owning skill. For example,
+  two importers can both use a validator that also accepts existing files.
+- Keep input handling and delivery in each caller. Specify when to run the shared step, what to pass, and which result
+  permits the caller to continue. Keep dependencies one-way so the shared skill can run alone.
+- Check how each target installs and locates dependencies. Keep independently installed skills self-contained. Where a
+  repository uses `skill-dependencies`, treat it as repository metadata. Verify installation and invocation separately
+  before claiming that either happens automatically.
+
 ## Route official sources
 
 - For Codex, resolve `scripts/fetch-doc.sh` relative to this skill directory. Start with `fetch-doc.sh codex-manual`.
