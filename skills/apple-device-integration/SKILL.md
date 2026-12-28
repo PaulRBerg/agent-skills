@@ -55,6 +55,16 @@ observed failures. Stop when the selected checks pass.
 
 Use the target repository's build and install driver first. Follow its runtime and device ownership rules.
 
+Before simulator UI checks, inspect the host macOS version, selected Xcode, and platform Simulator SDK. Honor explicit
+compatibility pins. Otherwise, use the latest stable runtime compatible with the host, selected Xcode, and device model.
+Use `xcrun simctl list -j` to verify the runtime assigned to the exact simulator UDID. Repeat this check after
+toolchain, runtime, or device changes.
+
+If the runtime is stale, follow the repository's simulator lifecycle. Install runtimes only with authorization. For an
+authorized standalone upgrade, verify task ownership, end the device's interaction sessions, and shut it down. Confirm
+the UDID is in `Shutdown` state. Prefer `xcrun simctl upgrade <UDID> <runtime-id>` in place. Rediscover the destination
+and verify its runtime before starting a new session.
+
 If the repository already built, installed, and launched the app, start a standalone session with
 `DeviceInteractionStartSession` and use the exact task-owned device UUID. Do not rebuild through
 `DeviceInteractionInstallAndRun` when the app is already running and unchanged.
@@ -214,6 +224,9 @@ verify the result. For complex components (like toggles or switches), look at ne
 `Slider`) — nearby elements might correspond to the actual control. When done, report the findings.
 
 - To capture without interacting, use DeviceInteractionSynthesize with an empty interactionCommand.
+- For foldable layouts, send `hinge 180` and `hinge 0` separately on the same simulator. After each transition settles,
+  inspect the hierarchy and screenshot. Confirm that the app bounds change between states. If MCP rejects the hinge
+  command or the bounds stay unchanged, recheck the device model and assigned runtime before diagnosing the app.
 - Never guess positions from screenshots alone — use hierarchy hitPoint coordinates; screenshot estimation is only a
   fallback after a hitPoint is tried and fails.
 - If not confident or thumbnail resolution is insufficient, analyze the full-size screenshot.
