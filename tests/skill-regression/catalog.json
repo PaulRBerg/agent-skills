@@ -84,7 +84,7 @@
         "keep-by-default": "SKILL.md#AI Prune :: Prefer to keep entries. Change only entries with concrete evidence that they are outdated",
         "protected-paths": "SKILL.md#Never Touch :: .ai/todos/ … TODO.md and PROMPT.md files anywhere … Live agent state",
         "trash-only": "SKILL.md#Workflow :: Move the outdated .ai/ and .cache/ entries to the Trash … Never use rm … Do not move entries to .ai/archive/",
-        "archive-assessed": "SKILL.md#Workflow :: Treat each of these entries as clearly outdated, with two exceptions … live docs, scripts, or configuration reference … the only copy of a record … Assess all other .ai/archive/ entries by the evidence listed above",
+        "archive-assessed": "SKILL.md#Workflow :: Treat each of these entries as clearly outdated, with two exceptions … live docs, scripts, or configuration reference … the only copy of a conclusion, an unfinished task, or a document that the user supplied. Raw captures, logs, scripts, screenshots, and intermediate data do not qualify … Assess all other .ai/archive/ entries by the evidence listed above",
         "completion": "SKILL.md#Workflow :: Every path you acted on must be absent from its source"
       }
     },

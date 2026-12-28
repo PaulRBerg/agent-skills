@@ -66,8 +66,9 @@ This skill runs only on macOS. If `uname -s` is not `Darwin` or `/usr/bin/trash`
 
    An earlier prune already judged the entries in a dated `.ai/archive/YYYY-MM-DD/` folder to be outdated. Treat each of
    these entries as clearly outdated, with two exceptions. Keep an entry that live docs, scripts, or configuration
-   reference. Keep an entry that holds the only copy of a record that the user may still need. Assess all other
-   `.ai/archive/` entries by the evidence listed above.
+   reference. Keep an entry that holds the only copy of a conclusion, an unfinished task, or a document that the user
+   supplied. Raw captures, logs, scripts, screenshots, and intermediate data do not qualify for the second exception.
+   Assess all other `.ai/archive/` entries by the evidence listed above.
 
    Keep and list as uncertain anything without such evidence, anything still referenced by live docs, scripts, or
    configuration, and anything protected above.
