@@ -1,6 +1,7 @@
 # npm Staged Publish Approval
 
-Use `$chromium-browser` to approve the release in npmjs.com with the maintainer's saved 1Password passkey.
+Use `$chromium-browser` to approve the release in npmjs.com with the maintainer's saved 1Password passkey. The separate
+`$1password` CLI workflow does not handle passkey approval.
 
 ## Scope
 

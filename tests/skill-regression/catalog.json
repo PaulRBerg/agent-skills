@@ -1,6 +1,26 @@
 {
   "version": 1,
   "skills": {
+    "1password": {
+      "positive": {
+        "read-password": "Use the database password from 1p to check the staging connection without printing it.",
+        "create-note": "Save the recovery instructions as a Secure Note in the Operations vault in 1Password.",
+        "edit-item": "Replace the contents of an existing 1Password Secure Note with the approved text from stdin.",
+        "vault": "Rename the Operations vault to Infrastructure in 1Password."
+      },
+      "negative": {
+        "chromium-browser": "Sign in to the dashboard with the saved 1Password passkey in Chromium."
+      },
+      "contract": {
+        "read-password": "SKILL.md#Read or use a field :: op read --no-newline 'op://VAULT_ID/ITEM_ID/password' … Verify the consumer's result without printing the value",
+        "create-note": "SKILL.md#Create or edit :: check for duplicates … field ID notesPlain for notes … op item create - --vault VAULT_ID --format json",
+        "edit-item": "SKILL.md#Create or edit :: Stop if the target, version or expected old value changed … Preserve all other data … op item edit ITEM_ID --vault VAULT_ID --format json",
+        "vault": "SKILL.md#Create or edit :: Only for a request to create or rename a vault … op vault edit VAULT_ID --name … An item write does not authorize changes to vault access",
+        "privacy": "SKILL.md#Protect the data :: Capture stdout and stderr privately … Keep secrets, notes and raw JSON out of command arguments, chat, logs, files, the clipboard and visible tool output",
+        "passkeys": "SKILL.md#Create or edit :: JSON edits overwrite passkeys … If the item has a passkey or you cannot rule one out, stop the JSON edit … Do not infer passkey absence from JSON",
+        "completion": "SKILL.md#Verification :: After each write, read the item or vault again by ID with --cache=false … Compare the target and changed values privately"
+      }
+    },
     "agents-brain": {
       "positive": {
         "guard-first": "Update AGENTS.md to match the justfile recipes we renamed today.",
@@ -844,6 +864,7 @@
     }
   },
   "boundaries": {
+    "1password|chromium-browser": "chromium-browser/SKILL.md#Website Sign-In with 1Password :: Use the existing 1Password extension for saved credentials … The separate $1password CLI workflow does not handle website sign-in",
     "agents-brain|deslop": "agents-brain/SKILL.md#Maintenance Authority :: Keep context edits documentation-only",
     "agents-brain|skill-harmonization": "agents-brain/SKILL.md#Maintain Workflow :: Installation and skill management outside this repository belong to a dedicated workflow",
     "agents-docs|agents-introspection": "agents-docs/SKILL.md#Classify the request :: Use this skill only for those products and their documented behavior",
