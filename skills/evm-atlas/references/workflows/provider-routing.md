@@ -259,15 +259,14 @@ The browser uses POST requests to `/api/chain/address_transaction`, `/api/chain/
 `/api/chain/address_token_transfer`. Preserve the observed request bodies, timestamps, and pagination. Do not infer NFT
 coverage from these three address tabs.
 
-For resolved Blast (`81457`), use `https://blastexplorer.io/address/<address>` when Blastscan is unavailable. This
-Routescan browser source remained available on 2026-11-06 while `blastscan.io` failed DNS. Check Transactions, Internal
-Transactions, Token Transfers (ERC-20), and NFT Transfers. The NFT list identifies ERC721 and ERC1155 separately.
-Internal Transactions includes zero-value and root calls, so its operation count is not a count of incoming transfers.
-
-On both explorers, continue descending pages until the requested lower boundary is crossed or the results are exhausted.
-After pagination, wait for the new page number and loaded rows before capturing evidence. Verify period boundaries and
+On Core DAO, continue descending pages until the requested lower boundary is crossed or the results are exhausted. After
+pagination, wait for the new page number and loaded rows before capturing evidence. Verify period boundaries and
 material transactions through provider routing. Browser history does not independently prove the provider's indexing
 watermark. Keep unavailable channels explicit.
+
+For Blast (`81457`), Routescan discontinued the explorer, indexing, historical data, and API access on 2026-11-20.
+`blastexplorer.io` redirects to the Routescan home page. Do not use this redirect as evidence of inactivity. If no
+indexed source covers the requested period, report the history gap.
 
 ### ZKsync official explorer fallback
 
