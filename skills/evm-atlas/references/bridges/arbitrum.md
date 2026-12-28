@@ -5,9 +5,8 @@
 Use this reference for read-only status of an Arbitrum One or Arbitrum Nova (Nitro) native withdrawal to Ethereum. A
 withdrawal is an L2 `ArbSys` (`0x0000000000000000000000000000000000000064`) call, such as `withdrawEth(address)`. It
 becomes claimable on Ethereum only after an assertion covering its L2 block is confirmed. Confirmation takes roughly 6.4
-days. Never execute the claim from this skill. Route the `Outbox.executeTransaction` signing and broadcast to
-`cli-cast`. Anyone can submit the claim. The funds always go to the recorded destination, so the gas payer may differ
-from the withdrawer.
+days. Never prepare, sign, or execute the claim. Anyone can submit the claim. The funds always go to the recorded
+destination, so the gas payer may differ from the withdrawer.
 
 Resolve contract addresses on-chain instead of hardcoding them. On Ethereum, `Outbox.rollup()` returns the rollup, and
 `Rollup.outbox()` must point back. Verified 2026-10-10 for Nova: Outbox `0xD4B80C3D7240325D18E645B49e6535A3Bf95cc58` and
@@ -29,8 +28,8 @@ Rollup `0xE7E8cCC7c381809BDC4b213CE44016300707B7Bd`.
    `(send, root, proof)`. Require `send` to equal the log's `hash` topic and `root` to equal the confirmed `sendRoot`.
    Then simulate
    `Outbox.executeTransaction(proof, position, caller, destination, arbBlockNum, ethBlockNum, timestamp, callvalue, data)`
-   with `eth_call` and `eth_estimateGas` from the intended payer. That simulation is the claimability evidence handed to
-   `cli-cast`.
+   with `eth_call` and `eth_estimateGas` from the intended payer. Return the simulation results to the caller as
+   claimability evidence.
 5. **Unconfirmed ETA:** confirmation lag is the newest confirmation's L1 timestamp minus its L2 block timestamp. Add
    that lag to the withdrawal's L2 timestamp. Report the result as an estimate. Assertion cadence adds roughly an hour
    of jitter.

@@ -1,6 +1,8 @@
 ---
 coordination: exempt
 name: cli-coingecko
+skill-dependencies:
+  - chromium-browser
 user-invocable: false
 description:
   "Use for CoinGecko/cg CLI crypto market data: prices, market cap, trending coins, top gainers/losers, coin search, or
@@ -36,8 +38,9 @@ Use the installed CLI's machine-readable command catalog as the authority for su
 4. Resolve CoinGecko IDs with `cg search <term> -o json` when the user supplied a name or ambiguous symbol. Do not
    silently treat symbols as unique.
 
-5. Preview unfamiliar or quota-sensitive requests with `--dry-run`. Execute parseable queries with `-o json`. Use
-   `--export` only when the user requested a CSV artifact.
+5. For current USD prices by coin ID, use [Batched USD quotes](#batched-usd-quotes). Preview unfamiliar or
+   quota-sensitive requests with `--dry-run`. Execute parseable queries with `-o json`. Use `--export` only when the
+   user requested a CSV artifact.
 
    If a paid configuration returns `plan_restricted`, check authentication before reporting a plan limit. When
    authorized, call [`GET https://pro-api.coingecko.com/api/v3/key`](https://docs.coingecko.com/reference/api-usage)
@@ -55,8 +58,20 @@ Use the installed CLI's machine-readable command catalog as the authority for su
    [references/open-historical-page.md](references/open-historical-page.md). Under those conditions, use its browser
    fallback.
 
-7. Present the requested result in the user's format. For ordinary human-readable output, use a compact table. Preserve
-   enough precision for the asset's magnitude.
+7. If another skill requested a batch, return the quotes and unresolved IDs directly without headings or tables.
+   Otherwise, present the requested result in the user's format. For ordinary human-readable output, use a compact
+   table. Preserve enough precision for the asset's magnitude.
+
+## Batched USD quotes
+
+Accept only distinct public CoinGecko IDs. Never include wallet addresses, balances, or account details. Apply the
+workflow's CLI checks, preview rules, and error handling to the batch.
+
+Run `cg price --ids <id,...> --vs usd -o json`. Match results by exact ID. Return each ID with its full-precision USD
+price as a decimal string, source endpoint, and UTC observation time.
+
+For each missing, ambiguous, or invalid quote, return the ID and the reason it remains unresolved. If the CLI or request
+fails, report all affected IDs. Never substitute zero for a missing price.
 
 ## Boundaries and Defaults
 
@@ -76,6 +91,8 @@ tier, ambiguity, or rate-limit constraints. A historical-page fallback instead r
 Chromium plus disclosure of the CLI failure that triggered it.
 
 ## User-Facing Output
+
+Skip this section when returning a batch to another skill.
 
 For ordinary human output, lead with `### 🪙 <coin> (<id>)`. Show only the requested metrics in a compact table. Add one
 source line with the endpoint plus timestamp, tier, or window when material.

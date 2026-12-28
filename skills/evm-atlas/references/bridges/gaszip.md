@@ -13,7 +13,7 @@ https://backend.gas.zip
 ```
 
 Never execute bridge steps from this skill. Returned `calldata` and `contractDepositTxn` objects are for inspection
-only. Route any deposit preparation, simulation, and broadcast to `cli-cast`.
+only. Return deposit evidence to the caller. Do not prepare, simulate, sign, or broadcast a deposit.
 
 Gas.zip is a solver-fill native-gas bridge. The user deposits native currency on the origin chain. A Gas.zip signer
 sends a plain native transfer (empty calldata) to the recipient on each destination chain. Gas.zip identifies

@@ -40,13 +40,20 @@ policy. This workflow only returns values and coverage.
 
 ## Prices
 
-- Price natives with one `cg price --ids <id,...> -o json` call covering every distinct native asset (ETH-native chains
-  share one ID). For unknown CoinGecko IDs, resolve them once with `cg search <symbol-or-name> -o json`. Never treat a
+- Map each native asset to a CoinGecko ID. ETH-native chains share one ID. For unknown IDs, use
+  `cg search <symbol-or-name> -o json` once per asset when available. Verify the match against the chain. Never treat a
   symbol as unique.
-- Price each confirmed token holding by contract from CoinGecko. Resolve each chain's platform once from
+- Map each confirmed token holding by contract. Resolve each chain's platform once from
   `https://api.coingecko.com/api/v3/asset_platforms`, matching `chain_identifier` to the chain ID. Map contracts to coin
   IDs with one keyless `https://api.coingecko.com/api/v3/coins/list?include_platform=true` download (match the platform
-  and lowercased contract). Then price every mapped ID in one `cg price --ids <id,...> -o json` call.
+  and lowercased contract).
+- Use **Batched USD quotes** from `$cli-coingecko` once for distinct native IDs and once for mapped token IDs. Pass only
+  public coin IDs. Never pass wallet addresses or balances. Match each ID to its decimal USD quote, source endpoint, and
+  UTC observation time. Keep contract lookups, pricing checks, and totals here.
+
+  If the skill is unavailable or a quote remains unresolved, record a coverage gap for each affected holding. Include
+  the cause. A failed lookup does not prove that CoinGecko omits an asset.
+
 - For a contract the coin list does not map, request
   `https://api.coingecko.com/api/v3/simple/token_price/<platform>?contract_addresses=<contract>&vs_currencies=usd`. The
   keyless endpoint accepts one contract per request. Query only holdings with a nonzero confirmed balance. Pace
@@ -107,7 +114,8 @@ parallel requests.
 
 ## Pricing Hygiene
 
-- A token without a provider price contributes `$0` and is listed as unpriced with its amount and contract.
+- Exclude unpriced assets from totals and report a coverage gap for each. List the amount and any contract. Never report
+  a missing quote as zero.
 - Flag a priced token as suspicious when its price looks spoofed: an unverified or unknown contract using a major symbol
   or name, a value implausible for its market (for example, exceeding its market cap or liquidity), or a price that
   disagrees sharply with CoinGecko for the same asset. List suspicious tokens separately. Exclude them from every total.

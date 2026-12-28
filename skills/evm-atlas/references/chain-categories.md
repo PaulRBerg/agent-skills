@@ -143,9 +143,9 @@ A fresh EOA recipient does not alter the standard top-level transfer gas cost. T
 concerns the contract opcode, not a top-level transfer. Still exclude precompiles and protocol system destinations.
 `eth_getCode == 0x` alone does not establish that an address is an ordinary recipient.
 
-For a category-fee or exact-drain question, return the current category, target row, protocol/source evidence, and the
-decision before any signer setup. Atlas remains read-only. Return evidence for `$cli-cast` and the calling workflow to
-construct, simulate, and account for a transaction.
+For a category-fee or exact-drain question, return the current category, target row, protocol/source evidence, and
+decision to the caller before any signer setup. Atlas remains read-only. Leave transaction construction, simulation, and
+accounting to the caller.
 
 ## Sources
 

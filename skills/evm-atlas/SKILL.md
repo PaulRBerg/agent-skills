@@ -5,7 +5,7 @@ coordination: exempt
 name: evm-atlas
 skill-dependencies:
   - chromium-browser
-  - cli-cast
+  - cli-coingecko
 description:
   "Use for targeted EVM chain, account, transaction, RPC, explorer, bridge, and DEX evidence: chain name/ID, native
   symbol, RouteMesh, wallet balances and DeFi positions via DeBank/Blockscan in Chromium, cross-chain USD portfolio
@@ -24,7 +24,7 @@ Resolve and query only the target mainnets in `references/generated/target-mainn
 boundary.
 
 Before you collect browser UI evidence, load `chromium-browser`. Follow its page-ownership, live-tool, and privacy
-contract. When the required browser tools are unavailable, use the documented provider fallbacks.
+contract. If the skill or required browser tools are unavailable, use the documented provider fallbacks.
 
 The registry row's current `category` is authoritative for category assignment. For an exact-zero native sweep or a
 question about category-specific fee behavior, resolve the target before reading
@@ -49,8 +49,8 @@ target chains.
 - Own every discrete read and bounded live subscription handed off by `cli-cast`, including chain, block, fee, nonce,
   `eth_call`, `eth_estimateGas`, transaction, receipt, log, balance, code, storage, proof, and ENS queries. Complete the
   read here even when its result will prepare, simulate, or verify later state-changing work.
-- Never sign messages, submit signatures, execute bridge steps, or broadcast transactions. Route state-changing Cast
-  work to `cli-cast`.
+- Never sign messages, submit signatures, execute bridge steps, or broadcast transactions. Do not prepare or sign
+  transactions. Return read evidence to the caller without initiating further action.
 - DEX support is historical and evidence-only. Do not discover live quotes, construct or simulate new trades, prepare
   approvals or permits, submit orders, administer protocols, interpret CoW AMM positions, handle standalone 1inch limit
   orders, or assign semantics to arbitrary Uniswap v4 hooks.
@@ -138,7 +138,7 @@ profile/channels, provider coverage, and any requested quorum result. Separate p
 incomplete history, plan/tier limits, failed fallbacks, or unsupported scope. Completion provides read-only evidence.
 Never turn returned calldata or transaction requests into execution.
 
-For a `cli-cast` handoff, return one read packet with these fields:
+For a read request from `cli-cast`, return one read packet with these fields:
 
 - Resolved chain name, ID, and current category.
 - Exact provider route.
