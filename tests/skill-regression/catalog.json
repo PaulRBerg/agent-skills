@@ -146,6 +146,7 @@
         "resolve-id": "SKILL.md#Workflow :: Do not silently treat symbols as unique",
         "fallback-gate": "SKILL.md#Boundaries and Defaults :: Do not use the browser fallback for authentication, tier, rate-limit, invalid-input, or ambiguity errors",
         "fallback-url": "tests/cli-coingecko/test_build_url.py :: def test_rejects_non_slug",
+        "quote-gaps": "SKILL.md#Batched USD quotes :: Match results by exact ID … return the ID and the reason it remains unresolved … Never substitute zero for a missing price",
         "completion": "SKILL.md#Boundaries and Defaults :: Completion requires the resolved coin/command, successful JSON or requested export evidence"
       }
     },
@@ -162,6 +163,7 @@
         "status-page-first": "SKILL.md#GitHub Status :: Before you tell the user … check GitHub's status page",
         "ci-triage": "SKILL.md#CI Failure Triage :: Extract only the failed-step lines. Never print the raw log … Check toolchain drift before you change code",
         "no-deletes": "SKILL.md#Authority :: Never delete repositories, releases/assets … Label deletion is the sole destructive exception",
+        "pushed-ci": "SKILL.md#Pushed CI Monitor :: Require each headSha to match … report incomplete coverage … For each unfinished match … Distinguish missing runs, pending runs, incomplete reads, and confirmed failures",
         "completion": "SKILL.md#Completion :: After a write, fetch the resulting resource … check whether it changed before retrying"
       }
     },
@@ -227,6 +229,7 @@
         "explicit-squash": "SKILL.md#Squash Mode :: only when the user explicitly requests a squash … Never pass --push in squash mode",
         "squash-rollback": "tests/commit/test_git_squash.py :: def test_stale_plan_reset_fails_without_mutation … def test_interrupted_soft_reset_restores_the_original_tip",
         "local-only": "SKILL.md#Push Destination :: sets local_only = true, skip all remote steps",
+        "reviewed-push": "SKILL.md#Reviewed Push :: without changing the configured destination … HEAD at the reviewed SHA … without --rebase, including on retries … Stop on BEHIND … verify the exact remote branch SHA against the reviewed SHA",
         "completion": "SKILL.md#5. Completion and Receipt :: Use the receipt to verify the result … proves commit creation … safe noncompletion, never completion"
       }
     },
@@ -324,6 +327,7 @@
         "verified-bridge-outcome": "SKILL.md#Routing :: Treat bridge and DEX APIs as enrichment. Verify submitted transactions and terminal outcomes through explorer or RPC evidence",
         "read-only": "SKILL.md#Scope and Authority :: Never sign messages, submit signatures, execute bridge steps, or broadcast transactions",
         "gap-is-not-zero": "SKILL.md#Scope and Authority :: An unreachable or erroring indexer is a coverage gap, never evidence of zero activity",
+        "quote-gaps": "references/workflows/address-usd-value.md#Prices :: Batched USD quotes from $cli-coingecko … Never pass wallet addresses or balances … record a coverage gap for each affected holding",
         "completion": "SKILL.md#Completion :: Report incomplete history, plan/tier limits, failed fallbacks … Completion provides read-only evidence"
       }
     },
@@ -340,6 +344,7 @@
         "full-accounting": "SKILL.md#Ledger Interface :: only after inspecting or otherwise accounting for the path … Never estimate progress",
         "resumable": "SKILL.md#Setup :: A later session resumes the same sweep by pointing at the same ledger path instead of re-running init",
         "scoped-revert": "SKILL.md#Inspect and Fix :: Never use repository-wide clean, checkout, or reset commands",
+        "pushed-ci": "SKILL.md#Verify and Report :: leave monitoring and completion to that parent … run $cli-gh's Pushed CI Monitor … Fix failures attributable to the sweep",
         "atomic-ledger": "tests/fresh-eyes-sweep/test_sweep_ledger.py :: def test_concurrent_marks_from_parallel_subagents_lose_nothing",
         "completion": "SKILL.md#Verify and Report :: Completion requires every mapped path accounted for … every relevant check passing or its failure attributed"
       }
@@ -358,6 +363,7 @@
         "subject-swap": "SKILL.md#3. Run the anti-default critique :: mentally replace the subject with an unrelated one … Revise that choice or justify why",
         "rendered-proof": "SKILL.md#5. Render, inspect, and revise :: Do not claim visual verification from source inspection alone",
         "preserve-stack": "SKILL.md#Contract :: Do not replace the framework or design system, add dependencies, or invent features",
+        "rendered-audit": "SKILL.md#Rendered visual audit :: leave edits, tab management, and delivery to the caller … Only report a pass when rendered evidence covers the requested scope and no defects remain",
         "completion": "SKILL.md#Completion :: passing relevant local checks, and rendered inspection evidence"
       }
     },
@@ -390,6 +396,7 @@
         "live-preview": "SKILL.md#Invariants :: No Apply button … Presets update controls, preview, and prompt consistently",
         "debrief-collision": "SKILL.md#Debrief Mode :: continue without overwriting … stop and ask whether to overwrite or choose a new slug",
         "self-contained": "SKILL.md#Workflow :: Write one HTML file with inline CSS and JavaScript and no external runtime dependencies",
+        "rendered-audit": "SKILL.md#Workflow :: Run only the Rendered visual audit from $frontend-design … After edits, render again and repeat the affected checks",
         "completion": "SKILL.md#Completion :: Completion requires the self-contained file and rendered, interactive inspection evidence"
       }
     },
@@ -506,6 +513,7 @@
         "read-only-research": "SKILL.md#Contract :: They never edit files, make design decisions, or return plans",
         "claim-before-launch": "SKILL.md#Execution and Reconciliation :: Require READY before launching agents",
         "worker-authority": "SKILL.md#Implementation Prompt Contract :: Never commit, push, deploy, make external writes, or broaden scope",
+        "pushed-ci": "SKILL.md#Completion :: Reuse complete, current results for the same destination repository and exact pushed SHA … run $cli-gh's Pushed CI Monitor … Fix failures attributable to the handoff",
         "completion": "SKILL.md#Completion :: confirm the combined verification evidence proves the finalized plan"
       }
     },
@@ -829,6 +837,7 @@
         "disclosure-review": "references/posting.md#External-disclosure Review :: Before every external write, review the exact title, body … Recheck any payload changed after the review",
         "pr-lookup": "references/create-pr.md#Check for Existing PR :: If the lookup fails, stop and report the error … Continue only when the command succeeds and returns []",
         "pr-reviewers": "references/create-pr.md#Semantic Change Analysis :: Request reviews only from people or teams the user named as reviewers",
+        "reviewed-push": "SKILL.md#PR Branch Publication :: Use Reviewed Push from $commit with the full reviewed SHA and exact PR head repository and branch … Never force a push or bypass a refusal",
         "no-false-attestation": "SKILL.md#Workflows :: Never check an external template attestation unless repository or user evidence verifies it",
         "completion": "SKILL.md#Completion :: the returned GitHub URL is verified … Determine the outcome from readback, not the command's exit status"
       }
