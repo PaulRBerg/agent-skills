@@ -24,7 +24,6 @@
   },
   "include": [
     "src",
-    "scripts",
     "eslint.config.ts",
     "oxlint.config.ts",
     "oxfmt.config.ts",
