@@ -3,7 +3,7 @@ coordination: exempt
 name: cli-gh
 skill-dependencies:
   - commit
-  - repo-rename
+  - project-relocate
   - yeet
 user-invocable: false
 description:
@@ -19,7 +19,7 @@ This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 
 Use `yeet` to author or update a pull request, issue, issue comment, or discussion. `yeet` owns semantic analysis,
 repository templates, Paul's writing voice, idempotency, and direct posting. Route repository renames through
-`repo-rename` only when the user explicitly invokes it. Otherwise, explain the required invocation and leave the
+`project-relocate` only when the user explicitly invokes it. Otherwise, explain the required invocation and leave the
 repository unchanged. If either skill is missing, report the missing prerequisite for that write.
 
 ## Authority

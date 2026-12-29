@@ -3,7 +3,7 @@
 # requires-python = ">=3.14"
 # dependencies = []
 # ///
-"""Preview and apply a constrained GitHub or local-only repository rename."""
+"""Preview and apply a project rename or same-name move."""
 
 import argparse
 import json
@@ -21,6 +21,12 @@ from uuid import UUID
 
 EXCLUDED_PARTS = {
     ".git",
+    ".hg",
+    ".svn",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "target",
     "node_modules",
     ".venv",
     "venv",
@@ -124,14 +130,16 @@ def run(*args: str, cwd: Path | None = None) -> str:
     return result.stdout.strip()
 
 
-def readable_files(root: Path, *, repo: bool = False, include_local_state: bool = False) -> list[Path]:
+def readable_files(
+    root: Path, *, project: bool = False, non_git: bool = False, include_local_state: bool = False
+) -> list[Path]:
     protected = set() if include_local_state else PROTECTED_FILES
     excluded = {".git"} if include_local_state else EXCLUDED_PARTS
     if root.is_symlink() or not root.exists() or root.name in protected:
         return []
     if root.is_file():
         return [root]
-    if repo and not include_local_state:
+    if project and not non_git and not include_local_state:
         files = []
         for name in run("git", "ls-files", "-z", cwd=root).split("\0"):
             path = root / name
@@ -143,7 +151,7 @@ def readable_files(root: Path, *, repo: bool = False, include_local_state: bool 
     files: list[Path] = []
     for directory, names, filenames in os.walk(root):
         parent = Path(directory)
-        names[:] = [name for name in names if not (parent / name).is_symlink() and not (repo and name in excluded)]
+        names[:] = [name for name in names if not (parent / name).is_symlink() and not (project and name in excluded)]
         for name in filenames:
             path = parent / name
             if name not in protected and not path.is_symlink() and path.is_file():
@@ -259,6 +267,7 @@ def collect_replacements(
     continuity_active: bool,
     old_repo: str | None = None,
     include_local_state: bool = False,
+    non_git: bool = False,
 ) -> list[Replacement]:
     claude_projects, codex_home = continuity_paths()
     literal_path_pair = ((str(old_root).encode(), str(new_root).encode()),)
@@ -298,13 +307,30 @@ def collect_replacements(
                 + rb")(?=\.git(?:$|[^A-Za-z0-9_.-])|$|[/\s\"'`<>)#?])"
             )
         repo_pairs += tuple((re.compile(pattern), new_name.encode()) for pattern in patterns)
-    for path in readable_files(old_root, repo=True, include_local_state=include_local_state):
+    for path in readable_files(old_root, project=True, non_git=non_git, include_local_state=include_local_state):
         if path == codex_config or is_codex_history(path, codex_home):
             continue
         occurrences = count_pairs(path, repo_pairs)
         if occurrences:
             replacements.append(Replacement(path, repo_pairs, occurrences))
     return sorted(replacements, key=lambda item: str(item.path))
+
+
+def has_git_metadata(directory: Path) -> bool:
+    marker = directory / ".git"
+    return marker.exists(follow_symlinks=False) or (
+        (directory / "HEAD").is_file() and (directory / "objects").is_dir() and (directory / "refs").is_dir()
+    )
+
+
+def check_plain_project(root: Path) -> None:
+    def fail(error: OSError) -> None:
+        raise error
+
+    # Even excluded directories move with the project. Check them for Git metadata without reading their files.
+    for directory, names, files in root.walk(on_error=fail):
+        if ".git" in names or ".git" in files or ("HEAD" in files and "objects" in names and "refs" in names):
+            raise RenameError(f"nested or bare Git repository is not supported: {directory}")
 
 
 def preflight(
@@ -314,34 +340,47 @@ def preflight(
     include_local_state: bool = False,
     renamed_from: Path | None = None,
 ) -> dict[str, object]:
-    source = Path(new_name).expanduser().resolve() if destination is not None else None
-    if destination is None and (not new_name or new_name.startswith(".") or "/" in new_name):
-        raise RenameError(f"invalid repo name: {new_name!r}")
+    if not new_name or (destination is None and (new_name.startswith(".") or "/" in new_name)):
+        raise RenameError(f"invalid project name or source: {new_name!r}")
 
-    old_root = Path(run("git", "rev-parse", "--show-toplevel", cwd=source)).resolve()
-    if source is not None and source != old_root:
-        raise RenameError(f"source must be the repository root: {old_root}")
+    source = Path(new_name).expanduser() if destination is not None else Path.cwd()
+    if source.is_symlink() or not source.is_dir():
+        raise RenameError(f"source must be a directory, not a symlink: {source}")
+    old_root = source.resolve(strict=True)
+    if not old_root.name:
+        raise RenameError("cannot relocate the filesystem root")
     if renamed_from is not None and (
-        source is None or renamed_from.parent != old_root.parent or renamed_from.exists() or renamed_from.is_symlink()
+        destination is None
+        or renamed_from.parent != old_root.parent
+        or renamed_from.exists()
+        or renamed_from.is_symlink()
     ):
         raise RenameError("--renamed-from requires a move and the absolute path of a vacated sibling directory")
-    status = run("git", "status", "--short", cwd=old_root)
-    if status:
-        raise RenameError(f"working tree is not clean:\n{status}")
+    marker = old_root / ".git"
+    non_git = not marker.exists(follow_symlinks=False)
+    if non_git:
+        if any(has_git_metadata(parent) for parent in old_root.parents):
+            raise RenameError("source must be the repository root or a project outside Git")
+    else:
+        if marker.is_symlink() or not marker.is_dir():
+            raise RenameError("linked worktrees and external Git directories are not supported")
+        if Path(run("git", "rev-parse", "--show-toplevel", cwd=old_root)).resolve() != old_root:
+            raise RenameError("source must be the repository root")
+        status = run("git", "status", "--short", cwd=old_root)
+        if status:
+            raise RenameError(f"working tree is not clean:\n{status}")
 
     old_name = old_root.name
     new_root = Path(destination).expanduser().absolute() if destination is not None else old_root.parent / new_name
-    if new_root.exists() or new_root.is_symlink():
+    new_root = new_root.parent.resolve() / new_root.name
+    if new_root.exists(follow_symlinks=False):
         raise RenameError(f"target folder already exists: {new_root}")
-    new_root = new_root.resolve()
     if destination is not None:
         if new_root.name != old_name:
             raise RenameError("source/destination moves must keep the folder name; use <new-name> to rename first")
         new_name = old_name
     if new_root.is_relative_to(old_root):
-        raise RenameError(f"target folder is inside the source repository: {new_root}")
-    if not (old_root / ".git").is_dir():
-        raise RenameError("linked worktrees and external Git directories are not supported")
+        raise RenameError(f"target folder is inside the source project: {new_root}")
     parents = []
     parent = new_root.parent
     while not parent.exists():
@@ -350,8 +389,12 @@ def preflight(
     if not parent.is_dir():
         raise RenameError(f"target parent is not a directory: {parent}")
 
-    # A repository without any remote has no GitHub identity; rename only local state.
-    local_only = not run("git", "remote", cwd=old_root)
+    if non_git:
+        if any(has_git_metadata(folder) for folder in (parent, *parent.parents)):
+            raise RenameError("target must be outside Git for a non-Git project")
+        check_plain_project(old_root)
+
+    local_only = non_git or not run("git", "remote", cwd=old_root)
     if local_only:
         owner = old_repo = new_repo = remote = new_remote = None
         token = f"local:{old_name}->{new_name}"
@@ -403,6 +446,7 @@ def preflight(
         new_name,
         continuity_active=claude_active or bool(codex_resume),
         old_repo=old_repo,
+        non_git=non_git,
         include_local_state=include_local_state,
     )
     return {
@@ -413,6 +457,7 @@ def preflight(
         "owner": owner,
         "old_repo": old_repo,
         "new_repo": new_repo,
+        "non_git": non_git,
         "local_only": local_only,
         "rename_github": not local_only and destination is None,
         "create_parents": list(reversed(parents)),
@@ -442,6 +487,7 @@ def preview(plan: dict[str, object]) -> dict[str, object]:
     )
     return {
         "mode": "dry-run",
+        "non_git": plan["non_git"],
         "local_only": plan["local_only"],
         "old_repo": plan["old_repo"],
         "new_repo": plan["new_repo"],
@@ -501,7 +547,7 @@ def apply(plan: dict[str, object]) -> dict[str, object]:
     assert isinstance(old_claude, Path) and isinstance(new_claude, Path)
     assert isinstance(replacements, list)
 
-    backup_dir = Path(tempfile.mkdtemp(prefix="repo-rename-rollback-"))
+    backup_dir = Path(tempfile.mkdtemp(prefix="project-relocate-rollback-"))
     backups: dict[Path, Path] = {}
     updated: list[Path] = []
     github_done = remote_done = repo_moved = claude_moved = False
@@ -530,7 +576,7 @@ def apply(plan: dict[str, object]) -> dict[str, object]:
         for item in replacements:
             target = moved_path(item.path, plan)
             data, _ = replace_pairs(target.read_bytes(), item.pairs)
-            fd, name = tempfile.mkstemp(prefix=".repo-rename-", dir=target.parent)
+            fd, name = tempfile.mkstemp(prefix=".project-relocate-", dir=target.parent)
             temp = Path(name)
             try:
                 with os.fdopen(fd, "wb") as stream:
@@ -594,6 +640,8 @@ def apply(plan: dict[str, object]) -> dict[str, object]:
     return {
         "mode": "apply",
         "status": "success",
+        "non_git": plan["non_git"],
+        "local_only": plan["local_only"],
         "repo": plan["new_repo"],
         "root": str(new_root),
         "remote": plan["new_remote"],
@@ -605,7 +653,7 @@ def apply(plan: dict[str, object]) -> dict[str, object]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("new_name", help="new repository name, or source repository path when destination is supplied")
+    parser.add_argument("new_name", help="new project name, or source project path when destination is supplied")
     parser.add_argument("destination", nargs="?", help="destination path for a same-name local move")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true")
@@ -631,7 +679,7 @@ def main() -> int:
             raise RenameError(f"--apply requires --confirm {plan['confirm']!r}")
         result = apply(plan) if args.apply else preview(plan)
     except (RenameError, OSError) as error:
-        print(f"repo-rename: {error}", file=sys.stderr)
+        print(f"project-relocate: {error}", file=sys.stderr)
         return 64
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0

@@ -70,8 +70,8 @@ From a clone, `just toolkit::install-cli` installs the supported CLIs into `~/.l
 | website-bootstrap        | Frontend      | Update both local templates and start a website with Vite or Next.js      |
 | cli-gh                   | Git & GitHub  | GitHub CLI operations                                                     |
 | commit                   | Git & GitHub  | Semantic commit messages and branch squashes via ai-commit                |
+| project-relocate         | Git & GitHub  | Move or rename projects with or without Git and retain agent sessions     |
 | release-bumper           | Git & GitHub  | Release workflow with changelog, tagging, staged npm approval             |
-| repo-rename              | Git & GitHub  | Rename or relocate repos and preserve agent thread references             |
 | yeet                     | Git & GitHub  | GitHub contribution workflows                                             |
 | 1password-cli            | Productivity  | Read and write 1Password items and vaults with the CLI                    |
 | ai-prune                 | Productivity  | Trash stale .ai and .cache entries on macOS                               |

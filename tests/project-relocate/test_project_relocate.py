@@ -21,8 +21,8 @@ from unittest.mock import patch
 from compression import zstd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = REPO_ROOT / "skills" / "repo-rename" / "scripts" / "repo-rename.py"
-SPEC = importlib.util.spec_from_file_location("repo_rename", SCRIPT)
+SCRIPT = REPO_ROOT / "skills" / "project-relocate" / "scripts" / "project-relocate.py"
+SPEC = importlib.util.spec_from_file_location("project_relocate", SCRIPT)
 assert SPEC is not None and SPEC.loader is not None
 HELPER = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = HELPER
@@ -32,9 +32,9 @@ THREAD_ID = "01953a84-42ea-7ae2-a6ad-22ec7dca7000"
 OTHER_THREAD_ID = "01953a84-42ea-7ae2-a6ad-22ec7dca7001"
 
 
-class RepoRenameTests(unittest.TestCase):
+class ProjectRelocateTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.temp = tempfile.TemporaryDirectory(prefix="repo.rename_")
+        self.temp = tempfile.TemporaryDirectory(prefix="project.relocate_")
         self.root = Path(self.temp.name)
         self.repo = self.root / "old-repo"
         self.repo.mkdir()
@@ -101,6 +101,7 @@ class RepoRenameTests(unittest.TestCase):
         result = self.run_script("new-repo", "--dry-run")
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result.stdout)
+        self.assertFalse(report["non_git"])
         self.assertEqual(report["confirmation_token"], "owner/old-repo->owner/new-repo")
         self.assertTrue(self.repo.exists())
         self.assertFalse((self.root / "new-repo").exists())
@@ -109,6 +110,99 @@ class RepoRenameTests(unittest.TestCase):
             ["git", "status", "--short"], cwd=self.repo, text=True, capture_output=True, check=True
         ).stdout
         self.assertEqual(after, before)
+
+    def test_plain_project_rename_preserves_excluded_files_and_skips_git(self) -> None:
+        self.repo = self.root / "notes"
+        self.repo.mkdir()
+        (self.repo / "README.md").write_text(f"# notes\n{self.repo.resolve()}\n")
+        excluded = ["TODO.md", "PROMPT.md", ".cache/log", "dist/info", "node_modules/info"]
+        for name in excluded:
+            path = self.repo / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("notes\n")
+        external = self.root / "external"
+        external.write_text("notes\n")
+        (self.repo / "link").symlink_to(external)
+        (self.repo / "binary").write_bytes(b"notes\n\0")
+        self.env["PATH"] = ""
+        result = self.run_script("journal", "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertTrue(report["non_git"])
+        self.assertTrue(report["local_only"])
+        self.assertFalse(report["rename_github"])
+        self.assertEqual(report["confirmation_token"], "local:notes->journal")
+        self.assertEqual(
+            report["mutations"][-1]["files"], [{"path": str(self.repo.resolve() / "README.md"), "occurrences": 2}]
+        )
+        self.assertEqual(self.run_script("journal", "--apply", "--confirm", "wrong").returncode, 64)
+        result = self.run_script("journal", "--apply", "--confirm", report["confirmation_token"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        applied = json.loads(result.stdout)
+        self.assertTrue(applied["non_git"])
+        self.assertTrue(applied["local_only"])
+        target = self.root / "journal"
+        self.assertEqual((target / "README.md").read_text(), f"# journal\n{target.resolve()}\n")
+        for name in excluded:
+            self.assertEqual((target / name).read_text(), "notes\n")
+        self.assertTrue((target / "link").is_symlink())
+        self.assertEqual(external.read_text(), "notes\n")
+        self.assertEqual((target / "binary").read_bytes(), b"notes\n\0")
+
+    def test_plain_project_move_updates_paths_and_codex_resume(self) -> None:
+        source = self.root.resolve() / "notes"
+        source.mkdir()
+        target = self.root.resolve() / "archive" / "notes"
+        (source / "index").write_text(f"notes\n{source}/file\n")
+        rollout = Path(self.env["HOME"]) / ".codex/sessions/rollout-test.jsonl"
+        history = self.write_rollout(rollout, source)
+        result = self.run_script(str(source), str(target), "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertTrue(report["non_git"])
+        self.assertEqual(report["confirmation_token"], f"move:{source}->{target}")
+        self.assertFalse(target.parent.exists())
+        result = self.run_script(str(source), str(target), "--apply", "--confirm", report["confirmation_token"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(source.exists())
+        self.assertEqual((target / "index").read_text(), f"notes\n{target}/file\n")
+        self.assertEqual(rollout.read_bytes(), history)
+        self.assertIn(THREAD_ID, json.loads(result.stdout)["codex_resume"])
+
+    def test_plain_project_rejects_git_metadata_and_unsafe_paths(self) -> None:
+        source = self.root / "notes"
+        source.mkdir()
+        link = self.root / "alias"
+        link.symlink_to(source)
+        target = self.root / "archive" / "notes"
+        subdir = self.repo / "notes"
+        subdir.mkdir()
+        for start, end in (
+            (subdir, target),
+            (link, target),
+            (source, self.repo / "archive" / "notes"),
+            (source, source / "notes"),
+            (source, self.root / "other"),
+            (source, self.root / "missing" / ".." / "notes"),
+        ):
+            with self.subTest(start=start, end=end):
+                result = self.run_script(str(start), str(end), "--dry-run")
+                self.assertEqual(result.returncode, 64, result.stderr)
+        marker = source / ".git"
+        marker.write_text("gitdir: ../missing\n")
+        self.assertEqual(self.run_script(str(source), str(target), "--dry-run").returncode, 64)
+        marker.unlink()
+        marker.mkdir()
+        self.assertEqual(self.run_script(str(source), str(target), "--dry-run").returncode, 64)
+        marker.rmdir()
+        nested = source / ".cache" / "nested"
+        nested.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q"], cwd=nested, check=True)
+        for flags in ([], ["--include-local-state"]):
+            result = self.run_script(str(source), str(target), "--dry-run", *flags)
+            self.assertEqual(result.returncode, 64)
+            self.assertIn("nested", result.stderr)
+        self.assertFalse(target.parent.exists())
 
     def test_apply_rejects_missing_confirmation(self) -> None:
         result = self.run_script("new-repo", "--apply")
@@ -185,7 +279,7 @@ class RepoRenameTests(unittest.TestCase):
         self.assertEqual((destination / "README.md").read_text(), "old-repo\n")
 
     def test_apply_preserves_existing_sibling_temp_path(self) -> None:
-        sibling = self.repo / ".README.md.repo-rename.tmp"
+        sibling = self.repo / ".README.md.project-relocate.tmp"
         sibling.write_text("keep this file\n")
         subprocess.run(["git", "add", sibling.name], cwd=self.repo, check=True)
         subprocess.run(["git", "commit", "-qm", "sibling fixture"], cwd=self.repo, check=True)
@@ -214,7 +308,7 @@ class RepoRenameTests(unittest.TestCase):
             HELPER.apply(plan)
         self.assertEqual(readme.read_text(), old_text)
         self.assertFalse(destination.parent.parent.exists())
-        self.assertEqual(list(self.root.glob("repo-rename-rollback-*")), [])
+        self.assertEqual(list(self.root.glob("project-relocate-rollback-*")), [])
         status = subprocess.run(
             ["git", "status", "--porcelain"], cwd=self.repo, text=True, capture_output=True, check=True
         )
@@ -252,8 +346,8 @@ class RepoRenameTests(unittest.TestCase):
                     HELPER.apply(plan)
 
                 self.assertEqual((self.repo / "README.md").read_text(), "old-repo\n")
-                self.assertEqual(list(self.repo.glob(".repo-rename-*")), [])
-                backup_dirs = list(self.root.glob("repo-rename-rollback-*"))
+                self.assertEqual(list(self.repo.glob(".project-relocate-*")), [])
+                backup_dirs = list(self.root.glob("project-relocate-rollback-*"))
                 origin = real_run("git", "remote", "get-url", "origin", cwd=self.repo)
                 if fail_origin:
                     self.assertIn("rollback incomplete: restore origin", str(failure.exception))

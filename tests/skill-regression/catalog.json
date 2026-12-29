@@ -179,7 +179,7 @@
       },
       "negative": {
         "yeet": "Open an issue about the broken install script.",
-        "repo-rename": "Rename this GitHub repo to atlas-core."
+        "project-relocate": "Rename this GitHub repo to atlas-core."
       },
       "contract": {
         "status-page-first": "SKILL.md#GitHub Status :: Before you tell the user … check GitHub's status page",
@@ -496,7 +496,7 @@
         "full-coverage": "Fix the confusing names across the project, folders included. Don't stop halfway."
       },
       "negative": {
-        "repo-rename": "Move this checkout to ~/work and keep my session history.",
+        "project-relocate": "Move this checkout to ~/work and keep my session history.",
         "codebase-design": "Is this module too shallow?"
       },
       "contract": {
@@ -591,6 +591,25 @@
         "completion": "SKILL.md#Completion :: Verify the requested outcome on the phone"
       }
     },
+    "project-relocate": {
+      "positive": {
+        "token-bound-apply": "Rename this repository to ledger-kit everywhere.",
+        "non-git": "Move my writing folder to another directory and preserve my agent sessions. It has no Git repository.",
+        "protected-files": "Move this repo to ~/work without losing my agent sessions."
+      },
+      "negative": {
+        "cli-gh": "Change the repo's description and topics on GitHub.",
+        "naming-refactor": "Rename the confusing classes and folders in this codebase."
+      },
+      "contract": {
+        "user-only": "SKILL.md@frontmatter :: disable-model-invocation: true",
+        "token-bound-apply": "SKILL.md#Workflow :: Pass the preview's exact token … Never bypass its clean-tree, target-path, or token checks",
+        "protected-files": "SKILL.md#Scope :: Treat Codex rollouts, archives, and SQLite state as read-only … skip PROMPT.md, TODO.md, and symlinks",
+        "non-git": "SKILL.md#Workflow :: For a non-Git folder … non_git … local_only … Reject non-Git folders that contain nested repositories",
+        "dry-run-writes-nothing": "tests/project-relocate/test_project_relocate.py :: def test_dry_run_has_no_mutations",
+        "completion": "SKILL.md#Completion :: Apply completion requires the destination folder … Verify the GitHub identity and origin for repositories with remotes … If rollback is incomplete, stop"
+      }
+    },
     "release-bumper": {
       "positive": {
         "clean-tree": "Release the cli package.",
@@ -639,23 +658,6 @@
         "no-donor-secrets": "SKILL.md#Contract :: Never carry donor secrets, credentials",
         "two-way-drift": "tests/repo-harmonization/test_inventory.py :: def test_drift_table_compares_surfaces_in_both_directions",
         "completion": "SKILL.md#Report :: tie every conclusion to its recorded finding, decision, evidence, or command outcome"
-      }
-    },
-    "repo-rename": {
-      "positive": {
-        "token-bound-apply": "Rename this repository to ledger-kit everywhere.",
-        "protected-files": "Move this repo to ~/work without losing my agent sessions."
-      },
-      "negative": {
-        "cli-gh": "Change the repo's description and topics on GitHub.",
-        "naming-refactor": "Rename the confusing classes and folders in this codebase."
-      },
-      "contract": {
-        "user-only": "SKILL.md@frontmatter :: disable-model-invocation: true",
-        "token-bound-apply": "SKILL.md#Workflow :: Pass the preview's exact token … Never bypass its clean-tree, target-path, or token checks",
-        "protected-files": "SKILL.md#Scope :: Treat Codex rollouts, archives, and SQLite state as read-only … skip PROMPT.md, TODO.md, and symlinks",
-        "dry-run-writes-nothing": "tests/repo-rename/test_repo_rename.py :: def test_dry_run_has_no_mutations",
-        "completion": "SKILL.md#Completion :: Apply completion requires the new GitHub identity … If rollback is incomplete, stop"
       }
     },
     "retro": {
@@ -891,7 +893,7 @@
     "cli-cast|cli-coingecko": "cli-coingecko/SKILL.md@frontmatter :: crypto market data: prices",
     "cli-cast|evm-atlas": "cli-cast/SKILL.md@frontmatter :: Delegate every standalone RPC read to evm-atlas",
     "cli-coingecko|evm-atlas": "evm-atlas/SKILL.md@frontmatter :: cross-chain USD portfolio value or net worth",
-    "cli-gh|repo-rename": "cli-gh/SKILL.md#Routing :: Route repository renames through repo-rename",
+    "cli-gh|project-relocate": "cli-gh/SKILL.md#Routing :: Route repository renames through project-relocate",
     "cli-gh|yeet": "cli-gh/SKILL.md@frontmatter :: Use yeet for contribution writes to PRs, issues, comments, or discussions",
     "cli-just|tool-finder": "tool-finder/SKILL.md@frontmatter :: find, compare, and recommend current tools",
     "code-polish|deslop": "code-polish/SKILL.md#Simplify :: remove only dead code caused by this session's edits",
@@ -914,7 +916,7 @@
     "html-playground|pdf-design": "pdf-design/SKILL.md@frontmatter :: PDF reports, briefs, one-pagers, and proposals",
     "llm-finder|model-name": "model-name/SKILL.md@frontmatter :: direct question about model identity",
     "llm-finder|tool-finder": "llm-finder/SKILL.md@frontmatter :: Research and compare current language models",
-    "naming-refactor|repo-rename": "repo-rename/SKILL.md@frontmatter :: rename a GitHub repo, or move a local repo",
+    "naming-refactor|project-relocate": "project-relocate/SKILL.md@frontmatter :: move or rename a project folder with or without Git",
     "node-deps-bumper|release-bumper": "node-deps-bumper/SKILL.md@frontmatter :: Use for dependency updates",
     "node-deps-bumper|tool-finder": "node-deps-bumper/SKILL.md@frontmatter :: bump npm/pnpm/yarn/bun packages, check outdated",
     "node-deps-bumper|website-bootstrap": "website-bootstrap/SKILL.md#Website Bootstrap :: On every run, invoke $node-deps-bumper with both repository paths",

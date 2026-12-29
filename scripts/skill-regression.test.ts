@@ -112,19 +112,19 @@ test("realistic skill regressions fail with a localized diagnostic", () => {
     ],
     // A skill that can run without the user.
     [
-      "skills/repo-rename/SKILL.md",
+      "skills/project-relocate/SKILL.md",
       "disable-model-invocation: true",
       "disable-model-invocation: false",
-      ["evidence.claim repo-rename contract.user-only"],
+      ["evidence.claim project-relocate contract.user-only"],
     ],
     // A rule that moved out of the section that applies it.
     ["skills/wrap-up/SKILL.md", "## Freeze", "## Notes", ["evidence.section wrap-up contract.freeze"]],
     // A deleted helper regression test.
     [
-      "tests/repo-rename/test_repo_rename.py",
+      "tests/project-relocate/test_project_relocate.py",
       "test_dry_run_has_no_mutations",
       "skipped_dry_run",
-      ["evidence.claim repo-rename contract.dry-run-writes-nothing"],
+      ["evidence.claim project-relocate contract.dry-run-writes-nothing"],
     ],
     // A documented helper option that the helper lacks.
     [
