@@ -12,6 +12,7 @@
         "chromium-browser": "Sign in to the dashboard with the saved 1Password passkey in Chromium."
       },
       "contract": {
+        "desktop": "SKILL.md#Resolve the target :: Respect explicit authentication settings … OP_BIOMETRIC_UNLOCK_ENABLED=true … Repeat account discovery … op signin --account ACCOUNT_ID … Verify the identity with op whoami in the same context before accessing items",
         "read-password": "SKILL.md#Read or use a field :: op read --no-newline 'op://VAULT_ID/ITEM_ID/password' … Verify the consumer's result without printing the value",
         "create-note": "SKILL.md#Create or edit :: check for duplicates … field ID notesPlain for notes … op item create - --vault VAULT_ID --format json",
         "edit-item": "SKILL.md#Create or edit :: Stop if the target, version or expected old value changed … Preserve all other data … op item edit ITEM_ID --vault VAULT_ID --format json",

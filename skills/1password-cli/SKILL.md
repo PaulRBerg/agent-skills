@@ -20,13 +20,21 @@ the clipboard and visible tool output. Never ask the user to paste a secret. If 
 
 ## Resolve the target
 
-1. Check for `OP_ACCOUNT`, `OP_SESSION*`, `OP_SERVICE_ACCOUNT_TOKEN` and `OP_CONNECT_*` without printing their values.
-   For multiple user accounts, resolve the account with `op account list --format json` and pin `--account ACCOUNT_ID`.
-   Verify the active identity with `op whoami --format json` where supported. Stop on conflicting selectors or unknown
-   identity. If authentication requires user action, ask the user to unlock or sign in locally.
-2. Resolve metadata first. Use `op vault list`, `op vault get VAULT_ID` and `op item list --vault VAULT_ID` as needed
+1. Check for `OP_ACCOUNT`, `OP_SESSION*`, `OP_SERVICE_ACCOUNT_TOKEN`, `OP_CONNECT_*` and `OP_BIOMETRIC_UNLOCK_ENABLED`
+   without printing their values. Respect explicit authentication settings. Stop on conflicting selectors. Never switch
+   service accounts or Connect sessions to desktop authentication.
+2. For a user account, run `op account list --format json`. Match the intended account and pin `--account ACCOUNT_ID` on
+   subsequent commands. Check `op whoami --account ACCOUNT_ID --format json` where supported.
+3. A missing CLI session does not establish that the desktop integration is off. If a local user session is missing and
+   no authentication mode is explicit, try [desktop integration](https://www.1password.dev/cli/app-integration) before
+   requesting setup changes. Set `OP_BIOMETRIC_UNLOCK_ENABLED=true` only for these commands. Repeat account discovery
+   because the desktop app can list different accounts. Match the intended account again. If necessary, run
+   `op signin --account ACCOUNT_ID` in this mode and let the user approve the local prompt. Verify the identity with
+   `op whoami` in the same context before accessing items. Stop on unknown identity or denied access. If authentication
+   still requires user action, ask the user to unlock or sign in locally.
+4. Resolve metadata first. Use `op vault list`, `op vault get VAULT_ID` and `op item list --vault VAULT_ID` as needed
    with `--format json`. Filter in memory. Return only requested non-sensitive metadata.
-3. Use stable IDs. Exclude archived items unless requested. If the target remains ambiguous, ask for a non-secret
+5. Use stable IDs. Exclude archived items unless requested. If the target remains ambiguous, ask for a non-secret
    identifier.
 
 ## Read or use a field
