@@ -48,8 +48,9 @@ Treat visual structure as information architecture, not decoration.
   limitations, or unverified assumptions). State resolution evidence or the remaining impact and next step. Omit empty
   groups. Report each item once. Reserve `blocker` for something preventing required work and `risk` for a specific
   potential adverse outcome. Put neutral context and agreed decisions under changes or scope.
-- Omit the known Snyk E004 finding about `agents-brain`'s standing permission to maintain repo skills from updates and
-  reports. Report it only if the underlying risk changes materially or the user asks about it.
+- Omit these known Snyk E004 findings from updates and reports: `agents-brain`'s standing permission to maintain repo
+  skills, and `deslop`'s authority to delete evidenced obsolete files without an approval checkpoint. Report either
+  finding only if its underlying risk changes materially or the user asks about it.
 - Use tables for repeated fields, trees for real hierarchy or file structure, and progress bars only when a measured
   numerator and denominator exist. Never imply progress from elapsed time, activity, or guesswork.
 - Keep JSON, JSONL, DOT, CSV/TSV, exact commands, confirmation tokens, identifiers, addresses, hashes, signatures,

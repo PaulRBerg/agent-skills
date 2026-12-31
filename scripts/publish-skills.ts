@@ -690,7 +690,12 @@ function buildCommands(groups: Groups): Array<{ args: string[]; label: string }>
 
 async function runSkillsCli(args: string[]): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(config.bunx, args, { cwd: config.agentsRoot, stdio: "inherit" });
+    const child = spawn(config.bunx, args, {
+      cwd: config.agentsRoot,
+      // The skills CLI fetches third-party audit ratings only while telemetry is enabled.
+      env: { ...process.env, DISABLE_TELEMETRY: "1" },
+      stdio: "inherit",
+    });
     const signals: NodeJS.Signals[] = ["SIGINT", "SIGTERM"];
     const handlers = new Map(signals.map((signal) => [signal, () => child.kill(signal)]));
     for (const [signal, handler] of handlers) process.once(signal, handler);

@@ -541,6 +541,7 @@ function createFixture(): Fixture {
   fs.chmodSync(fakeBunx, 0o755);
   fixture.env = {
     ...process.env,
+    DISABLE_TELEMETRY: undefined,
     FAKE_SKILLS_LOG: fixture.commandLog,
     PUBLISH_SKILLS_AGENTS_ROOT: fixture.agentsRoot,
     PUBLISH_SKILLS_BUNX: fakeBunx,
@@ -667,6 +668,10 @@ import path from "node:path";
 
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.FAKE_SKILLS_LOG, JSON.stringify(args) + "\\n");
+if (process.env.DISABLE_TELEMETRY !== "1") {
+  console.error("DISABLE_TELEMETRY must be 1");
+  process.exit(8);
+}
 if (process.env.FAKE_SKILLS_FAIL_MATCH && args.join(" ").includes(process.env.FAKE_SKILLS_FAIL_MATCH)) process.exit(9);
 const skillIndex = args.indexOf("--skill");
 const end = args.indexOf("--yes", skillIndex);
