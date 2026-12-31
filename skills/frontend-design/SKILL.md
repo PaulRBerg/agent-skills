@@ -138,6 +138,9 @@ the brief or a clear function. After the first render, identify other unexamined
 - Use cards for related or repeated objects. Use nested containers only when they communicate a real hierarchy.
 - Give typography deliberate display, body, and utility roles. Use available fonts first. Do not add a font dependency
   solely for novelty. One or two font families can provide these roles.
+- Set the page title, section headings, item titles, and body text together. Make section headings more prominent than
+  item titles and less prominent than the page title. Use consistent styles and alignment for peer headings. Keep counts
+  and actions secondary. Place each heading closer to its content than to the preceding section.
 - Keep body text readable, usually below 80 characters per line. Adjust the measure and line height to the typeface and
   content.
 - Before writing copy, [Select visual cues](#select-visual-cues) for each piece of information.
@@ -202,6 +205,10 @@ Check the rendered result for content hierarchy, group boundaries, subject speci
 overlap, truncation, contrast, focus, hover, motion, empty/error states, and theme variants in scope. Confirm that each
 item's group and each group's extent remain obvious at the tested widths and in each theme. Compare the result with the
 brief and the art direction.
+
+At normal zoom, compare the page title, a section heading, and its first item in context. Can you distinguish the levels
+and tell which items belong together without reading the words? If levels blur or reverse, compare rendered font sizes,
+weights, line heights, and gaps. Adjust the shared styles and recheck adjacent sections and affected views.
 
 Use the criteria in [Audit the render](references/visual-cues.md#audit-the-render) and the text test in step 3. Preserve
 the caller's required content. Identify each line to replace or remove. After revision, confirm that each cue remains

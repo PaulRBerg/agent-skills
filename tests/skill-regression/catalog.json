@@ -382,6 +382,7 @@
     "frontend-design": {
       "positive": {
         "subject-swap": "Design a landing page for a ceramics studio.",
+        "heading-hierarchy": "Redesign this gallery so I can tell where each section starts. The headings look like card titles.",
         "rendered-proof": "Rework this dashboard. It's cluttered and hard to scan."
       },
       "negative": {
@@ -391,6 +392,8 @@
       },
       "contract": {
         "subject-swap": "SKILL.md#3. Run the anti-default critique :: mentally replace the subject with an unrelated one … Revise that choice or justify why",
+        "heading-hierarchy": "SKILL.md#4. Build the actual experience :: Make section headings more prominent than item titles and less prominent than the page title … Place each heading closer to its content than to the preceding section",
+        "heading-audit": "SKILL.md#Rendered visual audit :: At normal zoom, compare the page title, a section heading, and its first item in context … compare rendered font sizes, weights, line heights, and gaps … recheck adjacent sections and affected views",
         "rendered-proof": "SKILL.md#5. Render, inspect, and revise :: Do not claim visual verification from source inspection alone",
         "preserve-stack": "SKILL.md#Contract :: Do not replace the framework or design system, add dependencies, or invent features",
         "rendered-audit": "SKILL.md#Rendered visual audit :: leave edits, tab management, and delivery to the caller … Only report a pass when rendered evidence covers the requested scope and no defects remain",
