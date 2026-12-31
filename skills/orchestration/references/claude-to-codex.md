@@ -1,5 +1,7 @@
 # Codex CLI Adapter
 
+For image generation or editing from Claude Code, check [Direct handoffs](direct-handoffs.md) before using this adapter.
+
 Use this route when Claude Code explicitly selects Codex workers, or another harness selects Codex workers by default or
 user choice. Default Claude Code workers use the native Claude adapter. Apply the shared contract in `SKILL.md`
 throughout this route.

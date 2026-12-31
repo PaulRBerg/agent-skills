@@ -1,9 +1,9 @@
 ---
 argument-hint: "[task] [agent or model preference]"
 compatibility:
-  Requires native subagents in Claude Code or Codex, or shell execution with the selected authenticated CLI. The Codex
-  runner requires Git and /bin/bash. The wave watcher and optional Jev router require uv and Python 3.14+. The Claude
-  CLI route requires jq.
+  Requires native subagents or shell execution with the selected authenticated CLI. Direct calls require ai-handoff. For
+  general delegation, the Codex runner requires Git and /bin/bash. The Claude CLI adapter requires jq. The wave watcher
+  and optional Jev router require uv and Python 3.14+.
 metadata:
   install-targets: claude-code codex
   runtime: local
@@ -14,9 +14,9 @@ skill-dependencies:
   - code-polish
   - commit
 description:
-  Orchestrate delegated research or implementation with Claude or Codex agents. Default to Claude in Claude Code and
-  Codex in every other harness. Follow an explicit user choice of agent or model. Plan and launch without a separate
-  plan approval step.
+  Delegate research or implementation to Claude or Codex agents. In Codex, use this skill for explicit requests for
+  Fable advice, reviews, or second opinions. In Claude Code, use it for Codex imagegen or requests to generate or edit
+  raster artwork. Honor the user's choice of agent or model.
 ---
 
 # Orchestration
@@ -31,14 +31,29 @@ elsewhere. Use this skill to implement requested work now.
 If a slash or dollar invocation already supplied these instructions in the conversation, follow them directly. In that
 case, do not invoke this skill again through a skill tool.
 
-Follow the shared contract below. Select the worker family separately from the host that runs this conversation. Use the
-selected adapter for the host's native tools or local CLI commands.
+Use `$ARGUMENTS` when present. Otherwise use the active user request. User instructions take precedence over skill
+defaults. Identify the host and check for a direct call before applying the general delegation workflow.
 
-## Host and Worker Selection
+## Direct Calls
 
 Identify the host from its callable tools. Codex exposes `spawn_agent`, `wait_agent`, `send_message`, and
 `followup_task`. Claude Code exposes Agent and Bash. Do not infer the host from environment variables, process ancestry,
 or a requested worker name. If neither surface identifies the host, classify it as another harness and use a CLI route.
+
+For either match, follow [Direct handoffs](references/direct-handoffs.md). Check the result and continue the user's
+task.
+
+- In Codex, use `ai-handoff fable` for explicitly requested Fable advice, review, or a second opinion. For
+  implementation, broader delegated work, a custom agent, or a specific model other than the `fable` alias, use general
+  delegation.
+- In Claude Code, use `ai-handoff imagegen` for Codex `$imagegen` or when the user wants generated raster artwork or
+  edits. Exclude deterministic SVG or code tasks. Respect an explicit choice of another provider. In Codex, use native
+  `$imagegen` directly.
+
+Even within a larger task, skip the plan, manifest, Jev, result schemas, and worker scripts for these calls. Apply the
+remaining sections only to general delegation.
+
+## Host and Worker Selection
 
 Default to Claude workers in Claude Code. Default to Codex workers in Codex and every other harness. An explicit user
 choice overrides this default. Apply that choice to research and implementation unless the user limits its scope. A
@@ -119,8 +134,7 @@ another value. Do not change the worker family because a preferred tool is unava
   overrides optional repeat checks and required polish passes. In that case, commit the validated work and report what
   was skipped or left unverified.
 
-When present, use `$ARGUMENTS` as the task. Otherwise use the active user request. A task naming another skill follows
-Companion Skills.
+A task naming another skill follows Companion Skills.
 
 ## Companion Skills
 

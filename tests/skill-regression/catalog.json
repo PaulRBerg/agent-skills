@@ -532,7 +532,10 @@
     "orchestration": {
       "positive": {
         "worker-family": "Have Codex agents implement the three API endpoints in parallel.",
-        "read-only-research": "Send a couple of agents to find out why the cache misses, without changing anything."
+        "read-only-research": "Send a couple of agents to find out why the cache misses, without changing anything.",
+        "fable-advice": "I'm in Codex. Ask Fable for a second opinion on this cache invalidation strategy.",
+        "imagegen": "From Claude Code, use Codex imagegen to change the background of this portrait to blue.",
+        "implicit-artwork": "I'm in Claude Code. Generate a watercolor landscape PNG for the landing page."
       },
       "negative": {
         "task-handoff": "Write this up so I can continue in a fresh session tomorrow.",
@@ -541,6 +544,12 @@
       "contract": {
         "worker-family": "SKILL.md#Host and Worker Selection :: Default to Claude workers in Claude Code … choice overrides this default … Ask before substituting another value",
         "read-only-research": "SKILL.md#Contract :: They never edit files, make design decisions, or return plans",
+        "direct-selection": "SKILL.md@frontmatter :: In Codex … Fable advice, reviews, or second opinions … In Claude Code … Codex imagegen … generate or edit raster artwork",
+        "direct-scope": "SKILL.md#Direct Calls :: In Codex, use ai-handoff fable … For implementation, broader delegated work, a custom agent … use general delegation … In Claude Code, use ai-handoff imagegen … skip the plan, manifest, Jev, result schemas, and worker scripts",
+        "fable-advice": "references/direct-handoffs.md#Fable advice from Codex :: Run independent questions in parallel … --model fable … only Read, Glob, and Grep … checks success and Fable usage in modelUsage … Check the advice against the evidence",
+        "imagegen": "references/direct-handoffs.md#Codex images from Claude Code :: one image per call … built-in $imagegen in a read-only sandbox … successful image_generation event … one PNG from that thread … parent must claim the destination and obtain READY … copies atomically without overwriting … Inspect the image against the brief",
+        "implicit-artwork": "SKILL.md#Direct Calls :: when the user wants generated raster artwork or edits … Exclude deterministic SVG or code tasks … Respect an explicit choice of another provider … In Codex, use native $imagegen directly",
+        "direct-recovery": "references/direct-handoffs.md#Waiting and recovery :: confirm exit … Never retry or resume canceled work … Require exit zero … Never request an API key … Do not retry automatically … Ask before substituting",
         "claim-before-launch": "SKILL.md#Execution and Reconciliation :: Require READY before launching agents",
         "worker-authority": "SKILL.md#Implementation Prompt Contract :: Never commit, push, deploy, make external writes, or broaden scope",
         "pushed-ci": "SKILL.md#Completion :: Reuse complete, current results for the same destination repository and exact pushed SHA … run $cli-gh's Pushed CI Monitor … Fix failures attributable to the handoff",

@@ -37,7 +37,7 @@ From a clone, `just toolkit::install-cli` installs the supported CLIs into `~/.l
 | agents-introspection     | Agent tooling | Assess recurrence risk from Codex/Claude Code transcript history          |
 | copy-transcript-path     | Agent tooling | Copy the active Claude Code or Codex CLI transcript path                  |
 | model-name               | Agent tooling | Resolve the active model's display name for attribution                   |
-| orchestration            | Agent tooling | Research, plan, and implement work with Claude or Codex agents            |
+| orchestration            | Agent tooling | Delegate work to Claude or Codex, ask Fable, or generate images           |
 | repo-fanout              | Agent tooling | Run one task or skill across many repositories with per-repo agents       |
 | retro                    | Agent tooling | Session retrospectives with transcript-backed environment fixes           |
 | skill-harmonization      | Agent tooling | Harmonize repository and user-installed skill portfolios                  |
@@ -107,7 +107,7 @@ component adaptations, inferred origins, independent rewrites, and scheduled ups
 | ------------------------------------------------------- | ------------------------------------------------------------------------- |
 | [ai-commit](toolkit/commit/)                            | Prepare and commit immutable Git snapshots safely in shared working trees |
 | [ai-coord](toolkit/coord/)                              | Coordinate parallel Codex and Claude Code agents                          |
-| [ai-handoff](toolkit/handoff/)                          | Create and archive agent task handoffs                                    |
+| [ai-handoff](toolkit/handoff/)                          | Create and archive handoffs, ask Fable, or generate images with Codex     |
 | [ai-notify](toolkit/notify/)                            | Deliver desktop notifications for Claude Code and Codex CLI               |
 | [ai-skillet](toolkit/skillet/)                          | Inspect and maintain agent-skill catalogs                                 |
 | [Coordination dashboard](toolkit/apps/coord-dashboard/) | Local live view of ai-coord state and read-only task handoffs             |

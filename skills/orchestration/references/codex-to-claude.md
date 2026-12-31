@@ -1,5 +1,7 @@
 # Claude CLI Adapter
 
+For an explicit Fable advice request from Codex, check [Direct handoffs](direct-handoffs.md) before using this adapter.
+
 Use this route when Codex or another harness orchestrates and the user explicitly selects Claude workers or a Claude
 model. Run authenticated Claude CLI workers through the host's shell execution tool. Do not send Claude model names to
 Codex's `spawn_agent` or substitute Codex workers.
