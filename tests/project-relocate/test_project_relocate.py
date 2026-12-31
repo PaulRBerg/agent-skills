@@ -246,6 +246,45 @@ class ProjectRelocateTests(unittest.TestCase):
         self.assertEqual(remote.stdout.strip(), "git@github.com:owner/old-repo.git")
         self.assertFalse((Path(self.env["HOME"]) / "gh-writes").exists())
 
+    def test_local_move_changes_only_paths_with_different_folder_names(self) -> None:
+        source = self.repo.resolve()
+        destination = source.parent / "work" / "new-folder"
+        args = (str(source), str(destination), "--local-move")
+        identity = (
+            'old-repo\n# old-repo\nname = "old-repo"\n{"name":"old-repo"}\n'
+            "https://github.com/owner/old-repo\ngit@github.com:owner/old-repo.git\n"
+            f"{source}-private/src\n"
+        )
+        (source / "README.md").write_text(identity + f"{source}/src\n")
+        subprocess.run(["git", "commit", "-qam", "path fixture"], cwd=source, check=True)
+        trace = source.parent / "git-trace"
+        self.env["GIT_TRACE"] = str(trace)
+        result = self.run_script(*args, "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertFalse(report["rename_github"])
+        self.assertEqual(report["new_repo"], "owner/old-repo")
+        self.assertEqual(report["new_remote"], "git@github.com:owner/old-repo.git")
+        self.assertEqual(report["confirmation_token"], f"move:{source}->{destination}")
+        self.assertFalse(destination.parent.exists())
+
+        wrong = self.run_script(*args, "--apply", "--confirm", "owner/old-repo->owner/new-folder")
+        self.assertEqual(wrong.returncode, 64)
+        self.assertFalse(destination.parent.exists())
+        result = self.run_script(*args, "--apply", "--confirm", report["confirmation_token"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((destination / "README.md").read_text(), identity + f"{destination}/src\n")
+        self.assertFalse((Path(self.env["HOME"]) / "gh-writes").exists())
+        self.assertIn("remote get-url origin", trace.read_text())
+        self.assertNotIn("remote set-url", trace.read_text())
+
+    def test_local_move_requires_two_paths_with_different_folder_names(self) -> None:
+        for args in (("new-folder",), (str(self.repo), str(self.root / "work" / "old-repo"))):
+            with self.subTest(args=args):
+                result = self.run_script(*args, "--local-move", "--dry-run")
+                self.assertEqual(result.returncode, 64)
+                self.assertIn("--local-move requires", result.stderr)
+
     def test_move_rejects_dirty_tree_and_wrong_confirmation(self) -> None:
         destination = self.root / "work" / "old-repo"
         result = self.run_script(str(self.repo), str(destination), "--apply", "--confirm", "wrong")

@@ -3,7 +3,7 @@
 # requires-python = ">=3.14"
 # dependencies = []
 # ///
-"""Preview and apply a project rename or same-name move."""
+"""Preview and apply a project rename or local move."""
 
 import argparse
 import json
@@ -339,7 +339,10 @@ def preflight(
     *,
     include_local_state: bool = False,
     renamed_from: Path | None = None,
+    local_move: bool = False,
 ) -> dict[str, object]:
+    if local_move and destination is None:
+        raise RenameError("--local-move requires source and destination paths")
     if not new_name or (destination is None and (new_name.startswith(".") or "/" in new_name)):
         raise RenameError(f"invalid project name or source: {new_name!r}")
 
@@ -376,8 +379,11 @@ def preflight(
     if new_root.exists(follow_symlinks=False):
         raise RenameError(f"target folder already exists: {new_root}")
     if destination is not None:
-        if new_root.name != old_name:
-            raise RenameError("source/destination moves must keep the folder name; use <new-name> to rename first")
+        if local_move and new_root.name == old_name:
+            raise RenameError("--local-move requires different folder names")
+        if not local_move and new_root.name != old_name:
+            raise RenameError("different folder names require --local-move to preserve identity or a rename first")
+        # A move changes the path only. Keep the project identity even when the folder name changes.
         new_name = old_name
     if new_root.is_relative_to(old_root):
         raise RenameError(f"target folder is inside the source project: {new_root}")
@@ -654,7 +660,10 @@ def apply(plan: dict[str, object]) -> dict[str, object]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("new_name", help="new project name, or source project path when destination is supplied")
-    parser.add_argument("destination", nargs="?", help="destination path for a same-name local move")
+    parser.add_argument("destination", nargs="?", help="destination path for a move")
+    parser.add_argument(
+        "--local-move", action="store_true", help="move to a different folder name while preserving project identity"
+    )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--apply", action="store_true")
@@ -674,6 +683,7 @@ def main() -> int:
             args.destination,
             include_local_state=args.include_local_state,
             renamed_from=args.renamed_from,
+            local_move=args.local_move,
         )
         if args.apply and args.confirm != plan["confirm"]:
             raise RenameError(f"--apply requires --confirm {plan['confirm']!r}")

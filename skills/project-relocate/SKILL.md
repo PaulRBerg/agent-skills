@@ -1,5 +1,5 @@
 ---
-argument-hint: <new-name> | <source-path> <destination-path> [--dry-run]
+argument-hint: <new-name> | <source-path> <destination-path> [--local-move] [--dry-run]
 disable-model-invocation: true
 name: project-relocate
 description:
@@ -22,8 +22,10 @@ replacement paths or per-file counts unless the user explicitly requests them.
 ## Scope
 
 - With one name, rename the current project folder. Run the helper from the project root.
-- With two paths, move the source folder to another parent directory. Both paths must have the same folder name. Preview
-  missing parent directories before creating them. A move preserves the GitHub identity and `origin` when present.
+- With two paths, move the source folder to the destination. By default, both paths must have the same folder name. If
+  the folder names differ and the project identity stays the same, pass `--local-move` to both preview and apply. A move
+  preserves the project name, GitHub identity, and `origin` when present. Preview missing parent directories before
+  creating them.
 - For a non-Git project or a repository without remotes, change only local files, folders, and continuity references.
 - For a repository with any remote, require a valid GitHub context. A rename also changes the GitHub repository and the
   `origin` URL.
@@ -34,7 +36,7 @@ replacement paths or per-file counts unless the user explicitly requests them.
   resume from the destination workspace.
 - On rename, update absolute project paths, exact name fields, whole-line project names or headings, and matching GitHub
   URLs. Preserve other old-name occurrences, including imports, prose, and command selectors.
-- For a same-name move, replace only the old absolute project path inside project files.
+- For any move, replace only the old absolute project path inside project files.
 - By default, use tracked files in Git and ordinary text files in non-Git folders. In both cases, skip `PROMPT.md`,
   `TODO.md`, and symlinks before reading replacement candidates. Prune VCS directories, dependencies (including Python
   virtual environments), caches, and generated build directories during discovery.
@@ -74,7 +76,7 @@ replacement paths or per-file counts unless the user explicitly requests them.
    uv run <skill-dir>/scripts/project-relocate.py <new-name> --dry-run
    ```
 
-   For a same-name move, run from any directory:
+   For a move, run from any directory. If the folder names differ, add `--local-move` to preserve the project identity.
 
    ```sh
    uv run <skill-dir>/scripts/project-relocate.py <source-path> <destination-path> --dry-run
@@ -87,9 +89,9 @@ replacement paths or per-file counts unless the user explicitly requests them.
    - For a non-Git folder, expect `"non_git": true` and `"local_only": true`. Keep both paths outside Git. Reject
      non-Git folders that contain nested repositories.
    - For Git, require a clean worktree. Linked worktrees and external Git directories are unsupported. For repositories
-     with remotes, verify that the folder name matches the GitHub repository name. For repositories without remotes,
-     expect `"local_only": true`.
-   - Local renames use `local:<old>-><new>`. GitHub renames use `<owner>/<old>-><owner>/<new>`. Same-name moves use
+     with remotes, verify that the source folder name matches the GitHub repository name. For repositories without
+     remotes, expect `"local_only": true`.
+   - Local renames use `local:<old>-><new>`. GitHub renames use `<owner>/<old>-><owner>/<new>`. Moves use
      `move:<absolute-source>-><absolute-destination>`.
 
    If a rename reported Codex threads, use `--renamed-from <old_root>` only on the move immediately after that rename.
@@ -107,8 +109,8 @@ replacement paths or per-file counts unless the user explicitly requests them.
    short prose or a compact table. If any preview fact changes, regenerate the preview and continue within the requested
    scope.
 
-   For same-name moves, state whether parent directories need creation. If applicable, show the unchanged GitHub
-   identity and `origin`.
+   For moves, state whether parent directories need creation. If applicable, show the unchanged GitHub identity and
+   `origin`.
 
    Report the number of Codex thread IDs in `codex_resume`. Keep the IDs and their destination directories in the helper
    output unless the user requests them. If `shared_claude_directory` is true, report that the helper will leave the
@@ -120,7 +122,8 @@ replacement paths or per-file counts unless the user explicitly requests them.
    uv run <skill-dir>/scripts/project-relocate.py <new-name> --apply --confirm '<exact-preview-token>'
    ```
 
-   For a same-name move, pass both paths and the preview's `move:` token instead.
+   For a move, pass both paths and the preview's `move:` token instead. If the folder names differ, repeat
+   `--local-move`.
 
    The helper re-runs preflight, backs up every replacement file, applies deterministic literal replacements, and
    attempts rollback on failure. Never bypass its clean-tree, target-path, or token checks.
