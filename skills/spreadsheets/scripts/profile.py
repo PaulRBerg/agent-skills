@@ -20,7 +20,7 @@ import shutil
 import subprocess
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import peek
 
@@ -29,9 +29,9 @@ MAX_FINDINGS = 20
 XLSX_SUFFIXES = {".xlsx", ".xlsm", ".xls", ".xlsb", ".ods"}
 
 
-def run_command(args: list[str], timeout: int = 60) -> dict[str, Any]:
+def run_command(args: list[str], timeout: int = 60, *, stdin: BinaryIO | None = None) -> dict[str, Any]:
     try:
-        result = subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=False)
+        result = subprocess.run(args, stdin=stdin, capture_output=True, text=True, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"ok": False, "error": str(exc), "args": args}
     return {
@@ -52,15 +52,13 @@ def tool_version(binary: str) -> dict[str, Any]:
     return {"available": True, "path": path, "version": version[0] if version else None}
 
 
-def qsv_args(command: str, delimiter: str, file: Path, extra: list[str] | None = None) -> list[str] | None:
+def run_qsv(file: Path, delimiter: str, *args: str) -> dict[str, Any] | None:
     qsv = shutil.which("qsv")
     if qsv is None:
         return None
-    args = [qsv, command]
-    if extra:
-        args.extend(extra)
-    args.extend(["-d", delimiter, str(file)])
-    return args
+    # A named input lets qsv create or remove adjacent stats caches even with --no-stats.
+    with file.open("rb") as source:
+        return run_command([qsv, *args, "-d", delimiter], stdin=source)
 
 
 def parse_csv_stdout(stdout: str) -> list[dict[str, str]]:
@@ -68,10 +66,9 @@ def parse_csv_stdout(stdout: str) -> list[dict[str, str]]:
 
 
 def collect_stats(file: Path, delimiter: str) -> dict[str, Any]:
-    args = qsv_args("stats", delimiter, file, ["--cache-threshold", "0", "--cardinality"])
-    if args is None:
+    result = run_qsv(file, delimiter, "stats", "--cache-threshold", "0", "--cardinality")
+    if result is None:
         return {"available": False}
-    result = run_command(args)
     if not result["ok"]:
         return {
             "available": True,
@@ -99,10 +96,9 @@ def collect_stats(file: Path, delimiter: str) -> dict[str, Any]:
 
 
 def collect_frequency(file: Path, delimiter: str, top: int, redact: bool) -> dict[str, Any]:
-    args = qsv_args("frequency", delimiter, file, ["--limit", str(top), "--json", "--no-stats"])
-    if args is None:
+    result = run_qsv(file, delimiter, "frequency", "--limit", str(top), "--json", "--no-stats")
+    if result is None:
         return {"available": False}
-    result = run_command(args)
     if not result["ok"]:
         return {
             "available": True,

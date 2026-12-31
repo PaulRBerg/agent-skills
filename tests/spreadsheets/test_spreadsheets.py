@@ -84,14 +84,22 @@ def test_peek_utf8_sampling_boundary(tmp: Path) -> None:
 def test_profile(tmp: Path) -> None:
     risky = tmp / "risky.tsv"
     risky.write_text("asset\tamount\tnote\nETH\t1.0\t=cmd\nBTC\t-\t+cmd\n", encoding="utf-8")
+    before = set(tmp.iterdir())
     _, payload = run_json([sys.executable, str(PROFILE), str(risky), "--redact-samples", "--top", "2"])
+    assert set(tmp.iterdir()) == before
+    if payload["tools"]["qsv"]["available"]:
+        assert payload["stats"]["ok"]
+        assert payload["frequency"]["ok"]
     assert payload["schema_version"] == 2
     assert payload["status"] == "ok"
     assert payload["formula_prefix_cells"]["count"] == 2
     assert payload["formula_prefix_cells"]["first"][0]["value"] == "<redacted>"
     assert "recommendations" not in payload
 
+    existing = tmp / "risky.stats.csv"
+    existing.write_bytes(b"existing data\n")
     _, external = run_json([sys.executable, str(PROFILE), str(risky), "--external-data"])
+    assert existing.read_bytes() == b"existing data\n"
     assert external["status"] == "issues_found"
 
     high_cardinality = tmp / "high-cardinality.tsv"
