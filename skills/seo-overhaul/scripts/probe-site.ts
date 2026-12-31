@@ -51,7 +51,7 @@ const AI_AGENTS: Record<string, "search" | "user" | "training"> = {
 };
 
 /** Link relations that point an agent at machine-readable resources (RFC 8288, RFC 9727). */
-const AGENT_RELS = ["api-catalog", "service-desc", "service-doc", "describedby"];
+const AGENT_RELS = ["api-catalog", "service-desc", "service-doc", "describedby", "ai-catalog", "ard"];
 
 /** Response headers that mark a challenge page. A firewall serves that page in place of the site. */
 const CHALLENGE_HEADERS = ["cf-mitigated", "x-vercel-mitigated"];

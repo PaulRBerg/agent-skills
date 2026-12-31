@@ -227,6 +227,26 @@ test("a well-formed site passes site and page checks through a local origin", as
   expect(report.summary.fail).toBe(0);
 });
 
+test.each(["ai-catalog", "ard"])("AI Catalog Link header accepts rel %s", async (relation) => {
+  const site = Bun.serve({
+    port: 0,
+    fetch(request) {
+      if (new URL(request.url).pathname !== "/") return notFound();
+      return text("<!doctype html><title>Fixture</title>", "text/html", {
+        link: `</.well-known/ai-catalog.json>; rel="${relation}"`,
+      });
+    },
+  });
+  try {
+    const { code, report } = await probe(site.url.href, "--sample", "0");
+    expect(code).toBe(0);
+    expect(statuses(report.site)["agent.link-headers"]).toBe("pass");
+    expect(detail(report.site, "agent.link-headers")).toBe(`rel ${relation}`);
+  } finally {
+    site.stop(true);
+  }
+});
+
 const catalogEntry = { identifier: "fixture", type: "application/json", url: "https://fixture.example/artifact" };
 
 test.each([

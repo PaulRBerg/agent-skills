@@ -72,6 +72,12 @@ Preserve these local decisions:
   [scanner fix guide](https://isitagentready.com/.well-known/agent-skills/ard/SKILL.md) expects non-empty entries and
   recommends a version. Report a valid empty catalog with a separate scanner warning. These AI Catalog facts were
   verified on 2026-12-21.
+- For `agent.link-headers`, recognize the
+  [AI Catalog relation](https://github.com/Agent-Card/ai-catalog/blob/main/specification/ai-catalog.md#link-relation-discovery)
+  and the [scanner's `ard` alias](https://isitagentready.com/.well-known/agent-skills/link-headers/SKILL.md). Check
+  catalog structure separately. The 2026-12-31 review also verified the scanner's support for `Content-Usage` and MCP
+  cards in AI catalogs. The local probe checks only `Content-Signal` and the fixed MCP card path for these two checks.
+  Keep those limits explicit when interpreting results.
 
 Review future source changes for useful guidance only. Do not merge content from any source or infer a baseline from the
 markers. When a review changes a fact, verify it against the primary source first, and update the verification date in
