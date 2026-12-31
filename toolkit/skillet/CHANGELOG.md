@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.0] - 2026-12-31
+
+### Added
+
+- Add validation of `metadata.runtime` for local and portable skills ([`cdfc5da`](https://github.com/PaulRBerg/agent-skills/commit/cdfc5da))
+
 ## [1.1.2] - 2026-12-31
 
 ### Fixed
@@ -26,6 +32,7 @@
 
 _First release._
 
+[1.2.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-skillet-v1.2.0
 [1.1.2]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-skillet-v1.1.2
 [1.1.1]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-skillet-v1.1.1
 [1.1.0]: https://github.com/PaulRBerg/agent-skills/releases/tag/ai-skillet-v1.1.0
