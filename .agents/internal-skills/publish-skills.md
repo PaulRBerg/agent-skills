@@ -128,4 +128,5 @@ checks passing, and every commit created here pushed.
 ## Report
 
 Report the source and global commit receipts, introduced or refreshed names, deleted names, and the final clean-check
-result. Omit repositories and target groups that had no changes.
+result. Omit repositories and target groups that had no changes. Apply the
+[scanner reporting exception](../../AGENTS.md#user-facing-communication) to installation output.
