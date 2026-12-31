@@ -6,6 +6,8 @@ compatibility:
   Requires Git and ai-commit with automatic ai-coord stale-dirt baseline discovery on PATH. Squash mode also requires
   uv.
 effort: medium
+metadata:
+  runtime: local
 name: commit
 description:
   "Commit staged or intended changes: compose a Conventional Prefix or Natural Language message, then use ai-commit —
@@ -14,8 +16,8 @@ description:
 
 # Git Commit
 
-Compose the semantic commit message from immutable evidence. Let `ai-commit` own deterministic preparation, commit,
-index reconciliation, and push mechanics.
+Compose the semantic commit message from immutable evidence. The local `ai-commit` CLI owns deterministic preparation,
+commit, index reconciliation, and push mechanics.
 
 Run every command from the target repository cwd. For prepared commits, do not surround `ai-commit` with extra
 `git status`, `git log`, or `git diff` calls. Preparation provides the complete evidence for this workflow. Use

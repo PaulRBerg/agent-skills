@@ -3,6 +3,8 @@ compatibility:
   Requires curl and a writable user cache directory. Network access populates or refreshes fixed artifacts and fetches
   uncached topic pages.
 coordination: exempt
+metadata:
+  runtime: local
 name: agents-docs
 description: >-
   Use for current official documentation about Codex, Codex CLI, or Claude Code behavior, configuration, prompting,
@@ -21,7 +23,8 @@ CLI versions checked: Codex CLI `0.180.0` for app-server schemas, hook discovery
 Before doing any work, identify the current chat host. If it is not Claude Code or Codex CLI, stop with this error:
 `This skill only works in Claude Code or Codex CLI.`
 
-Answer Codex and Claude Code product questions from the narrowest relevant official documentation.
+Answer Codex and Claude Code product questions from the narrowest relevant official documentation. Keep evidence about a
+local installation separate from claims about documented product behavior.
 
 ## Classify the request
 

@@ -53,7 +53,7 @@ fn doctor_reports_all_durable_metadata_finding_families() {
     common::write(
         root.path().join("skills/typed/SKILL.md"),
         format!(
-            "---\nagent: 1\nallowed-tools: {{}}\nargument-hint: false\narguments: false\nbackground: invalid\ncompatibility: {}\ncontext: inline\ncoordination: managed\ndisable-model-invocation: invalid\ndisallowed-tools: {{}}\neffort: extreme\nhooks: []\nlicense: false\nmetadata:\n  author: 1\n  install-targets: other\nmodel: []\nname: typed\npaths: false\nshell: zsh\nunexpected-field: true\nuser-invocable: invalid\nwhen_to_use: 1\ndescription: typed\n---\n\n# typed\n\n## Completion\n\nReport verification.\n",
+            "---\nagent: 1\nallowed-tools: {{}}\nargument-hint: false\narguments: false\nbackground: invalid\ncompatibility: {}\ncontext: inline\ncoordination: managed\ndisable-model-invocation: invalid\ndisallowed-tools: {{}}\neffort: extreme\nhooks: []\nlicense: false\nmetadata:\n  author: 1\n  install-targets: other\n  runtime: other\nmodel: []\nname: typed\npaths: false\nshell: zsh\nunexpected-field: true\nuser-invocable: invalid\nwhen_to_use: 1\ndescription: typed\n---\n\n# typed\n\n## Completion\n\nReport verification.\n",
             "x".repeat(501)
         ),
     );
@@ -90,6 +90,7 @@ fn doctor_reports_all_durable_metadata_finding_families() {
         "HOOKS_INVALID_TYPE",
         "INSTALL_TARGETS_INVALID",
         "LICENSE_INVALID_TYPE",
+        "METADATA_RUNTIME_INVALID_VALUE",
         "METADATA_VALUE_INVALID_TYPE",
         "MODEL_INVALID_TYPE",
         "NAME_MISSING",

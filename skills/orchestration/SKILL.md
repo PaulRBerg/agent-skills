@@ -6,6 +6,7 @@ compatibility:
   CLI route requires jq.
 metadata:
   install-targets: claude-code codex
+  runtime: local
 name: orchestration
 skill-dependencies:
   - agents-brain
@@ -30,7 +31,8 @@ elsewhere. Use this skill to implement requested work now.
 If a slash or dollar invocation already supplied these instructions in the conversation, follow them directly. In that
 case, do not invoke this skill again through a skill tool.
 
-Follow the shared contract below. Select the worker family separately from the host that runs this conversation.
+Follow the shared contract below. Select the worker family separately from the host that runs this conversation. Use the
+selected adapter for the host's native tools or local CLI commands.
 
 ## Host and Worker Selection
 

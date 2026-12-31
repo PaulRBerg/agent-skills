@@ -3,6 +3,8 @@ argument-hint: "[site-url] [--audit-only]"
 compatibility:
   Live audits need public web access, uv, Pango, qpdf, Poppler, and clipboard access. Repository work needs Git and
   local command access. Fixes need edit access. The bundled site probe requires Bun 1.4+.
+metadata:
+  runtime: local
 name: seo-overhaul
 skill-dependencies:
   - chromium-browser
@@ -24,7 +26,7 @@ instructions take precedence over this skill's defaults.
 - `[site-url]` accepts a domain, an origin, or a page URL. In a repository, it can identify the production deployment.
 - `--audit-only` requests a read-only audit. A request for only an audit, a review, or a plan has the same effect.
 
-Choose the target before you inspect the workspace.
+Choose the audit target before you inspect the local workspace. A live audit can proceed without a source checkout.
 
 - **Live site.** When the user names only a site, audit the public deployment. Use this route also when the site's
   source is unavailable. Do not require a checkout, search for a repository, or use an unrelated working directory. If

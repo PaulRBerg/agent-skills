@@ -5,6 +5,8 @@ compatibility:
   its requirements.
 coordination: exempt
 disable-model-invocation: true
+metadata:
+  runtime: local
 name: wrap-up
 skill-dependencies:
   - commit
@@ -28,7 +30,8 @@ completed work or a decision-complete handoff, without losing progress. Optimize
 roughly five minutes end to end. When present, use `$ARGUMENTS` as the user's deadline or departure note. A stated
 deadline overrides the default budget.
 
-In a single-agent session, skip Worker Wind-Down and apply the same rules to the session's own in-progress work.
+Worker Wind-Down uses the current host's agent controls. In a single-agent session, skip Worker Wind-Down and apply the
+same rules to the session's own in-progress work.
 
 ## Freeze
 

@@ -1,5 +1,7 @@
 ---
 coordination: exempt
+metadata:
+  runtime: local
 name: cli-gh
 skill-dependencies:
   - commit
@@ -33,8 +35,8 @@ repository unchanged. If either skill is missing, report the missing prerequisit
 
 ## Workflow
 
-1. Resolve the repository explicitly when cwd is ambiguous. Let the first required read-only command validate
-   authentication. Run `gh auth status` only for auth diagnosis.
+1. If the local working directory leaves the target ambiguous, resolve the repository explicitly. Let the first required
+   read-only command validate authentication. Run `gh auth status` only for auth diagnosis.
 
 2. Use installed `gh <command> <subcommand> --help` to resolve flags, JSON fields, and command behavior. CLI JSON field
    names can differ from API fields. Prefer `--json` with `--jq` for structured output.

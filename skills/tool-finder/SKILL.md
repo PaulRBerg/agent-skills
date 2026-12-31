@@ -1,5 +1,7 @@
 ---
 coordination: exempt
+metadata:
+  runtime: local
 name: tool-finder
 description:
   Use to find, compare, and recommend current tools, packages, libraries, CLIs, VSCode extensions, agent skills,
@@ -15,8 +17,9 @@ instructions take precedence over this skill's defaults.
 
 ## Workflow
 
-1. Infer the ecosystem, existing stack, must-haves, switching cost, and decision criteria from the request and
-   repository. Ask only when an unknown would materially change the recommendation.
+1. Infer the must-haves, switching cost, and decision criteria from the request and repository. Use the request and
+   local project evidence to identify the ecosystem and existing stack. Ask only when an unknown would materially change
+   the recommendation.
 2. Check whether the standard library, platform, or an already-installed tool is sufficient before adding a dependency.
 3. Search current authoritative sources. Read [references/tool-finder.md](references/tool-finder.md) only for the
    relevant ecosystem's source routing, fallback criteria, install conventions, and red flags. Issue independent lookups

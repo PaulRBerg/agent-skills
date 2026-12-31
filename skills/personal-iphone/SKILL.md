@@ -2,6 +2,8 @@
 compatibility:
   Requires macOS, Xcode with Device Hub, a connected iPhone, and native computer use or approved Xcode MCP access.
 coordination: exempt
+metadata:
+  runtime: local
 name: personal-iphone
 description: >-
   Use for everyday tasks on the user's personal iPhone, PRBPhone. Use Apple Device Hub (DeviceHub) to view the screen,
@@ -15,8 +17,8 @@ declared work. The declared work is authorized interaction with the physical iPh
 
 ## Identify the iPhone
 
-Run `xcrun devicectl list devices`. Require a unique connected physical iPhone named `PRBPhone`. If identity or
-connection is unclear, stop before input. Ask the user to connect, unlock, or trust the phone when necessary. Let the
+On the Mac, run `xcrun devicectl list devices`. Require a unique connected physical iPhone named `PRBPhone`. If identity
+or connection is unclear, stop before input. Ask the user to connect, unlock, or trust the phone when necessary. Let the
 user enter any passcode on the phone. Never ask for the passcode.
 
 For structured discovery, run `xcrun devicectl list devices --json-output - --quiet`. In `.result.devices[]`, check

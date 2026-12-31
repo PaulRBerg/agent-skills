@@ -2,6 +2,8 @@
 compatibility:
   Designed for Codex and Claude Code. Prefer the chromium-browser skill for rendered verification when available,
   otherwise the host's DevTools/browser tool.
+metadata:
+  runtime: local
 name: frontend-design
 skill-dependencies:
   - chromium-browser
@@ -13,7 +15,8 @@ description:
 
 # Frontend Design
 
-Create a working frontend with a clear, subject-specific point of view. Then prove it in the rendered UI.
+Create a working frontend with a clear, subject-specific point of view. Use the rendered UI in a desktop browser to
+verify the result.
 
 ## Contract
 

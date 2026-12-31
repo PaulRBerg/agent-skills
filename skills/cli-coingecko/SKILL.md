@@ -1,5 +1,7 @@
 ---
 coordination: exempt
+metadata:
+  runtime: local
 name: cli-coingecko
 skill-dependencies:
   - chromium-browser
@@ -13,7 +15,8 @@ description:
 
 This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 
-Use the installed CLI's machine-readable command catalog as the authority for supported market-data operations.
+Identify the requested market data. Use the installed `cg` CLI's machine-readable command catalog as the authority for
+supported operations.
 
 ## Workflow
 

@@ -4,6 +4,8 @@ compatibility:
   Requires Claude Code or Codex CLI. Transcript history requires the agents-introspection skill and its requirements.
 coordination: exempt
 disable-model-invocation: true
+metadata:
+  runtime: local
 name: retro
 skill-dependencies:
   - agents-introspection
@@ -34,6 +36,7 @@ candidates by severity, or it explains why no change is justified.
 ## Scope and Authority
 
 - Inspect and report by default. Change files only when the user explicitly asks to apply candidates.
+- Use the conversation for evidence already in context.
 - Read past transcripts only through agents-introspection. Follow its retrieval, secret-handling, and disclosure rules.
 
 If `$agents-introspection` is missing or fails at any step, use only available evidence from the requested sessions.

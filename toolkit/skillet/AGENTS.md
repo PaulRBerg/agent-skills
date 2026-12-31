@@ -88,8 +88,10 @@ Doctor accepts one union of top-level fields:
   `context`, `agent`, `background`, `hooks`, `paths`, and `shell`.
 - Repository extensions: `coordination` and `skill-dependencies`.
 
-Unknown top-level fields are errors. `metadata` must be a string-to-string mapping. `metadata.install-targets`
-additionally accepts only `claude-code`, `codex`, or `claude-code codex`.
+Unknown top-level fields are errors. `metadata` must be a string-to-string mapping. `metadata.install-targets` accepts
+only `claude-code`, `codex`, or `claude-code codex`. In a full audit, doctor checks that `metadata.runtime` is absent or
+has the exact string value `local` or `portable`. An absent runtime defaults to `local`. Desktop installation continues
+to follow `metadata.install-targets`.
 
 Tool, argument, and path fields accept a string or a list of strings. `hooks` must be a mapping. Claude Boolean fields
 accept `true`/`false`, `yes`/`no`, `on`/`off`, or `1`/`0`. Doctor does not coerce other YAML shapes.
@@ -113,8 +115,8 @@ New schema diagnostics use these stable codes:
   `ARGUMENTS_INVALID_TYPE`, `DISALLOWED_TOOLS_INVALID_TYPE`, `MODEL_INVALID_TYPE`, `EFFORT_INVALID_TYPE`,
   `BACKGROUND_INVALID_TYPE`, `HOOKS_INVALID_TYPE`, `PATHS_INVALID_TYPE`, `SHELL_INVALID_TYPE`, and
   `METADATA_VALUE_INVALID_TYPE`. Existing field-specific type codes remain unchanged.
-- Invalid values: `EFFORT_INVALID_VALUE` and `SHELL_INVALID_VALUE`, alongside the retained compatibility, context,
-  coordination, and install-target codes.
+- Invalid values: `EFFORT_INVALID_VALUE`, `METADATA_RUNTIME_INVALID_VALUE`, and `SHELL_INVALID_VALUE`, alongside the
+  retained compatibility, context, coordination, and install-target codes.
 - Cross-field errors: `AGENT_CONTEXT_REQUIRED` and `BACKGROUND_CONTEXT_REQUIRED`.
 - Explicit defaults: `disable-model-invocation: false` and `user-invocable: true` restate the effective defaults and are
   accepted without findings, so catalogs that require explicit booleans stay clean.

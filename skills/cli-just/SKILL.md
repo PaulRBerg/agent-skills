@@ -1,4 +1,6 @@
 ---
+metadata:
+  runtime: local
 name: cli-just
 user-invocable: false
 description:
@@ -8,7 +10,8 @@ description:
 
 # Just Command Runner
 
-Create readable task automation that matches the repository's installed Just version and existing justfile conventions.
+Create readable task automation that follows the repository's justfile conventions. Use the locally installed Just
+version to determine which recipe syntax is available.
 
 ## Defaults
 

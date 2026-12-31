@@ -6,6 +6,8 @@ compatibility:
   Requires curl and a writable user cache directory. Network access populates or refreshes the official Anthropic and
   OpenAI prompting guides and the agentskills.io specification. Script authoring also requires uv and the relevant
   language tools listed in references/script-standards.md.
+metadata:
+  runtime: local
 name: agents-brain
 skill-dependencies:
   - commit
@@ -39,8 +41,9 @@ silently.
   request. Create the scope-root file and judge each subtree for a nested file. Read
   [references/create-agents-md.md](references/create-agents-md.md).
 
-Choose the route before discovery or writes. All routes use the prompting and STE requirements below. The maintenance
-sections govern `maintain`. Each creation reference owns its route's scope, workflow, validation, and report.
+Choose the route from the user's requested outcome before local discovery or writes. Use the selected route's repository
+checks to establish the allowed scope. All routes use the prompting and STE requirements below. The maintenance sections
+govern `maintain`. Each creation reference owns its route's scope, workflow, validation, and report.
 
 ## Git Commits
 

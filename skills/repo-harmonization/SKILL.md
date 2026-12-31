@@ -4,6 +4,7 @@ compatibility: Requires git and Bun 1.4+. just is optional for listing justfile 
 disable-model-invocation: true
 metadata:
   install-targets: claude-code codex
+  runtime: local
 name: repo-harmonization
 skill-dependencies:
   - commit
@@ -28,7 +29,7 @@ The audit covers two kinds of work:
 
 ## Arguments
 
-`$ARGUMENTS` is a whitespace-separated list of repository paths. Tilde expansion is allowed.
+Read `$ARGUMENTS` as a whitespace-separated list of local repository paths. Tilde expansion is allowed.
 
 - Require at least two paths, each an existing Git repository root, resolving to distinct repositories. The inventory
   helper enforces these rules and exits 2 with the offending inputs. In that case, stop and relay its message.

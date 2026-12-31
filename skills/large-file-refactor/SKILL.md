@@ -2,6 +2,8 @@
 argument-hint: "[path] [--include-generated]"
 coordination: exempt
 disable-model-invocation: true
+metadata:
+  runtime: local
 name: large-file-refactor
 description:
   Discover large source-file refactor candidates and propose split plans based on cohesion and risk, using available
@@ -15,8 +17,8 @@ This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 If a slash or dollar invocation already added these instructions to the conversation, follow them directly. In that
 case, do not invoke this skill again through a skill tool.
 
-Use LOC thresholds to discover candidates, then decide whether a split is justified by cohesion, coupling, ownership,
-and change risk. Source files match above 1000 LOC. Test files use a relaxed 2000 LOC discovery threshold.
+Use the local scanner's LOC thresholds to discover candidates. Base the decision to split a file on cohesion, coupling,
+ownership, and change risk. Source files match above 1000 LOC. Test files use a relaxed 2000 LOC discovery threshold.
 
 ## Arguments
 

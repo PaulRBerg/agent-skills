@@ -5,6 +5,8 @@ compatibility:
   or `wl-clipboard` (Wayland) or `xclip` (X11) on Linux. `create --no-clipboard` needs no clipboard tools. Generated
   launch commands require an authenticated Codex CLI.
 coordination: exempt
+metadata:
+  runtime: local
 name: task-handoff
 skill-dependencies:
   - orchestration
@@ -22,8 +24,8 @@ This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 If a slash or dollar invocation already added these instructions, follow them directly. In that case, do not invoke this
 skill again through a skill tool.
 
-Turn one continuation task into one self-contained task handoff for a fresh agent chat. Write the handoff only. Do not
-implement, edit tracked files, commit, push, launch Codex, or change ignore configuration.
+Prepare one self-contained handoff for the next agent to continue the selected task. Write only the local handoff file.
+Do not implement, edit tracked files, commit, push, launch Codex, or change ignore configuration.
 
 Task-handoff writes one decision-complete file for a fresh, separate session. For a simple task, that isolated file is
 enough for direct execution in the receiving session. For a complex task, resolve `~/.agents/skills/orchestration` to

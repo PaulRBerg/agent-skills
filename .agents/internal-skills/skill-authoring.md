@@ -2,14 +2,14 @@
 name: skill-authoring
 description:
   Authoritative reference for catalog-skill metadata — SKILL.md frontmatter fields, invocation control, execution
-  context, coordination exemption, install targets, Codex metadata, and skill dependencies.
+  context, coordination exemption, install targets, runtime, Codex metadata, and skill dependencies.
 ---
 
 # Skill Authoring
 
 Use this authoritative reference for `SKILL.md` frontmatter and the metadata files that mirror it. Consult it before
-creating or editing frontmatter, `agents/openai.yaml`, `metadata.install-targets`, or `skill-dependencies`. Do not guess
-field semantics.
+creating or editing frontmatter, `agents/openai.yaml`, `metadata.install-targets`, `metadata.runtime`, or
+`skill-dependencies`. Do not guess field semantics.
 
 ## STE Authoring and Review
 
@@ -176,6 +176,16 @@ a folder name and `anthropic-skills` and its namespace as folder and frontmatter
 If the skill must load in Claude Code on Macs with computer use enabled, choose a name other than `computer-use`. Claude
 Code reserves that name in those sessions starting with v2.1.332.
 [Claude Code changelog](https://code.claude.com/docs/en/changelog#2-1-332)
+
+## Runtime
+
+The optional repository field `metadata.runtime` accepts the exact strings `local` and `portable`. Omit the field for
+the default, `local`. Desktop installation continues to follow `metadata.install-targets`.
+
+Declare `portable` only when the workflow fits in a self-contained `SKILL.md`. Do not require tools, scripts, or other
+skills. Write instructions in terms of evidence supplied by the user or accessible in the session. Use available
+capabilities when they help. If required evidence is missing, ask for that evidence or state which result depends on it.
+Keep desktop-specific workflow requirements in `local` skills.
 
 ## Codex Metadata
 

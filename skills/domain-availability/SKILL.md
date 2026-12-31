@@ -4,6 +4,8 @@ compatibility:
   Requires the chromium-browser skill and its Chrome DevTools MCP with evaluate_script and sourcePath. The browser
   helper uses native URL.parse and AbortSignal.timeout. Tested in Chromium 159.
 coordination: exempt
+metadata:
+  runtime: local
 name: domain-availability
 skill-dependencies:
   - chromium-browser
@@ -16,8 +18,10 @@ description:
 
 This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 
-Follow explicit user instructions over these defaults. Check one exact name with `$chromium-browser`. Use public lookups
-only. Never sign in, add a domain to a cart, contact an owner, place a backorder, or buy anything.
+Follow explicit user instructions over these defaults. Check one exact name. Use public lookups only.
+
+Use `$chromium-browser` for the live checks. Never sign in, add a domain to a cart, contact an owner, place a backorder,
+or buy anything.
 
 ## Identify the name
 

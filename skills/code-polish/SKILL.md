@@ -1,5 +1,7 @@
 ---
 argument-hint: "[paths] [--simplify] [--review] [--with-profile <name>] [--skip-profile <name>]"
+metadata:
+  runtime: local
 name: code-polish
 description:
   "Polish changed code when the user explicitly asks, or when an active workflow requests post-implementation
@@ -8,8 +10,8 @@ description:
 
 # Code Polish
 
-Resolve scope once. Make only high-confidence simplifications. Fix defects supported by evidence according to their
-risk. Verify the final state.
+Resolve scope once. Use local Git evidence to assess the selected changes, including in-scope untracked files. Make only
+high-confidence simplifications. Fix defects supported by evidence according to their risk. Verify the final state.
 
 ## Modes
 

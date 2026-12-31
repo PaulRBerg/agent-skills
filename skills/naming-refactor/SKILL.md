@@ -1,6 +1,8 @@
 ---
 compatibility: Requires Git, uv, and local command and edit access.
 disable-model-invocation: true
+metadata:
+  runtime: local
 name: naming-refactor
 description: Refactor naming and repository structure exhaustively while preserving behavior and external contracts.
 ---
@@ -10,7 +12,8 @@ description: Refactor naming and repository structure exhaustively while preserv
 If a slash or dollar invocation already added these instructions to the conversation, follow them directly. In that
 case, do not invoke this skill again through a skill tool.
 
-Make every name in the current repository communicate one coherent domain model, regardless of refactor cost.
+Make every name in the current repository communicate one coherent domain model, regardless of refactor cost. Track each
+repository path in the local coverage ledger.
 
 ## Contract
 

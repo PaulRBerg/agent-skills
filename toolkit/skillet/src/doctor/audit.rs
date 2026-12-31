@@ -378,12 +378,21 @@ fn check_metadata(skill: &Skill, frontmatter: &Frontmatter, findings: &mut Vec<F
         return;
     };
     for entry in entries {
-        if !matches!(&entry.value.value, FrontmatterValue::String(_)) {
+        let FrontmatterValue::String(value) = &entry.value.value else {
             findings.push(value_finding(
                 skill,
                 entry.value.line,
                 "METADATA_VALUE_INVALID_TYPE",
                 format!("metadata entry {:?} must have a string value", entry.key.value),
+            ));
+            continue;
+        };
+        if entry.key.value == "runtime" && !matches!(value.as_str(), "local" | "portable") {
+            findings.push(value_finding(
+                skill,
+                entry.value.line,
+                "METADATA_RUNTIME_INVALID_VALUE",
+                "metadata.runtime must be local or portable",
             ));
         }
     }

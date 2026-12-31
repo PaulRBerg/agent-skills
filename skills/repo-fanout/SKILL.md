@@ -4,6 +4,8 @@ compatibility:
   Requires Claude Code or Codex CLI, Git, and the ai-coord CLI. Delegation also requires the host and worker
   prerequisites of the orchestration skill.
 disable-model-invocation: true
+metadata:
+  runtime: local
 name: repo-fanout
 skill-dependencies:
   - commit
@@ -21,8 +23,9 @@ from its list.
 If a slash or dollar invocation already placed these instructions in the conversation, follow them directly. In that
 case, do not invoke this skill again through a skill tool.
 
-Run one task in each repository of a supplied set. The `$orchestration` skill owns the delegation mechanics. This skill
-adds the repository set, the per-repository phases, the claims, the commits, and the report.
+Run one task in each repository of a supplied set. Resolve the repository set from local paths. The `$orchestration`
+skill owns the delegation mechanics. This skill adds the repository set, the per-repository phases, the claims, the
+commits, and the report.
 
 Success means that every supplied repository has a final status in the report. Each changed repository has its own
 verification evidence and its own commit.

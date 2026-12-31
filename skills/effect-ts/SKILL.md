@@ -2,6 +2,8 @@
 compatibility:
   Requires a project using current stable Effect 4 packages. Verify exact APIs against the target's installed package
   source. The source-cache helper needs git and network access for its daily fetch.
+metadata:
+  runtime: local
 name: effect-ts
 description:
   Use for nontrivial Effect 4 work including services/layers, typed errors, Schema/JsonSchema, Config,
@@ -11,8 +13,8 @@ description:
 
 # Effect 4
 
-Apply Effect 4 semantics from project-local architecture, the narrowest relevant reference, and source matching the
-target's installed packages.
+Apply Effect 4 semantics in the context of the project's architecture. Use the narrowest relevant reference. Match
+source evidence to the package versions installed in the target workspace.
 
 ## Workflow
 

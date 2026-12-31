@@ -1,5 +1,7 @@
 ---
 argument-hint: "[debrief [<slug>] | <topic>]"
+metadata:
+  runtime: local
 name: html-playground
 skill-dependencies:
   - chromium-browser
@@ -12,6 +14,7 @@ description:
 # HTML Playground Builder
 
 Build a self-contained interactive HTML explorer with controls, live preview, and a copyable natural-language prompt.
+Use the saved HTML file for rendered interaction checks.
 
 Use **debrief mode** when the user asks for a debrief or a saved HTML findings/report from the current task, or invokes
 `debrief [<slug>]`. Otherwise, build a general playground.

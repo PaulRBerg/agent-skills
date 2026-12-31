@@ -2,6 +2,8 @@
 argument-hint: "[folder] [vite|next]"
 compatibility: Requires both local template repositories, Git, tar, Bun, Ni, and Just.
 disable-model-invocation: true
+metadata:
+  runtime: local
 name: website-bootstrap
 skill-dependencies:
   - node-deps-bumper
@@ -12,10 +14,11 @@ description:
 
 # Website Bootstrap
 
-Follow the user's instructions over these defaults. Capture the initial working directory before entering either
-template repository. Use that directory as the destination unless the user specifies a folder. Resolve relative paths
-from that same directory. Default to Vite. Treat a lone `next` or `vite` as the template selector. Use `./next` or
-`./vite` for a folder with that name.
+Follow the user's instructions over these defaults. Default to Vite. Treat a lone `next` or `vite` as the template
+selector. Use `./next` or `./vite` for a folder with that name.
+
+Capture the initial working directory before entering either local template repository. Use that directory as the
+destination unless the user specifies a folder. Resolve relative paths from that same directory.
 
 | Template         | Repository                       |
 | ---------------- | -------------------------------- |

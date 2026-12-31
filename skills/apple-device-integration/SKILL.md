@@ -1,6 +1,8 @@
 ---
 compatibility: Requires macOS and Apple's Xcode MCP device-interaction tools.
 coordination: exempt
+metadata:
+  runtime: local
 name: apple-device-integration
 description:
   Use for device or simulator UI verification through Apple's Xcode MCP after UI changes or an explicit device check.
@@ -28,8 +30,10 @@ don't affect UI (e.g. comments, refactors, non-UI logic).
 For a small check, verify the changed flow directly in the parent session. Delegate only when an independent or long
 verification task benefits from a separate verifier, or when the user asks for delegation.
 
-Check the changed flow and its affected states. Use one representative task-owned simulator by default, or the specific
-device named in the request. Add device variants only when a concrete risk or user or release requirement calls for
+Check the changed flow and its affected states.
+
+For Xcode interaction, use one representative task-owned simulator unless the user names a specific device. In that
+case, use the requested device. Add device variants only when a concrete risk or user or release requirement calls for
 them.
 
 Keep one controller per device at a time. Delegation is never required to drive the device.

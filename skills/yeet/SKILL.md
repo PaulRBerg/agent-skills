@@ -5,6 +5,8 @@ argument-hint:
 compatibility: Authenticated GitHub CLI >= 2.97.0
 coordination: exempt
 effort: high
+metadata:
+  runtime: local
 name: yeet
 skill-dependencies:
   - commit
@@ -25,8 +27,8 @@ rules, and Paul's writing voice.
 
 ## Prerequisites
 
-Use the first required read-only `gh` command in each workflow to validate authentication. Resolve `<skill-dir>` once to
-the absolute directory containing this `SKILL.md`.
+Validate the local GitHub CLI session with the first required read-only `gh` command in each workflow. Resolve
+`<skill-dir>` once to the absolute directory containing this `SKILL.md`.
 
 This skill, rather than the target repository, bundles the `yeet-context.sh` helper. Invoke it as
 `<skill-dir>/scripts/yeet-context.sh`. Never search for it in the target repository. Prefer the helper when the workflow

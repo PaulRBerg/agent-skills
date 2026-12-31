@@ -1,6 +1,8 @@
 ---
 argument-hint: <new-name> | <source-path> <destination-path> [--local-move] [--dry-run]
 disable-model-invocation: true
+metadata:
+  runtime: local
 name: project-relocate
 description:
   "Preview, move or rename a project folder with or without Git. Preserve Codex and Claude Code session references. For
@@ -21,7 +23,7 @@ replacement paths or per-file counts unless the user explicitly requests them.
 
 ## Scope
 
-- With one name, rename the current project folder. Run the helper from the project root.
+- With one name, rename the current project folder. Run the local relocation helper from that project's root.
 - With two paths, move the source folder to the destination. By default, both paths must have the same folder name. If
   the folder names differ and the project identity stays the same, pass `--local-move` to both preview and apply. A move
   preserves the project name, GitHub identity, and `origin` when present. Preview missing parent directories before

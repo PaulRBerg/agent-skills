@@ -1,6 +1,8 @@
 ---
 argument-hint: "[file ...]"
 compatibility: Requires macOS, uv, Poppler, qpdf, Ghostscript, OCRmyPDF with Tesseract language data, and img2pdf.
+metadata:
+  runtime: local
 name: pdf
 description:
   "Use when PDF files are the primary input or output: read, compare, reconcile, extract text/tables/images, OCR scans,
@@ -10,8 +12,8 @@ description:
 
 # PDF
 
-Process PDFs locally on macOS with exact extraction, source preservation, deliberate tool routing, and structural plus
-semantic validation.
+Preserve the source and extract content exactly. Verify both the PDF structure and the meaning of the result. Run the
+selected PDF tools locally on macOS.
 
 ## Invariants
 

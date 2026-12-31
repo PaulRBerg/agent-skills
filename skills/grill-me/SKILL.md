@@ -1,5 +1,7 @@
 ---
 coordination: exempt
+metadata:
+  runtime: portable
 name: grill-me
 description:
   Interview the user relentlessly about a plan or design until every branch of the decision tree has an explicit
@@ -16,14 +18,15 @@ understanding. User instructions take precedence over this skill.
 
 ## Workflow
 
-1. Extract the current objective, constraints, assumptions, and already-made decisions. Map the design tree: each
-   decision branches into dependent decisions. Investigate facts discoverable from the codebase, environment, or
-   supplied evidence instead of asking the user. Put decisions to the user and wait for their answers.
+1. Extract the current objective, constraints, assumptions, and already-made decisions. Map each decision to the
+   decisions that depend on it. If only the conversation is available, use it as the evidence for the interview.
+   Investigate facts discoverable from the codebase, environment, or supplied evidence instead of asking the user. Put
+   decisions to the user and wait for their answers.
 2. Maintain a running decision record with: decision, chosen option, rationale, dependencies, and consequences. Update
    it after every answer. Reopen a recorded decision only when new evidence conflicts with it or the user corrects it.
-3. When fact-finding benefits from delegation and subagents are available, delegate the investigation to a subagent that
-   starts with a fresh context window. Otherwise, investigate directly. Pause all interview questions until every
-   investigating subagent reports back. Use the findings to determine which questions to ask in the next round.
+3. If subagents are available and delegation helps, assign the investigation to a subagent with a fresh context window.
+   Otherwise, investigate directly using the available evidence. Pause all interview questions until every investigating
+   subagent reports back. Use the findings to determine which questions to ask in the next round.
 4. Work in rounds. The frontier contains every unresolved decision whose prerequisites are settled. Ask the entire
    frontier in each round. A question that depends on another open question belongs in a later round. Number each
    question as `### 🔥 Decision <N> — <topic>`, then give `Recommended`, `Why`, `Tradeoff`, and `Question`. Separate

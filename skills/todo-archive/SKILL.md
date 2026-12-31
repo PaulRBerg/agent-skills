@@ -2,6 +2,8 @@
 argument-hint: "[path] [--hint TEXT] [--date YYYY-MM-DD|YYYY_MM_DD] [--dry-run]"
 disable-model-invocation: true
 effort: low
+metadata:
+  runtime: local
 model: sonnet
 name: todo-archive
 description: Archive checked `.ai/TODO.md` tasks into `.ai/todos/YYYY-MM/DD.md`, leaving unchecked tasks.
@@ -11,6 +13,8 @@ description: Archive checked `.ai/TODO.md` tasks into `.ai/todos/YYYY-MM/DD.md`,
 
 If a slash or dollar invocation already added these instructions to the conversation, follow them directly. In that
 case, do not invoke this skill again through a skill tool.
+
+Archive checked tasks from the selected scope. Use the local archive helper to preview or write the result.
 
 ## Arguments
 

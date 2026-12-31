@@ -1,4 +1,6 @@
 ---
+metadata:
+  runtime: local
 name: codebase-design
 description:
   Shared vocabulary for designing deep modules. Use when the user wants to design or improve a module's interface, find
@@ -11,6 +13,8 @@ description:
 Design **deep modules**: substantial behaviour behind a small interface at a clean seam, testable through that
 interface. Use this vocabulary when it clarifies a design decision. The aim is leverage for callers, locality for
 maintainers, and testability.
+
+For a repository review, use local callers and tests to identify what the interface requires callers to know.
 
 ## Glossary
 

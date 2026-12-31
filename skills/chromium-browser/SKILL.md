@@ -2,6 +2,8 @@
 compatibility:
   Requires PRB's attach-only Chrome DevTools MCP wrapper, bundled as scripts/chrome-devtools-mcp.sh, and a
   remote-debugging Chromium browser. On macOS, scripts/ensure-chromium.sh launches that browser when it is closed.
+metadata:
+  runtime: local
 name: chromium-browser
 description:
   Use Chrome DevTools through PRB's shared attach-only Chromium browser for browsing, debugging, automation, visual
@@ -12,8 +14,8 @@ description:
 
 CLI versions checked: Claude Code `2.1.358` for documented browser permissions in computer use.
 
-Operate the configured Chrome DevTools MCP against the existing shared browser without disrupting unrelated tabs or
-authenticated state.
+Preserve unrelated tabs and authenticated state in the existing shared browser. Use the configured Chrome DevTools MCP
+for rendered page interaction.
 
 Prefer this skill for rendered web pages in shared Chromium. When they fit, use search, fetch, APIs, CLIs, or connectors
 for retrieval. Use host computer-use/CUA tools for native apps, browser chrome, and browser-internal pages such as

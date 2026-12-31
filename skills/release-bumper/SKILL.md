@@ -5,6 +5,8 @@ compatibility:
   1Password extension.
 disable-model-invocation: true
 effort: high
+metadata:
+  runtime: local
 model: sonnet
 name: release-bumper
 skill-dependencies:
@@ -18,7 +20,8 @@ description: "Cut a release: bump versions, write changelogs, commit, tag, and a
 If a slash or dollar invocation already added these instructions to the conversation, follow them directly. In that
 case, do not invoke this skill again through a skill tool.
 
-Release one package or several packages with version bumps, changelog entries, commits, and tags.
+Release one package or several packages. The local release work covers version bumps, changelog entries, commits, and
+annotated tags.
 
 A non-dry-run invocation authorizes the repository-local version edits, changelogs, commits, and annotated tags defined
 by this workflow. Do not add a generic confirmation gate after the agent derives the release plan. Ask only when an

@@ -1,4 +1,6 @@
 ---
+metadata:
+  runtime: local
 name: vitest
 description:
   "Use for Vitest in TypeScript projects (Node, bun, React/Next.js, Effect): write, run, or debug unit/component tests,
@@ -7,9 +9,9 @@ description:
 
 # Vitest
 
-Repository configuration, projects, setup, imports/globals, environments, aliases, test placement, and cleanup own the
-test contract. Inspect them and nearby tests before adding generic patterns. Do not add globals, jsdom, coverage, new
-setup, or browser mode by default.
+The repository defines the test contract. Before adding generic patterns, inspect nearby tests and local Vitest
+configuration. Check projects, setup, imports/globals, environments, aliases, test placement, and cleanup. Do not add
+globals, jsdom, coverage, new setup, or browser mode by default.
 
 ## Workflow
 

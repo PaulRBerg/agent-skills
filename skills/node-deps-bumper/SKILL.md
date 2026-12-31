@@ -2,6 +2,8 @@
 argument-hint: "[--dry-run] [package ...] [repo-path ...]"
 compatibility: The plan and catalog helpers require uv and Python 3.14+. The direct writer requires Node.js 24+.
 effort: medium
+metadata:
+  runtime: local
 model: sonnet
 name: node-deps-bumper
 skill-dependencies:
@@ -11,8 +13,8 @@ description: "Use for dependency updates: bump npm/pnpm/yarn/bun packages, check
 
 # Node Dependency Bumper
 
-Use Taze to build one structured update plan, apply compatible ranged updates, and make major-version decisions as a
-batch.
+Use local Taze results to build one structured update plan. Apply compatible ranged updates and make major-version
+decisions as a batch.
 
 ## Adding Dependencies
 

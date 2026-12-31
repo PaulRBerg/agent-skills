@@ -2,6 +2,8 @@
 argument-hint: "[paths] [--max-runtime DURATION]"
 compatibility: Requires Git and local command and edit access.
 disable-model-invocation: true
+metadata:
+  runtime: local
 name: fresh-eyes-sweep
 skill-dependencies:
   - cli-gh
@@ -19,9 +21,9 @@ description:
 If a slash or dollar invocation already added these instructions to the conversation, follow them directly. In that
 case, do not invoke this skill again through a skill tool.
 
-Inspect the requested Git scope for mistakes supported by evidence. Fix every safe issue. Account for every mapped file.
-A verified no-op requires that coverage and a full pass that finds nothing new. Leave sound work unchanged. Edits are
-not required to demonstrate a successful sweep.
+Inspect the requested scope in the local Git worktree for mistakes supported by evidence. Fix every safe issue. Account
+for every mapped file. A verified no-op requires that coverage and a full pass that finds nothing new. Leave sound work
+unchanged. Edits are not required to demonstrate a successful sweep.
 
 `--max-runtime DURATION` is optional: it is a positive integer followed by `m` or `h`, such as `45m` or `3h`. Reject an
 invalid duration, unknown option, or ambiguous positional input. When a deadline is supplied, calculate it before

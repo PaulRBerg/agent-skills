@@ -2,6 +2,8 @@
 argument-hint: "<chain-name-or-id|address|transaction-hash|order-id>"
 compatibility: RouteMesh requests require the `routemesh` CLI initialized on macOS with `routemesh init`.
 coordination: exempt
+metadata:
+  runtime: local
 name: evm-atlas
 skill-dependencies:
   - chromium-browser
@@ -20,8 +22,8 @@ description:
 
 This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 
-Resolve and query only the target mainnets in `references/generated/target-mainnets.json`, under a strict read-only
-boundary.
+Keep all queries read-only. Use the bundled `references/generated/target-mainnets.json` registry to limit resolution and
+queries to the target mainnets.
 
 Before you collect browser UI evidence, load `chromium-browser`. Follow its page-ownership, live-tool, and privacy
 contract. If the skill or required browser tools are unavailable, use the documented provider fallbacks.

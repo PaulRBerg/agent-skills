@@ -1,4 +1,6 @@
 ---
+metadata:
+  runtime: local
 name: docx-design
 description:
   Create editable Microsoft Word documents or edit and restyle DOCX layouts. Use for typography, page layout, and
@@ -75,9 +77,10 @@ Increase line spacing if the tallest glyphs clip. Widen the hanging indent if lo
 
 ## Verify the saved file
 
-Reopen the DOCX and update pagination fields. Check that the text, styles, lists, and tables remain editable. Compare
-the saved content with the source and requested edits, including headers, footnotes, tables, and annexes. For legal
-documents, check party names, identifiers, dates, amounts, clause numbers, references, and signature fields.
+Reopen the saved DOCX in the authoring environment and update pagination fields. Check that the text, styles, lists, and
+tables remain editable. Compare the saved content with the source and requested edits, including headers, footnotes,
+tables, and annexes. For legal documents, check party names, identifiers, dates, amounts, clause numbers, references,
+and signature fields.
 
 Render the saved DOCX and inspect every page at reading size. Check font substitution, margins, line endings, heading
 placement, table breaks, signature space, and footer clearance. Look for clipped text and blank pages. Correct defects

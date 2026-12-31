@@ -1,5 +1,7 @@
 ---
 coordination: exempt
+metadata:
+  runtime: local
 name: interview-me
 description:
   Interview the user about a plan, idea, or design through a short sequence of high-leverage questions, then summarize
@@ -15,8 +17,9 @@ Clarify what the user wants through a focused, conversational interview without 
 
 ## Workflow
 
-1. Extract the current objective, audience, constraints, assumptions, and already-made choices. Investigate facts
-   available from the conversation, codebase, or supplied evidence instead of asking for them.
+1. Extract the current objective, audience, constraints, assumptions, and already-made choices. Investigate facts from
+   the conversation and supplied evidence instead of asking for them. When relevant code is available locally, inspect
+   it for answers before asking the user.
 2. Ask exactly one concise question per turn in plain conversational language. Format every question turn as
    `### 💬 Question <N> — <topic>`, followed by `**🧭 Context**`, optional `**🎯 Recommended**`, and `**❓ Question**`
    sections, with each label on its own line. Keep the context brief. Include a recommended default only when it makes

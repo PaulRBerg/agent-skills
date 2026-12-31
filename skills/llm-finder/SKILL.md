@@ -3,6 +3,8 @@ argument-hint: "[task or use case]"
 compatibility: Requires network access. The optional Gateway helper requires Bun 1.4+ or Node.js 24+.
 coordination: exempt
 disable-model-invocation: true
+metadata:
+  runtime: local
 name: llm-finder
 skill-dependencies:
   - chromium-browser
@@ -104,8 +106,8 @@ recommendation. State the exact missing input and complete independent research 
 
 ## Gateway Helper
 
-Resolve `scripts/` relative to this skill directory. The helper uses runtime builtins and needs no package installation.
-It reads the public catalog without authentication:
+For the optional local Gateway lookup, resolve `scripts/` relative to this skill directory. The helper uses runtime
+builtins and needs no package installation. It reads the public catalog without authentication:
 
 ```sh
 bun run <skill-root>/scripts/gateway-models.ts --input image --tag structured-output --region eu --max-input 2

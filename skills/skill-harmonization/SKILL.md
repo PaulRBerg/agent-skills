@@ -2,6 +2,8 @@
 argument-hint: "[task]"
 compatibility: Requires Git and ai-skillet 1.0.0+.
 disable-model-invocation: true
+metadata:
+  runtime: local
 name: skill-harmonization
 description: Harmonize a repository's skill portfolio across catalog and user-installed skills.
 ---
@@ -11,9 +13,9 @@ description: Harmonize a repository's skill portfolio across catalog and user-in
 If a slash or dollar invocation already supplied these instructions, follow them directly. In that case, do not invoke
 this skill again through a skill tool.
 
-Treat the current Git repository and relevant user-installed skills as one repository-centered portfolio. Inventory it
-mechanically. Distinguish defects from judgment calls and deliberate relationships. Then report, plan, or implement
-according to the invoking task's authority.
+Treat the current Git repository and relevant user-installed skills as one repository-centered portfolio. Use the local
+`ai-skillet map` inventory to identify candidates. Distinguish defects from judgment calls and deliberate relationships.
+Then report, plan, or implement according to the invoking task's authority.
 
 Success means every repository skill was considered against relevant repository and user candidates. Every conclusion
 has path and client evidence. Observations remain separate from inference. The selected mode ends with appropriate

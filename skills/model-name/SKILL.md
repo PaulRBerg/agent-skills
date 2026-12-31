@@ -1,6 +1,8 @@
 ---
 compatibility: The Codex fallback uses jq and local session storage.
 coordination: exempt
+metadata:
+  runtime: local
 name: model-name
 description:
   Resolve the current model's display name for a credit, co-signature or direct question about model identity.
@@ -15,8 +17,9 @@ This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 Use the exact model identifier from trusted runtime metadata for this turn. Never infer it from a prompt, an example, a
 configured default or a previous turn.
 
-If Codex gives only a family name or no identifier, run this read-only lookup in the current session. It checks the
-thread ID and uses only the latest turn's context. Do not print transcript content.
+If Codex gives only a family name or no identifier, run this read-only lookup in the current session. The lookup uses
+`jq` and local session storage. It checks the thread ID and uses only the latest turn's context. Do not print transcript
+content.
 
 ```sh
 (

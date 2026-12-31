@@ -1,5 +1,7 @@
 ---
 argument-hint: "[file]"
+metadata:
+  runtime: local
 name: spreadsheets
 description:
   "Use when CSV, TSV, or Excel (.xlsx) is the primary input/output: design or review text-table schemas, inspect,
@@ -28,7 +30,9 @@ validation.
 
 ## Factual Profiling
 
-Resolve helper paths from this `SKILL.md`. Profile unknown data before choosing a transformation tool:
+Profile unknown data before choosing a transformation tool.
+
+For local profiling, resolve helper paths from this `SKILL.md`.
 
 ```sh
 uv run "<skill-dir>/scripts/profile.py" <file>

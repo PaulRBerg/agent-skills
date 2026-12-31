@@ -1,5 +1,7 @@
 ---
 coordination: exempt
+metadata:
+  runtime: local
 name: cli-cast
 skill-dependencies:
   - evm-atlas
@@ -13,8 +15,8 @@ description:
 
 This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 
-Separate read, preparation, simulation, signing, and broadcast. Do not hide state-changing actions inside command
-construction.
+Separate read, preparation, simulation, signing, and broadcast. Do not hide state-changing actions when you construct
+local `cast` commands.
 
 For EIP-7702 authorization or delegation revocation, read [references/eip7702.md](references/eip7702.md) before
 preparation. It defines signer selection, authority versus transaction sender, and conditional staged approval. It also

@@ -2,6 +2,8 @@
 argument-hint: "[path] [--dry-run]"
 compatibility: macOS 15 or later only. Deletions use the system `/usr/bin/trash` command.
 disable-model-invocation: true
+metadata:
+  runtime: local
 name: ai-prune
 description:
   Prune agent scratch directories on macOS. Trash clearly outdated `.ai/` and `.cache/` entries. Leave `.ai/todos`
@@ -14,10 +16,10 @@ If a slash or dollar invocation already added these instructions to the conversa
 case, do not invoke this skill again through a skill tool.
 
 Review everything under `.ai/` and `.cache/`. Decide which entries are clearly outdated relative to the repository's
-current state. Move the matching entries to the macOS Trash. Prefer to keep entries. Change only entries with concrete
-evidence that they are outdated.
+current state. Prefer to keep entries. Change only entries with concrete evidence that they are outdated.
 
-This skill runs only on macOS. If `uname -s` is not `Darwin` or `/usr/bin/trash` is missing, stop and report.
+This skill runs only on macOS. If `uname -s` is not `Darwin` or `/usr/bin/trash` is missing, stop and report. Outside a
+dry run, move the matching entries to the macOS Trash.
 
 ## Arguments
 

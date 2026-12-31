@@ -1,6 +1,8 @@
 ---
 argument-hint: "[path ...] [--dry-run]"
 disable-model-invocation: true
+metadata:
+  runtime: local
 name: deslop
 description:
   Remove unnecessary code, files, and prose, consolidate related logic and guidance, and retire obsolete behavior with
@@ -36,8 +38,9 @@ yourself. Do not add a default approval checkpoint after planning.
 
 ## 1. Understand the Selected System
 
-Inspect authors' sources with bounded searches. Exclude dependency, build, cache, vendor, and generated directories from
-broad discovery. Follow relevant consumers and execution paths beyond the first search hit.
+Use bounded searches to inspect the authors' sources in the selected local repositories. Exclude dependency, build,
+cache, vendor, and generated directories from broad discovery. Follow relevant consumers and execution paths beyond the
+first search hit.
 
 Build a compact system map from entry points, code, tests, documentation, agent guidance, manifests, scripts, and
 configuration:

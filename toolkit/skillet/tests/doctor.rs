@@ -325,6 +325,50 @@ fn metadata_install_targets_must_be_a_string() {
 }
 
 #[test]
+fn metadata_runtime_accepts_only_exact_strings_and_is_skipped_for_dependencies() {
+    let root = TempDir::new().unwrap();
+    let fixtures = [
+        ("implicit", ""),
+        ("local", "metadata:\n  runtime: local\n"),
+        ("portable", "metadata:\n  runtime: portable\n"),
+        ("wrong-case", "metadata:\n  runtime: Portable\n"),
+        ("trailing-space", "metadata:\n  runtime: \"portable \"\n"),
+        ("wrong-type", "metadata:\n  runtime: [portable]\n"),
+    ];
+    for (name, fields) in fixtures {
+        write_skill(root.path(), name, fields, "## Completion\n\nReport verification.");
+        write_metadata(root.path(), name, "policy:\n  allow_implicit_invocation: true\n");
+    }
+    write_readme(root.path(), &fixtures.map(|(name, _)| name));
+
+    let (output, report) = run_json(root.path(), &[]);
+    assert_eq!(output.status.code(), Some(1));
+    let mut findings = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|finding| {
+            let path = std::path::Path::new(finding["path"].as_str().unwrap());
+            let name = path.parent().unwrap().file_name().unwrap().to_str().unwrap();
+            (name, finding["code"].as_str().unwrap(), finding["line"].as_u64().unwrap())
+        })
+        .collect::<Vec<_>>();
+    findings.sort_unstable();
+    assert_eq!(
+        findings,
+        [
+            ("trailing-space", "METADATA_RUNTIME_INVALID_VALUE", 3),
+            ("wrong-case", "METADATA_RUNTIME_INVALID_VALUE", 3),
+            ("wrong-type", "METADATA_VALUE_INVALID_TYPE", 3),
+        ]
+    );
+
+    let (output, report) = run_json(root.path(), &["--dependencies-only"]);
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(report["findings"], serde_json::json!([]));
+}
+
+#[test]
 fn explicit_claude_defaults_are_accepted_without_findings() {
     let root = TempDir::new().unwrap();
     common::write(

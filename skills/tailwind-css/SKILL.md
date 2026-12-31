@@ -1,4 +1,6 @@
 ---
+metadata:
+  runtime: local
 name: tailwind-css
 user-invocable: false
 description:
@@ -8,9 +10,10 @@ description:
 
 # Tailwind CSS
 
-Follow the installed Tailwind version and the repository's tokens, components, class-merging utility, CSS entrypoint,
-and nearby UI. They take precedence over this skill. Do not add packages, change integration, or migrate versions
-without a request and local need.
+Use the installed Tailwind version to determine which syntax the project supports. Follow the repository's tokens,
+components, class-merging utility, CSS entrypoint, and nearby UI. The installed version and project conventions take
+precedence over this skill. Do not add packages, change integration, or migrate versions without a request and local
+need.
 
 ## Routing
 

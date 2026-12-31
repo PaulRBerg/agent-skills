@@ -1,6 +1,8 @@
 ---
 argument-hint: <task>
 coordination: exempt
+metadata:
+  runtime: local
 name: agents-introspection
 description:
   Use local Codex/Claude Code transcripts to assess recurrence risk for agent behavior. Recommend durable fixes to
@@ -23,8 +25,9 @@ transcript ownership.
 If a slash or dollar invocation already placed these instructions in the conversation, follow them directly. In that
 case, do not invoke this skill again through a skill tool.
 
-Determine whether prior Codex and Claude Code work in the current project establishes a recurrence risk for the user's
-task. Then recommend the smallest durable intervention justified by the evidence.
+Assess recurrence risk for the user's task from prior Codex and Claude Code work in the current project. Use local
+transcript metadata or the session working directory to identify the project. Recommend the smallest durable
+intervention justified by the evidence.
 
 Success means the report identifies transcript coverage and separates observed behavior from inference. It applies a
 consistent evidence bar. It either proposes a concrete prevention step or explains why no durable change is justified.

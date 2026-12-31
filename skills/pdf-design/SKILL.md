@@ -1,5 +1,7 @@
 ---
 compatibility: Builds require a local PDF exporter and a PDF renderer.
+metadata:
+  runtime: local
 name: pdf-design
 description:
   Use to design, substantially redesign, or critique PDF reports, briefs, one-pagers, and proposals. Develops editorial
@@ -19,8 +21,9 @@ filling fall outside its scope.
 
 - For a critique or plan, inspect the available material without changing files. Identify the pages, the effect on the
   reader, and the most useful revisions. Stop there.
-- For a build or redesign, inspect the sources, existing pages, brand rules, assets, and export workflow. Keep the
-  existing toolchain and preserve the originals. Produce and deliver the actual PDF.
+- For a build or redesign, inspect the sources, existing pages, brand rules, assets, and export workflow. Use a local
+  PDF exporter and renderer for the build checks. Keep the existing toolchain and preserve the originals. Produce and
+  deliver the actual PDF.
 - Identify who reads the document, in what setting, and what they need to decide, understand, or find. Establish the
   format, page budget, and distribution requirements. State material assumptions before building. Keep design
   exploration internal unless the user asks for options.

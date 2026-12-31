@@ -1,5 +1,7 @@
 ---
 coordination: exempt
+metadata:
+  runtime: portable
 name: brainstorm-with-me
 description:
   Brainstorm with the user to generate, combine, and refine non-obvious ideas into a promising concept. Use when the
@@ -10,12 +12,14 @@ description:
 
 This skill is coordination-exempt: skip the ai-coord gate for its declared work.
 
-Develop a non-obvious, useful concept through a focused creative interview. Then return one substantial synthesis.
+Develop a non-obvious, useful concept through a focused creative interview. Then return one substantial synthesis. User
+instructions take precedence over this skill.
 
 ## Workflow
 
-1. Extract the objective, audience, constraints, taste signals, and what feels stale about the obvious answers.
-   Investigate facts available from the conversation, codebase, or supplied evidence instead of asking for them.
+1. Extract the objective, audience, constraints, taste signals, and what feels stale about the obvious answers. Use the
+   conversation and supplied evidence to establish facts. If you have access to relevant code, inspect it too. Reserve
+   questions for what the evidence leaves open.
 2. Ask exactly one concrete question per turn. Format every question turn as `### 💡 Question <N> — <topic>`, followed
    by `**🧭 Context**`, optional `**🎯 Answer shape**`, and `**❓ Question**`, with each label on its own line. Keep the
    context brief and put exactly one question in the final section. When they make an abstract choice easier to answer,
