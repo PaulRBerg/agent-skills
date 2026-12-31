@@ -43,6 +43,10 @@ loaded, inherited through a scope chain, conditional or path-scoped, or independ
   self-containment.
 - Replace equivalent lists of prohibitions with one positive decision rule. Retain rationale only when it changes how a
   rule is interpreted. Retain one minimal example only for an exact requirement or an evidenced failure.
+- Test each approval rule against a clear request for the same action and scope. If the agent must ask again, identify
+  what requires separate approval. Preserve safety rules, policy, host limits, and read-only scope. Within the
+  authorized edit scope, replace unsupported approval steps with checks the agent can perform. Look for prompts based
+  only on routine verification, work volume, or a one-time precaution.
 - Route specialized guidance to the deepest existing applicable context or an existing on-demand doc or skill. When no
   suitable target exists, apply the higher creation bar in `references/maintain-skills.md` for skill candidates and the
   placement rules in `references/create-docs.md` for missing context. Preserve explicit creation and move approvals.

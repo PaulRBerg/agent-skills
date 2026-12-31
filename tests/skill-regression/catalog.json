@@ -37,6 +37,7 @@
         "catalog-guard": "references/create-skill.md#1. Apply the Repository Catalog Guard :: If they define a skill source catalog and lifecycle, stop this workflow",
         "review-existing": "references/create-skill.md#Review Existing Skills :: Complete this read-only review before scaffolding or handing creation to a catalog workflow … public and private global skills and project-local skills throughout the working repository … Include skills absent from the installed list … Reuse an available skill … Extend a skill … linking a focused reference … Create when no candidate fits … ask whether to use it or create the separate skill",
         "confirmed-deletes": "SKILL.md#Maintenance Authority :: Require explicit confirmation before deleting README.md, AGENTS.md",
+        "approval-scope": "references/writing-great-skills.md#Write for Reliable Execution :: When a clear request or prior approval covers both, proceed unless a required separate approval is missing … Do not require approval solely for the amount of work … Prepare and apply the migration to staging … If they pass, apply the migration to staging … Verify the staging schema … A separate staging approval is required and pending … Ask for approval to run the specific migration on staging",
         "completion": "SKILL.md#Completion and Report :: Context updated only after writes and required validation pass"
       }
     },

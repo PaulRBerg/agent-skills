@@ -68,6 +68,8 @@ Keep AGENTS.md concise, imperative, and scoped:
 - Include commands whose runner, order, side effects, environment, or failure behavior matters.
 - Include non-obvious architecture, style, naming, generated-file, ownership, safety, external-disclosure, credential,
   deployment, financial, recipient-scoped data-handling, and review constraints supported by evidence.
+- Assign routine checks to the agent. For each approval rule, state what the user's request covers and when the agent
+  must ask separately.
 - Exclude generic tool tutorials, long directory trees, and package-script inventories that add no preference or
   warning.
 - Make AGENTS.md a map. Link deeper context docs instead of inlining them. Keep it short enough to load on every task.

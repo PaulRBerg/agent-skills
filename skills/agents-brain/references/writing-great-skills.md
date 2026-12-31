@@ -172,9 +172,12 @@ boundary only when observed behavior still justifies it.
 
 Make authority and follow-through concrete:
 
-- State that explicit user instructions take precedence over skill defaults. Carry established approvals forward. Define
-  each approval gate by its action and target. Name routine steps that existing authority covers. Preserve host
-  restrictions and required approval for destructive or external actions.
+- State that explicit user instructions take precedence over skill defaults. Define each approval by action and scope,
+  including the target. When a clear request or prior approval covers both, proceed unless a required separate approval
+  is missing. Preserve safety rules, policy, host restrictions, and required approvals for destructive or external
+  actions.
+- Name routine steps that existing authority covers. Assign routine verification to the agent. Do not require approval
+  solely for the amount of work.
 - Resolve discoverable facts before asking. Use stated assumptions for routine reversible choices. Ask when missing
   user-owned input would change scope, safety, or the intended outcome. Continue independent work.
 - Before requesting approval, prepare the concrete result the user must review within existing authority. When a skill
@@ -183,8 +186,8 @@ Make authority and follow-through concrete:
   approach within the same authority. Name real stop conditions, including read-only scope, hard limits, and missing
   authority. Treat progress summaries, offers to continue, and milestones as updates while required work remains.
 - Apply new user directions to the active task. Carry forward completed work and requirements that still apply. Keep
-  one-time decisions scoped to the task. When maintaining durable guidance, remove expired cautions and preserve
-  standing rules.
+  one-time decisions and precautions specific to that task. When maintaining durable guidance, remove expired cautions
+  and preserve standing rules.
 
 For example, a migration skill can show how different authority changes the next action.
 
@@ -194,7 +197,13 @@ Input: Prepare and verify the migration locally.
 Action: Write the migration and test it on the local fixture. Report the test result.
 </example>
 <example>
-Input: Prepare and apply the migration to staging. A separate staging approval is required and pending.
+Input: Prepare and apply the migration to staging.
+Action: Write the migration and run local checks. If they pass, apply the migration to staging.
+Verify the staging schema and report the result.
+</example>
+<example>
+Input: Prepare and apply the migration to staging.
+Policy: A separate staging approval is required and pending.
 Action: Finish local checks. Ask for approval to run the specific migration on staging.
 </example>
 ```
