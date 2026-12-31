@@ -230,6 +230,9 @@ defects. For each test, identify the required behavior it protects, then:
   parameterized test. Remove a narrower test when another test's assertions fully cover it. Combine duplicates across
   files into the owning suite.
 
+Check that successful fixtures can come from the real producer. Keep malformed fixtures that verify rejection. Repair an
+unrealistic fixture instead of deleting a useful test.
+
 Before deleting or merging, confirm the protected behavior is obsolete or still covered by a named retained test. When
 the overlap is not obvious, use coverage output or temporarily break the targeted code.
 

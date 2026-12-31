@@ -286,7 +286,7 @@
       },
       "contract": {
         "proven-removal": "SKILL.md#3. Prove Removals and Execute :: Missing text references alone do not prove deadness … retain the candidate until resolved",
-        "tests-keep-coverage": "SKILL.md#Tests :: Before deleting a test, prove that its behavior is obsolete or identify the retained test that covers it … Never remove a failing or flaky test merely to make checks pass",
+        "tests-keep-coverage": "SKILL.md#Tests :: Before deleting a test, prove that its behavior is obsolete or identify the retained test that covers it … Keep regression tests for fixed bugs unless another retained test demonstrably covers the same case … Never remove a failing or flaky test merely to make checks pass",
         "demonstrated-cost": "SKILL.md#Deslop :: AI origin, age, size, file count, and personal taste alone do not establish that cost",
         "completion": "SKILL.md#4. Verify and Report :: Finish when selected areas are accounted for, authorized cleanup is complete, and required checks pass"
       }
