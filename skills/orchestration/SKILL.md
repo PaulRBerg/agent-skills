@@ -355,8 +355,7 @@ under the applicable maintenance policy. Plan Mode still prohibits edits.
 After every required agent succeeds and the task is verified — never for a blocked, failed, or partial handoff — the
 parent alone judges skill-evolution opportunities. Agents never make the recommendation. Recommend only a stable,
 reusable workflow credibly likely to recur. Reject one-offs, rare contingencies, incidental cleanup, and speculative
-value. For a new skill, state repo-local vs. global `~/projects/agent-skills` placement. For a revision, name the exact
-skills and why.
+value. For a new skill, state repo-local vs. global `~/skills` placement. For a revision, name the exact skills and why.
 
 When a proposal clears this bar, append at most one compact suggestion (≤2 short sentences) to the adapter's existing
 completion report. Keep its format unchanged. Then offer `$task-handoff` as the next action. Never auto-invoke

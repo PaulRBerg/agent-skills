@@ -27,7 +27,7 @@ skills whose watched upstream sources changed.
 
 ## Workflow
 
-1. Work in the current checkout. In an isolated clone, never touch the shared `~/projects/agent-skills` worktree.
+1. Work in the current checkout. In an isolated clone, never touch the shared `~/skills` worktree.
 2. Before editing, confirm the worktree is clean. If it is dirty, stop and report the dirty paths.
 3. For each requested CLI skill:
    - Confirm `skills/<cli-skill>/SKILL.md` exists.
