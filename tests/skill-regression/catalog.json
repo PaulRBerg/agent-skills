@@ -605,7 +605,7 @@
       "contract": {
         "user-only": "SKILL.md@frontmatter :: disable-model-invocation: true",
         "token-bound-apply": "SKILL.md#Workflow :: Pass the preview's exact token … Never bypass its clean-tree, target-path, or token checks",
-        "protected-files": "SKILL.md#Scope :: Treat Codex rollouts, archives, and SQLite state as read-only … skip PROMPT.md, TODO.md, and symlinks",
+        "protected-files": "SKILL.md#Scope :: Treat Codex rollouts, archives, history, and session databases such as state_5.sqlite as read-only … Limit these edits to the settings table in .codex-global-state.sqlite and the legacy .codex-global-state.json file … skip PROMPT.md, TODO.md, and symlinks",
         "non-git": "SKILL.md#Workflow :: For a non-Git folder … non_git … local_only … Reject non-Git folders that contain nested repositories",
         "dry-run-writes-nothing": "tests/project-relocate/test_project_relocate.py :: def test_dry_run_has_no_mutations",
         "completion": "SKILL.md#Completion :: Apply completion requires the destination folder … Verify the GitHub identity and origin for repositories with remotes … If rollback is incomplete, stop"

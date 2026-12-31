@@ -26,7 +26,8 @@ SPEC = importlib.util.spec_from_file_location("project_relocate", SCRIPT)
 assert SPEC is not None and SPEC.loader is not None
 HELPER = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = HELPER
-SPEC.loader.exec_module(HELPER)
+with patch.object(sys, "path", [str(SCRIPT.parent), *sys.path]):
+    SPEC.loader.exec_module(HELPER)
 
 THREAD_ID = "01953a84-42ea-7ae2-a6ad-22ec7dca7000"
 OTHER_THREAD_ID = "01953a84-42ea-7ae2-a6ad-22ec7dca7001"
@@ -274,6 +275,21 @@ class ProjectRelocateTests(unittest.TestCase):
         result = self.run_script(*args, "--apply", "--confirm", report["confirmation_token"])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((destination / "README.md").read_text(), identity + f"{destination}/src\n")
+        self.assertFalse((Path(self.env["HOME"]) / "gh-writes").exists())
+        self.repo = destination
+        subprocess.run(["git", "commit", "-qam", "moved paths"], cwd=destination, check=True)
+        rename = self.run_script("new-repo", "--dry-run")
+        self.assertEqual(rename.returncode, 64)
+        self.assertIn("repo/folder mismatch", rename.stderr)
+        reverse = (str(destination), str(source), "--local-move")
+        result = self.run_script(*reverse, "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["new_repo"], "owner/old-repo")
+        result = self.run_script(*reverse, "--apply", "--confirm", report["confirmation_token"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["repo"], "owner/old-repo")
+        self.assertEqual((source / "README.md").read_text(), identity + f"{source}/src\n")
         self.assertFalse((Path(self.env["HOME"]) / "gh-writes").exists())
         self.assertIn("remote get-url origin", trace.read_text())
         self.assertNotIn("remote set-url", trace.read_text())
@@ -745,6 +761,55 @@ class ProjectRelocateTests(unittest.TestCase):
         self.assertEqual(session.read_bytes(), session_bytes)
         self.assertEqual(config.read_text(), "paths = " + after)
         self.assertEqual(claude_session.read_text(), after)
+
+    def test_desktop_settings_move_without_transcripts(self) -> None:
+        source = self.repo.resolve()
+        destination = source.with_name("new-folder")
+        args = (str(source), str(destination), "--local-move")
+        codex = source.parent / "custom-codex"
+        self.env["CODEX_HOME"] = str(codex)
+        codex.mkdir()
+        settings = codex / ".codex-global-state.json"
+        original = json.dumps({"active-workspace-roots": [str(source)]})
+        settings.write_text(original)
+        config = codex / "config.toml"
+        config.write_text(f'project = "{source}"')
+        summary = [{"path": str(settings), "occurrences": 1}]
+
+        result = self.run_script(*args, "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["codex_resume"], {})
+        self.assertEqual(report["codex_desktop"], summary)
+        self.assertEqual(settings.read_text(), original)
+        result = self.run_script(*args, "--apply", "--confirm", report["confirmation_token"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["codex_desktop"], summary)
+        self.assertEqual(json.loads(settings.read_text())["active-workspace-roots"], [str(destination)])
+        self.assertEqual(config.read_text(), f'project = "{source}"')
+
+    def test_desktop_commit_failure_rolls_back_folder_and_replacements(self) -> None:
+        source = self.repo.resolve()
+        destination = source.parent / "work" / source.name
+        readme = source / "README.md"
+        readme.write_text(str(source))
+        subprocess.run(["git", "commit", "-qam", "path fixture"], cwd=source, check=True)
+        with patch.dict(os.environ, self.env, clear=True):
+            plan = HELPER.preflight(str(source), str(destination))
+
+        @contextlib.contextmanager
+        def fail_commit():
+            yield
+            self.assertEqual((destination / "README.md").read_text(), str(destination))
+            raise HELPER.DesktopError("injected Desktop commit failure")
+
+        with (
+            patch.object(type(plan["desktop"]), "transaction", return_value=fail_commit()),
+            self.assertRaisesRegex(HELPER.RenameError, "injected Desktop commit failure; rollback completed"),
+        ):
+            HELPER.apply(plan)
+        self.assertEqual(readme.read_text(), str(source))
+        self.assertFalse(destination.parent.exists())
 
     def test_only_active_rollout_workspaces_activate_continuity(self) -> None:
         codex = Path(self.env["HOME"]) / ".codex"

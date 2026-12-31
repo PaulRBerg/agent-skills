@@ -32,8 +32,13 @@ replacement paths or per-file counts unless the user explicitly requests them.
 - When the project has an active Claude Code or Codex transcript, update literal old paths in
   `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`, `~/claude/projects` when present, and
   `${CODEX_HOME:-~/.codex}/config.toml`.
-- Treat Codex rollouts, archives, and SQLite state as read-only. Use active rollout metadata to find threads that can
-  resume from the destination workspace.
+- Treat Codex rollouts, archives, history, and session databases such as `state_5.sqlite` as read-only. Use active
+  rollout metadata to find threads that can resume from the destination workspace.
+- Even without active transcripts, update Codex Desktop workspace paths under `${CODEX_HOME:-~/.codex}`. Limit these
+  edits to the `settings` table in `.codex-global-state.sqlite` and the legacy `.codex-global-state.json` file. Skip
+  symlinks. Check workspace roots, sidebar settings, and working directories for Claude imports. Update a Desktop
+  project name only when its sole root equals the source and its name equals the source folder name. Preserve custom
+  names and names of projects with multiple roots.
 - On rename, update absolute project paths, exact name fields, whole-line project names or headings, and matching GitHub
   URLs. Preserve other old-name occurrences, including imports, prose, and command selectors.
 - For any move, replace only the old absolute project path inside project files.
@@ -43,8 +48,8 @@ replacement paths or per-file counts unless the user explicitly requests them.
 - When the user explicitly authorizes updates to notes, dependencies, caches, or generated files, pass
   `--include-local-state` to both preview and apply. This includes those text files while preserving file permissions.
   Symlinks, binary files, and `.git` remain excluded.
-- The helper honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME`, gates continuity updates on active transcripts, and replaces
-  only the absolute project path in continuity stores and Codex config.
+- The helper honors `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. In Claude stores and Codex config, it replaces only the
+  absolute project path.
 - Do not modify other transcript stores, archives, remotes, or repositories.
 
 ## Workflow
@@ -66,8 +71,8 @@ replacement paths or per-file counts unless the user explicitly requests them.
    - For Codex, the helper reads `session_meta` from `.jsonl` and `.jsonl.zst` rollouts in
      `${CODEX_HOME:-~/.codex}/sessions`. The saved working directory must be the project root or a subdirectory. The
      helper requires a valid thread ID.
-   - If neither store has an active transcript for the project, continue with the requested rename or move without
-     continuity edits.
+   - If neither store has an active transcript for the project, skip Claude store and Codex config edits. Still check
+     Codex Desktop settings.
 
 2. Resolve the skill directory and run the helper from the project root to produce a read-only preview. Use `uv` to
    select Python 3.14 or later for standard library Zstandard support.
@@ -88,9 +93,9 @@ replacement paths or per-file counts unless the user explicitly requests them.
 
    - For a non-Git folder, expect `"non_git": true` and `"local_only": true`. Keep both paths outside Git. Reject
      non-Git folders that contain nested repositories.
-   - For Git, require a clean worktree. Linked worktrees and external Git directories are unsupported. For repositories
-     with remotes, verify that the source folder name matches the GitHub repository name. For repositories without
-     remotes, expect `"local_only": true`.
+   - For Git, require a clean worktree. Linked worktrees and external Git directories are unsupported. For a GitHub
+     rename, require the source folder name to match the GitHub repository name. Moves preserve the GitHub identity even
+     when these names differ. For repositories without remotes, expect `"local_only": true`.
    - Local renames use `local:<old>-><new>`. GitHub renames use `<owner>/<old>-><owner>/<new>`. Moves use
      `move:<absolute-source>-><absolute-destination>`.
 
@@ -112,9 +117,9 @@ replacement paths or per-file counts unless the user explicitly requests them.
    For moves, state whether parent directories need creation. If applicable, show the unchanged GitHub identity and
    `origin`.
 
-   Report the number of Codex thread IDs in `codex_resume`. Keep the IDs and their destination directories in the helper
-   output unless the user requests them. If `shared_claude_directory` is true, report that the helper will leave the
-   shared Claude directory in place.
+   Summarize the Codex Desktop files and occurrences in `codex_desktop`. Report the number of Codex thread IDs in
+   `codex_resume`. Keep the IDs and their destination directories in the helper output unless the user requests them. If
+   `shared_claude_directory` is true, report that the helper will leave the shared Claude directory in place.
 
 5. Pass the preview's exact token to the helper internally:
 
@@ -126,7 +131,10 @@ replacement paths or per-file counts unless the user explicitly requests them.
    `--local-move`.
 
    The helper re-runs preflight, backs up every replacement file, applies deterministic literal replacements, and
-   attempts rollback on failure. Never bypass its clean-tree, target-path, or token checks.
+   attempts rollback on failure. The helper commits Codex Desktop settings after file replacements. If the transaction
+   fails, it attempts to restore the previous settings and reverse the move. Avoid concurrent workspace edits in Codex
+   Desktop. If the settings change during the operation, check the rollback result before you repeat the preview. Never
+   bypass its clean-tree, target-path, or token checks.
 
 6. Verify the destination with `pwd -P` from the new folder. Search the eligible files for remaining old paths or names.
    Report intentional remaining matches separately. For repositories with remotes, also run `gh repo view` and
@@ -147,6 +155,9 @@ paths, URLs, and rollback errors exact and undecorated.
 If `shared_claude_directory` is true, report that the helper kept sessions from multiple projects in the original
 directory. Give the user `claude --resume <session-id>` to
 [resume by ID across project directories](https://code.claude.com/docs/en/sessions.md#resume-by-session-id-or-name).
+
+Verify the Codex Desktop settings against the `codex_desktop` preview. If the app still shows cached paths, tell the
+user that a reload may be necessary.
 
 Report the number of Codex thread IDs in the apply result. A folder-filtered session list can still use the previous
 working directory. To resume a specific thread from the moved workspace, give the user the
