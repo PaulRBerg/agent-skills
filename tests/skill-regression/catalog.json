@@ -25,7 +25,8 @@
     "agents-brain": {
       "positive": {
         "guard-first": "Update AGENTS.md to match the justfile recipes we renamed today.",
-        "catalog-guard": "Scaffold a project skill for our database migration runbook."
+        "catalog-guard": "Scaffold a project skill for our database migration runbook.",
+        "review-existing": "Create a release-notes skill for this repo. Our release workflow already prepares the changelog."
       },
       "negative": {
         "skill-harmonization": "Compare this repo's skills with the ones installed in my home directory and flag collisions.",
@@ -34,6 +35,7 @@
       "contract": {
         "guard-first": "SKILL.md#Repository Guard Rail :: run scripts/preflight.sh … before discovery or writes … On a nonzero exit, stop and report the message exactly",
         "catalog-guard": "references/create-skill.md#1. Apply the Repository Catalog Guard :: If they define a skill source catalog and lifecycle, stop this workflow",
+        "review-existing": "references/create-skill.md#Review Existing Skills :: Complete this read-only review before scaffolding or handing creation to a catalog workflow … public and private global skills and project-local skills throughout the working repository … Include skills absent from the installed list … Reuse an available skill … Extend a skill … linking a focused reference … Create when no candidate fits … ask whether to use it or create the separate skill",
         "confirmed-deletes": "SKILL.md#Maintenance Authority :: Require explicit confirmation before deleting README.md, AGENTS.md",
         "completion": "SKILL.md#Completion and Report :: Context updated only after writes and required validation pass"
       }

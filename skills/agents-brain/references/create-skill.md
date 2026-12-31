@@ -13,6 +13,7 @@ maintenance, apply the evidence gate in this skill's `references/maintain-skills
 ## Contents
 
 - [Input](#input)
+- [Review existing skills](#review-existing-skills)
 - [Repository catalog guard](#1-apply-the-repository-catalog-guard)
 - [Local scope](#2-resolve-and-validate-the-local-scope)
 - [Current format sources](#3-read-the-current-format-sources)
@@ -25,13 +26,45 @@ maintenance, apply the evidence gate in this skill's `references/maintain-skills
 
 - **skill-name** (optional): A kebab-case name such as `my-skill`. If omitted, derive the shortest unambiguous
   kebab-case domain name for the skill's purpose. Do not repeat the repository or app name as context, for example
-  `price-estimator`, not `budget-price-estimator`. If you derive a name, state it in the completion report. Stop only
-  when a supplied name is invalid or collides with an existing skill. See the collision check in step 2.
+  `price-estimator`, not `budget-price-estimator`. If you derive a name, state it in the completion report. Stop when a
+  supplied name is invalid or collides with an existing skill. See the collision check in step 2.
 
 Reject `--global`, explicit destination paths, and other scope overrides. The invocation working directory is the only
 supported scope.
 
 ## Workflow
+
+### Review Existing Skills
+
+For agent-initiated creation, skip this section. Use only the [repository review](maintain-skills.md#bound-the-review).
+
+For every user request to create a skill, treat creation as provisional, even when the user supplies a name. Complete
+this read-only review before scaffolding or handing creation to a catalog workflow.
+
+Read the applicable repository instructions. Identify the requested trigger, outcome, audience, and permissions. Check
+public and private global skills and project-local skills throughout the working repository.
+
+1. Read `ai-skillet map --help`. In a Git repository, run `ai-skillet map --portfolio-root . --format json` from the
+   invocation directory. Check the repository, including nested skill directories, plus `~/.agents/skills` and
+   `~/.claude/skills`. Include any internal skills the repository defines outside the standard directories.
+2. Locate public and private source catalogs from user instructions, skill paths, and installation settings. Include
+   skills absent from the installed list. Run `ai-skillet map --root "<root>" --format json` for each additional root.
+   Outside Git, use explicit roots for the project and user skills too. Report any gaps in coverage.
+3. Group aliases by resolved path. Compare descriptions in `SKILL.md` with the requested outcome. Read each plausible
+   match and its relevant references even when names differ. Check whether the intended users can invoke it.
+
+Choose the smallest option that serves the request.
+
+- **Reuse** an available skill that already delivers the outcome. Show how to invoke it.
+- **Extend** a skill when the request adds a branch to the same workflow. Identify the specific change, such as
+  reorganizing its instructions or linking a focused reference from `SKILL.md`.
+- **Create** when no candidate fits or the workflow needs a separate scope or permission boundary. Honor an explicit
+  choice to keep the skill separate despite overlap. State the reason and continue to the catalog guard without
+  reconfirming.
+
+For reuse or extension, name the candidate and explain the fit before writing. If the user has not authorized the
+alternative, ask whether to use it or create the separate skill. For an authorized extension, update and validate the
+owning source through its own workflow. Never edit global installations or copy private material into shared files.
 
 ### 1. Apply the Repository Catalog Guard
 

@@ -8,6 +8,10 @@ description: Checklists for creating, renaming, deleting, and shelving catalog a
 Use these checklists to create, rename, delete, or shelve skills owned by this repository. Catalog skills
 (`skills/<name>/`) and internal skills (`.agents/internal-skills/<name>.md`) have different rules. Do not mix them.
 
+Before creating either kind at the user's request, apply
+[Review Existing Skills](../../skills/agents-brain/references/create-skill.md#review-existing-skills) once. Reuse a
+completed review from the same request. If creation proceeds, use the applicable checklist below.
+
 ## Create (Catalog)
 
 1. Scaffold `skills/<name>/` with `SKILL.md` and `agents/openai.yaml`. Set frontmatter per `@skill-authoring`, including

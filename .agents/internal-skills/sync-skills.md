@@ -105,7 +105,7 @@ Wherever a consumer declares an ai-skillet minimum version, keep it at `1.0.0+`.
 ai-skillet subcommand directly:
 
 - `skill-harmonization` uses `map`, plus optional `doctor` evidence.
-- `agents-brain create-skill` uses `doctor`.
+- `agents-brain create-skill` uses `map` for user-requested creation and `doctor` for local validation.
 - `agents-brain maintain` uses `map` as optional evidence, with explicit `--root` and `--skill` filters. When the CLI is
   unavailable, it uses bounded repository searches.
 
