@@ -111,14 +111,16 @@ fn default_broad_root_excludes_agent_homes_and_catalog_sources_unless_enabled() 
     let home = TempDir::new().unwrap();
     common::write(home.path().join("workspace/tool/SKILL.md"), common::skill("tool", ""));
     common::write(home.path().join(".agents/skills/installed/SKILL.md"), common::skill("installed", ""));
-    common::write(home.path().join("projects/agent-skills/skills/source/SKILL.md"), common::skill("source", ""));
+    common::write(home.path().join("skills/skills/source/SKILL.md"), common::skill("source", ""));
+    common::write(home.path().join("skills-private/skills/private/SKILL.md"), common::skill("private", ""));
 
     let output = common::ai_skillet().args(["map", "--format", "json"]).env("HOME", home.path()).output().unwrap();
     assert!(output.status.success());
     let ordinary: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(ordinary["roots"][0]["mode"], "broad");
-    assert_eq!(ordinary["skills"].as_array().unwrap().len(), 1);
-    assert_eq!(ordinary["skills"][0]["name"], "tool");
+    let names: Vec<_> =
+        ordinary["skills"].as_array().unwrap().iter().map(|skill| skill["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["private", "tool"]);
 
     let output = common::ai_skillet()
         .args(["map", "--format", "json", "--include-catalog-sources"])
@@ -129,7 +131,7 @@ fn default_broad_root_excludes_agent_homes_and_catalog_sources_unless_enabled() 
     let included: Value = serde_json::from_slice(&output.stdout).unwrap();
     let names: Vec<_> =
         included["skills"].as_array().unwrap().iter().map(|skill| skill["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["source", "tool"]);
+    assert_eq!(names, ["private", "source", "tool"]);
 }
 
 #[cfg(unix)]

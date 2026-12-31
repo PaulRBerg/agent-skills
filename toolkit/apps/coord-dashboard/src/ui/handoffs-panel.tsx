@@ -276,7 +276,8 @@ export function HandoffsPanel() {
             Handoffs
           </h2>
           <p className="mt-1 text-sm/5 text-muted">
-            Read-only task handoffs from ~/projects, ~/work, the Desktop, and the archive
+            Read-only task handoffs from ~/projects, ~/work, ~/skills, ~/skills-private, the
+            Desktop, and the archive
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-y border-line py-2">

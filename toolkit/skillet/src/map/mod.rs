@@ -349,9 +349,6 @@ mod tests {
                 "~/go/pkg/mod",
             ]
         );
-        assert_eq!(
-            record.catalog_sources,
-            vec!["~/projects/agent-skills", "~/sablier/agent-skills", "~/sablier/sablier-skills"]
-        );
+        assert_eq!(record.catalog_sources, vec!["~/skills", "~/sablier/agent-skills", "~/sablier/sablier-skills"]);
     }
 }

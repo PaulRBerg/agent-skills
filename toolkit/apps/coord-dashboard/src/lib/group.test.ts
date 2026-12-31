@@ -4,7 +4,7 @@ import { groupSnapshotByRepo } from "@/lib/group.js";
 import { sampleSnapshot } from "@/lib/sample-snapshot.js";
 
 const toolkitRoot = "/Users/prb/projects/agent-toolkit";
-const skillsRoot = "/Users/prb/projects/agent-skills";
+const skillsRoot = "/Users/prb/skills";
 
 describe("groupSnapshotByRepo", () => {
   test("creates lanes for session and claim roots and sorts them by recent activity", () => {
@@ -44,10 +44,11 @@ describe("groupSnapshotByRepo", () => {
     const toolkitLane = lanes.find((lane) => lane.repoRoot === toolkitRoot);
     const skillsLane = lanes.find((lane) => lane.repoRoot === skillsRoot);
 
-    expect(toolkitLane?.drafts.map((laneDraft) => laneDraft.draft.id)).toEqual(["draft-4a91"]);
-    expect(toolkitLane?.drafts[0]?.who).toBe("🐢 Queue Kid");
-    expect(skillsLane?.drafts.map((laneDraft) => laneDraft.draft.id)).toEqual(["draft-b7f2"]);
-    expect(skillsLane?.drafts[0]?.who).toBe("monorepo-dashboard-orchestrator");
+    expect(toolkitLane?.drafts.map(({ draft, who }) => [draft.id, who])).toEqual([
+      ["draft-b7f2", "monorepo-dashboard-orchestrator"],
+      ["draft-4a91", "🐢 Queue Kid"],
+    ]);
+    expect(skillsLane?.drafts).toEqual([]);
   });
 
   test("keeps delegates only beside their live parent session", () => {
@@ -65,6 +66,7 @@ describe("groupSnapshotByRepo", () => {
   test("homes unmatched multi-claim work in its lexicographically first claim root", () => {
     const orphanedSnapshot = {
       ...sampleSnapshot,
+      work: sampleSnapshot.work.map((work) => ({ ...work, claims: work.claims.toReversed() })),
       sessions: sampleSnapshot.sessions.filter(
         (session) => session.session_id !== "019fcbf1-1a53-7e20-a682-520d66c5b87f"
       ),
@@ -72,9 +74,9 @@ describe("groupSnapshotByRepo", () => {
     const lanes = groupSnapshotByRepo(orphanedSnapshot);
 
     expect(
-      lanes.find((lane) => lane.repoRoot === skillsRoot)?.unmatchedWork.map((work) => work.label)
+      lanes.find((lane) => lane.repoRoot === toolkitRoot)?.unmatchedWork.map((work) => work.label)
     ).toContain("docs-followup");
-    expect(lanes.find((lane) => lane.repoRoot === toolkitRoot)?.unmatchedWork).toEqual([]);
+    expect(lanes.find((lane) => lane.repoRoot === skillsRoot)?.unmatchedWork).toEqual([]);
   });
 
   test("keeps handoff-only repositories without inventing an activity time", () => {

@@ -102,6 +102,39 @@ describe("scanHandoffs", () => {
     );
   });
 
+  it("scans both skill repositories directly without traversing other home directories", async () => {
+    const home = await mkdtemp(nodePath.join(tmpdir(), "ai-handoffs-scanner-"));
+    temporaryDirectories.push(home);
+    await Promise.all(
+      ["skills", "skills-private", "other", "skills/nested"].map((repository) =>
+        writeHandoff(
+          nodePath.join(home, repository, ".ai", "task-handoffs", "TASK.md"),
+          repository,
+          new Date()
+        )
+      )
+    );
+
+    expect(await scanHandoffs({ homeDir: home })).toMatchObject([
+      { state: "live", repository: "skills", root: nodePath.join(home, "skills") },
+      { state: "live", repository: "skills-private", root: nodePath.join(home, "skills-private") },
+    ]);
+  });
+
+  it("skips symlinked skill repositories", async () => {
+    const home = await mkdtemp(nodePath.join(tmpdir(), "ai-handoffs-scanner-"));
+    temporaryDirectories.push(home);
+    const outside = nodePath.join(home, "outside");
+    await writeHandoff(
+      nodePath.join(outside, ".ai", "task-handoffs", "TASK.md"),
+      "Escape",
+      new Date()
+    );
+    await symlink(outside, nodePath.join(home, "skills"));
+
+    expect(await scanHandoffs({ homeDir: home })).toEqual([]);
+  });
+
   it("treats entirely missing roots as an empty scan without logging errors", async () => {
     const home = await mkdtemp(nodePath.join(tmpdir(), "ai-handoffs-scanner-"));
     temporaryDirectories.push(home);

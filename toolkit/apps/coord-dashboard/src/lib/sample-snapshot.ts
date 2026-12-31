@@ -91,8 +91,8 @@ export const sampleSnapshot = {
     {
       client: "codex",
       session_id: "019fcbc9-fc31-7772-9bc9-1c7af36775f5",
-      cwd: "/Users/prb/projects/agent-skills",
-      repo_root: "/Users/prb/projects/agent-skills",
+      cwd: "/Users/prb/skills",
+      repo_root: "/Users/prb/skills",
       state: "idle",
       callsign: "🧭 Chain Scout",
       name: null,
@@ -159,7 +159,7 @@ export const sampleSnapshot = {
           scopes: [{ path: "README.md", kind: "exact" }],
         },
         {
-          repo_root: "/Users/prb/projects/agent-skills",
+          repo_root: "/Users/prb/skills",
           blocked_reason: "held by evm-atlas-routing",
           scope_count: 1,
           scopes: [{ path: "README.md", kind: "exact" }],
@@ -177,7 +177,7 @@ export const sampleSnapshot = {
       updated_at: 1_785_833_360,
       claims: [
         {
-          repo_root: "/Users/prb/projects/agent-skills",
+          repo_root: "/Users/prb/skills",
           scope_count: 1,
           scopes: [{ path: "skills/evm-atlas", kind: "recursive" }],
         },
@@ -194,7 +194,7 @@ export const sampleSnapshot = {
       updated_at: 1_785_833_700,
       claims: [
         { repo_root: "/Users/prb/projects/agent-toolkit", scope_count: 2 },
-        { repo_root: "/Users/prb/projects/agent-skills", scope_count: 1 },
+        { repo_root: "/Users/prb/skills", scope_count: 1 },
       ],
     },
     {
@@ -246,7 +246,7 @@ export const sampleSnapshot = {
     },
     {
       id: "5d8caf48",
-      repo_root: "/Users/prb/projects/agent-skills",
+      repo_root: "/Users/prb/skills",
       summary: "A terminated agent may remain visible until its provider inventory refreshes.",
       kind: "improvement",
       state: "stale",
@@ -318,7 +318,7 @@ export const sampleSnapshot = {
       recipient_client: "codex",
       recipient_session_id: "019fcbf9-d75c-7ba3-a481-18068ea954eb",
       recipient_callsign: "🦊 Patch Fox",
-      repo_root: "/Users/prb/projects/agent-skills",
+      repo_root: "/Users/prb/skills",
       text: "The provider-routing reference is the only shared generated input in this scope.",
       created_at: 1_785_833_360,
       acknowledged_at: null,

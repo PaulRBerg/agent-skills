@@ -186,6 +186,15 @@ async function scanIsolatedTarget(
   }
 }
 
+function liveTarget(repositoryRoot: string, root = repositoryRoot): ScanTarget {
+  return {
+    state: "live",
+    root,
+    repository: nodePath.basename(repositoryRoot),
+    handoffDirectory: nodePath.join(repositoryRoot, ".ai", "task-handoffs"),
+  };
+}
+
 export async function scanHandoffs(options: ScanOptions = {}): Promise<HandoffRecord[]> {
   const home = options.homeDir ?? homedir();
   const logError = options.logError ?? defaultLogError;
@@ -193,22 +202,15 @@ export async function scanHandoffs(options: ScanOptions = {}): Promise<HandoffRe
 
   for (const container of [nodePath.join(home, "projects"), nodePath.join(home, "work")]) {
     for (const repositoryRoot of immediateDirectories(container, logError)) {
-      targets.push({
-        state: "live",
-        root: container,
-        repository: nodePath.basename(repositoryRoot),
-        handoffDirectory: nodePath.join(repositoryRoot, ".ai", "task-handoffs"),
-      });
+      targets.push(liveTarget(repositoryRoot, container));
     }
   }
 
-  const desktop = nodePath.join(home, "Desktop");
-  const desktopTarget: ScanTarget = {
-    state: "live",
-    root: desktop,
-    repository: "Desktop",
-    handoffDirectory: nodePath.join(desktop, ".ai", "task-handoffs"),
-  };
+  for (const repository of ["skills", "skills-private"]) {
+    targets.push(liveTarget(nodePath.join(home, repository)));
+  }
+
+  const desktopTarget = liveTarget(nodePath.join(home, "Desktop"));
 
   const archive = nodePath.join(home, ".local", "share", "task-handoffs", "archive");
   for (const originDirectory of immediateDirectories(archive, logError)) {
