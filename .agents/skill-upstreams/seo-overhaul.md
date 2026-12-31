@@ -82,3 +82,36 @@ Preserve these local decisions:
 Review future source changes for useful guidance only. Do not merge content from any source or infer a baseline from the
 markers. When a review changes a fact, verify it against the primary source first, and update the verification date in
 the affected reference file.
+
+## Guidance Review on 2026-12-31
+
+We compared all 13 paths above with the default branch tips below. These revisions identify guidance only. Keep the
+original review markers. No source supplies a merge base.
+
+| Repository                      | Reviewed revision                          |
+| ------------------------------- | ------------------------------------------ |
+| `coreyhaines31/marketingskills` | `47035bbd89c1b472dc54c011189d234d68e9c234` |
+| `squirrelscan/skills`           | `010b45fb984c20a52a3f13af0ace1c876ca65030` |
+| `addyosmani/web-quality-skills` | `afa8da942115f2961fdbfa80807ea0b232ff6c00` |
+| `evilmartians/agent-skills`     | `f86d39585f1c75dfffdcf7b6285263c7a8cb1e81` |
+| `hostinger/mcp`                 | `896d2693a32c7f9708870ead3631f3b91099a229` |
+| `jpcaparas/skills`              | `453f5d207df6da77342e211106c2750b6a360986` |
+| `mrkevops/skills`               | `2956dd00d3f6115d334283678e7bb21d788ea96e` |
+| `daniel-locatelli/skills`       | `888213eea196b8d618db1f61fd23a991d5b09988` |
+| `AgriciDaniel/claude-seo`       | `63e1a5905c709e2149f0143d6c29b67892baa140` |
+| `firecrawl/firecrawl-workflows` | `d2a986240f9d786ae54fc33fcfd9ad37308e9cc3` |
+
+- `evilmartians/agent-skills` prompted a check against the [llms.txt proposal](https://llmstxt.org/). We clarified
+  Markdown routes in `references/implementation.md` and section indexes in `references/agent-readiness.md`. Keep indexes
+  optional.
+- `marketingskills` changed its AI search and schema guidance. Local rules already cover retired rich results and
+  visible Q&A. Store-specific shipping examples fall outside the feature support check.
+- Squirrelscan changed rule counts and category labels. Hostinger changed routing and command examples. `claude-seo`
+  changed data providers and report validation. These changes do not affect the mapped decisions.
+- The other seven paths did not change.
+
+We checked all 26 guides against the scanner index digests. The SHA-256 digest of the index was
+`b63dddb3972e325817c7ff43e4ef1b1fa20cebc56bdb4411683e8f0c747fdef7`. The live `all` response for `https://example.com`
+showed 24 checks and the DNS queries, including HTTPS queries that the DNS-AID guide omits. We clarified scanner levels,
+informational results, DNS-AID, and the limits of local OAuth and Agent Skills checks in
+`references/agent-readiness.md`. Keep the probe independent of the scanner.

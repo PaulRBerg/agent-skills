@@ -203,17 +203,22 @@ path. Read the status of an unknown path through the browser.
 
 ## Markdown Versions of Pages
 
-Emit one Markdown file for each content page during the build.
+Emit one Markdown file for each content page during the build. We verified the route and link conventions against the
+[llms.txt proposal](https://llmstxt.org/#proposal) on 2026-12-31.
 
 - **Source.** When the content source is Markdown or MDX, write the Markdown from that source after the build resolves
   components and includes. Otherwise, convert the main content element of the built HTML.
-- **Location.** Write `<route>.md` beside each page, and `/index.md` for the home page. The negotiation rule maps a
-  route to this file.
+- **Location.** Map `/start` to `/start.md` and the home page to `/index.md`. For `/docs/`, use `/docs/index.md` or
+  `/docs/index.html.md`. For `/guide.html`, use `/guide.md` or `/guide.html.md`. Use the same file for negotiation and
+  discovery links.
 - **Content.** Start with the page title as an H1. Keep the body text, headings, lists, tables, code, and links. Remove
   navigation, footers, banners, and scripts. Write absolute links.
 - **Parity.** The Markdown must state the same content as the HTML page. A different version for agents is cloaking.
 - **Indexing.** Keep the Markdown files out of the sitemap. Send `Link: <html-url>; rel="canonical"` with each one.
-- **Discovery.** Add `<link rel="alternate" type="text/markdown">` to the HTML page, and link the files from `llms.txt`.
+- **Discovery.** Point the HTML page's `<link rel="alternate" type="text/markdown">` at the Markdown file. If the site
+  publishes an `llms.txt` index, link to the file from that index. Point `rel="describedby"` at the most specific index
+  that covers the page. Use the HTML head or an HTTP `Link` header. For example, prefer `/docs/llms.txt` over
+  `/llms.txt` for `/docs/start` when both exist. Preserve existing `Link` values.
 
 Add a conversion library only when the content source is not Markdown. Choose one that the build runtime already
 supports.

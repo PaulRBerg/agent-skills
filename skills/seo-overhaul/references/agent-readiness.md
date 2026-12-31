@@ -4,7 +4,8 @@ Use this reference for audit layer 7. The live isitagentready.com scanner and th
 facts on 2026-12-14. Most of these specifications are drafts or vendor conventions, and they change often. When a fact
 here conflicts with the current specification, follow the specification and tell the user.
 
-We verified scanner behavior, AI catalog links, MCP card discovery, and WebMCP registration on 2026-12-31.
+On 2026-12-31, we verified scanner behavior, AI catalog links, MCP card discovery, WebMCP registration, OAuth discovery,
+Agent Skills index rules, and the llms.txt proposal.
 
 ## Contents
 
@@ -62,15 +63,16 @@ access control, discovery, and commerce.
   result do not count.
 - The `content` profile counts seven checks: robots.txt, sitemap, Link headers, DNS-AID, Markdown negotiation, AI
   crawler rules, and Content Signals. The `apiApp` and `all` profiles add the discovery checks.
-- Levels:
+- Use the [scanner's level definitions](https://isitagentready.com/.well-known/agent-skills/scan-site/SKILL.md).
 
-| Level                | Requirement                                                                             |
-| -------------------- | --------------------------------------------------------------------------------------- |
-| 1 Basic Web Presence | Two of: robots.txt, sitemap, Link headers.                                              |
-| 2 Bot-Aware          | Level 1, AI crawler rules, and Content Signals.                                         |
-| 3 Agent-Readable     | Level 2 and Markdown negotiation.                                                       |
-| 4 Agent-Integrated   | Level 3 and one of: MCP server card, A2A agent card, Agent Skills index, API catalog.   |
-| 5 Agent-Native       | Level 4 and two of: Web Bot Auth, all four integration checks, authentication metadata. |
+| Level                | Requirement                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------- |
+| 0 Not Ready          | Fewer than two of the three level 1 checks pass.                                                        |
+| 1 Basic Web Presence | At least two of robots.txt, sitemap, and Link headers.                                                  |
+| 2 Bot-Aware          | Level 1, AI crawler rules, and Content Signals.                                                         |
+| 3 Agent-Readable     | Level 2 and Markdown negotiation.                                                                       |
+| 4 Agent-Integrated   | Level 3 and one of: MCP server card, A2A agent card, Agent Skills index, API catalog.                   |
+| 5 Agent-Native       | Level 4 and two of Web Bot Auth, all four integrations, and authentication metadata (OAuth or Auth.md). |
 
 - A content site can reach level 3 from the repository alone. It reaches level 4 only when it has a real agent skill to
   publish. Level 5 needs real services. Tell the user which level is the truthful ceiling for the site type.
@@ -86,7 +88,10 @@ curl -sS https://isitagentready.com/api/scan \
   -d '{"url":"https://example.com","profile":"content"}'
 ```
 
-- `profile` is `content`, `apiApp`, or `all`. Add `"format":"agent"` for a Markdown list of the failing checks.
+- `profile` is `content`, `apiApp`, or `all`. Add `"format":"agent"` to get fixes in Markdown for scored checks that
+  failed.
+- Use JSON for informational results. The Markdown response omits OAuth discovery, OAuth Protected Resource, Auth.md,
+  Personal Agent Protocol (Poppy), and Search for Agents. These checks do not affect the percentage.
 - The JSON result has `level`, `levelName`, `nextLevel`, and `checks.<category>.<check>` with a `status` of `pass`,
   `fail`, `neutral`, or `unableToCheck`. Each check carries the request and response evidence.
 - Find the applicable guide in the [scanner's index](https://isitagentready.com/.well-known/agent-skills/index.json).
@@ -173,11 +178,14 @@ decides how to implement it. See [implementation.md](implementation.md#markdown-
 
 ## llms.txt
 
-`/llms.txt` is a Markdown index of the site for language models ([llmstxt.org](https://llmstxt.org/)).
+`/llms.txt` is a Markdown index of the site for language models. The [proposal](https://llmstxt.org/#format) also allows
+a section index such as `/docs/llms.txt`. The probe checks only the root index.
 
 - The format requires only the H1 title. A blockquote summary can follow it. H2 sections hold link lists of the form
   `- [name](url): note`.
 - Link the Markdown version of each page when one exists.
+- Resolve relative links against the optional `Base URL:` line near the top of the index. If the base lacks a trailing
+  slash, append one. If the line is absent, use the URL from which you retrieved the index.
 - Curate it. List the pages that explain the product or the documentation. Do not copy the sitemap.
 - It is a convention. Google Search ignores it, and the isitagentready.com scanner does not check it. Lighthouse checks
   it, and some coding agents read it. Add it for documentation and product sites. Its absence is not a defect.
@@ -219,7 +227,10 @@ decides how to implement it. See [implementation.md](implementation.md#markdown-
 ```
 
 - Each entry needs `name`, `type`, `description`, `url`, and `digest`. `type` is `skill-md` or `archive`.
-- `name` has 1 to 64 lowercase letters, digits, and hyphens.
+- `name` has 1 to 64 lowercase letters, digits, and hyphens. Use hyphens only between alphanumeric characters.
+- The [scanner](https://isitagentready.com/.well-known/agent-skills/agent-skills/SKILL.md) rejects an unknown `$schema`
+  URI and needs at least one valid entry. Check the schema URI, names, and types separately. For the first 20 entries,
+  the probe checks string fields and verifies digests when it can retrieve the complete artifact within scope.
 - `digest` is the SHA-256 of the artifact's exact bytes. Compute it during the build. Clients must reject a mismatch,
   and the probe reports one as a failure.
 - Each `SKILL.md` starts with YAML front matter that has `name` and `description`.
@@ -242,6 +253,15 @@ Add each file only when the site runs the service. Take every URL from the runni
 
 An authentication library or identity provider usually serves the OAuth files. Expose its output. Do not write these
 files by hand.
+
+For OAuth, the probe checks only the root paths on the site. Before you report missing
+[OAuth metadata](https://isitagentready.com/.well-known/agent-skills/oauth-discovery/SKILL.md), check
+`authorization_servers` in the protected resource metadata. An issuer can use another host or a path. For an issuer at
+`https://auth.example.com/tenant`, [RFC 8414](https://www.rfc-editor.org/rfc/rfc8414#section-3.1) uses
+`/.well-known/oauth-authorization-server/tenant` on that host.
+[OpenID Connect](https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfigurationRequest) uses
+`/tenant/.well-known/openid-configuration`. Within the audit scope, verify that the returned `issuer` matches the
+advertised URL exactly.
 
 Before you write a card, read the current MCP specification. Check the AI catalog for a link to the card or an embedded
 card. [SEP-2127](https://modelcontextprotocol.io/seps/2127-mcp-server-cards) recommends
@@ -294,8 +314,11 @@ is a community group draft, and browser support is experimental.
 
 ## Checks Outside the Repository
 
-- **DNS-AID.** The scanner looks for DNSSEC-signed SVCB or HTTPS records under `_agents.<host>`. It counts in the
-  `content` profile. DNS is outside the repository. Report it as `off-site`, and only for a site that runs an agent or
+- **DNS-AID.** The scanner queries SVCB and HTTPS records at `_index._agents.<host>`, `_a2a._agents.<host>`, and
+  `_mcp._agents.<host>`. It also queries TXT at `_index._agents.<host>`. Check
+  `checks.discoverability.dnsAid.details.queriesAttempted` for the actual queries. The
+  [guide](https://isitagentready.com/.well-known/agent-skills/dns-aid/SKILL.md) recommends DNSSEC and requires it for
+  TLSA records. DNS-AID counts in the `content` profile. Report it as `off-site` only for a site that runs an agent or
   MCP endpoint.
 - **Agent search endpoint.** The scanner reports `/.well-known/search?q=` as information only. It is a vendor feature.
   Skip it unless the site already has a search service.
