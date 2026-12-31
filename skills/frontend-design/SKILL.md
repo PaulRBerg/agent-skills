@@ -141,6 +141,7 @@ the brief or a clear function. After the first render, identify other unexamined
 - Keep the remaining copy short and write it from the user's side: specific nouns, active verbs, consistent action
   names, and sentence case. A control's label must describe its result. Give empty and error states a visual treatment
   and one clear next action.
+- Render web URLs and Markdown links in page copy as clickable `<a href>` elements with descriptive link text.
 - Use familiar controls and the project's icon library. Give unfamiliar icon-only controls accessible names and visible
   tooltips where appropriate. When a cue replaces visible text, keep that text as the accessible name or in a tooltip.
 - Motion is optional. When using it, concentrate it where it explains hierarchy or gives useful interaction feedback.
