@@ -10,6 +10,7 @@ ignore checks. Do not introduce libgit2 or persisted CLI state.
 - `src/clipboard.rs` selects the desktop clipboard backend and verifies copied commands byte-for-byte.
 - `src/archive.rs` moves completed handoffs into the user archive.
 - `src/git.rs` is the only subprocess boundary for Git operations.
+- `src/worker.rs` runs CLI workers. `src/fable.rs` and `src/imagegen.rs` verify their respective results.
 
 ## Invariants
 
@@ -17,6 +18,7 @@ ignore checks. Do not introduce libgit2 or persisted CLI state.
 - Creation never overwrites a target or traverses symlinked handoff directories.
 - Failed creation removes its staged file, published target, and any directories created by that invocation.
 - Tests isolate repositories, `HOME`, clipboard commands, and archive storage in temporary directories.
+- Test direct calls with fake CLIs. Keep worker diagnostics separate from successful stdout.
 
 ## Validation
 
@@ -26,7 +28,7 @@ aggregate Rust gate.
 ## CLI reference
 
 `ai-handoff` creates immutable task-handoff Markdown files. It emits the exact Codex launch command for them. It
-archives completed handoffs without changing the rest of a document.
+archives completed handoffs without changing the rest of a document. It also runs direct advice and image requests.
 
 ### Installation
 
@@ -54,6 +56,8 @@ ai-handoff create [--check] --repo <dir>... [--launch-repo <dir>]
                   --category <category> --task <task> [--draft <body.md>]
                   [--before-work-skill <dir>] [--no-clipboard] <FILENAME.md>
 ai-handoff archive <handoff-path>
+ai-handoff fable [--effort LEVEL] [PROMPT]
+ai-handoff imagegen [-i FILE]... [-o FILE.png] [PROMPT]
 ```
 
 `create` canonicalizes and deduplicates Git worktrees. ai-handoff publishes a single-repository handoff below that
@@ -73,3 +77,18 @@ commands remain absolute.
 
 `archive` moves a handoff to `$HOME/.local/share/task-handoffs/archive/<origin>/`, adding a UTC timestamp when the name
 is occupied.
+
+### Direct calls
+
+Both commands run the authenticated CLI in the current directory without requiring a Git worktree. Omit `PROMPT` to read
+multiline input from stdin. Each call starts a new session and surfaces child failures without retrying.
+
+- `fable` runs Claude with `--model fable --no-session-persistence` and only Read, Glob, and Grep. It uses configured
+  effort unless you specify `--effort`. It checks the success envelope and `modelUsage` before printing advice to stdout
+  and model and session details to stderr.
+- `imagegen` runs `codex exec --sandbox read-only --skip-git-repo-check --no-subagents --json` for one built-in preview.
+  Repeat `-i` or `--image` for input images. The wrapper requires a successful `image_generation` event and one verified
+  PNG from that thread under `$CODEX_HOME/generated_images`. The encoded and decoded sizes must each stay within 64 MiB.
+  With `-o` or `--output`, the wrapper atomically copies the PNG to a new file in an existing directory without
+  overwriting. It prints the absolute result path to stdout. It prints the thread ID and any final model answer to
+  stderr. The wrapper asks Codex to include the final prompt and path in that answer.

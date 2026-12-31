@@ -3,7 +3,7 @@ use std::{fmt, path::PathBuf};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 
 #[derive(Debug, Parser)]
-#[command(name = "ai-handoff", version, about = "Create and archive agent task handoffs")]
+#[command(name = "ai-handoff", version, about)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Command,
@@ -15,6 +15,34 @@ pub enum Command {
     Create(CreateArgs),
     /// Archive a completed task handoff.
     Archive(ArchiveArgs),
+    /// Ask Claude Fable for read-only advice in the current directory.
+    Fable(FableArgs),
+    /// Generate or edit a PNG with Codex in the current directory.
+    Imagegen(ImagegenArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct FableArgs {
+    /// Request an effort level. Defaults to the Claude Code configuration.
+    #[arg(long, value_name = "LEVEL", value_parser = ["low", "medium", "high", "xhigh", "max"])]
+    pub effort: Option<String>,
+
+    /// Question for Fable. Omit to read from stdin.
+    pub prompt: Option<String>,
+}
+
+#[derive(Debug, Args)]
+pub struct ImagegenArgs {
+    /// Attach an input image. Repeat to attach more images.
+    #[arg(short = 'i', long = "image", value_name = "FILE")]
+    pub images: Vec<PathBuf>,
+
+    /// Save the image to a new PNG file.
+    #[arg(short, long, value_name = "FILE.png")]
+    pub output: Option<PathBuf>,
+
+    /// Image instructions. Omit to read from stdin.
+    pub prompt: Option<String>,
 }
 
 #[derive(Debug, Args)]

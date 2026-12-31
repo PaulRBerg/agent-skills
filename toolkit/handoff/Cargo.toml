@@ -1,6 +1,6 @@
 [package]
 authors.workspace = true
-description = "Create and archive agent task handoffs"
+description = "Manage task handoffs, consult Fable, and generate images"
 edition.workspace = true
 license.workspace = true
 name = "ai-handoff"
@@ -11,9 +11,13 @@ version = "1.0.0"
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap.workspace = true
+nix = { version = "0.31", features = ["process", "signal"] }
+png = "0.18"
 rustix = { version = "1", features = ["fs"] }
+serde_json.workspace = true
+signal-hook = "0.4"
+tempfile.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
 assert_cmd.workspace = true
-tempfile.workspace = true
