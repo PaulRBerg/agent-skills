@@ -91,19 +91,25 @@ pub struct SessionStore {
 impl SessionStore {
     /// Creates a store for the YAML-configured database and ensures schema-v1 exists.
     pub fn new(config: &AppConfig) -> Result<Self> {
-        Self::with_busy_timeout(config, DEFAULT_BUSY_TIMEOUT)
+        let store = Self::configured(config, DEFAULT_BUSY_TIMEOUT);
+        store.initialize()?;
+        Ok(store)
     }
 
-    pub(crate) fn with_busy_timeout(config: &AppConfig, busy_timeout: Duration) -> Result<Self> {
-        let store = Self {
+    /// Avoid repeating a failed schema read for each operation in a time-limited hook.
+    pub(crate) fn for_hook(config: &AppConfig) -> Result<Option<Self>> {
+        let store = Self::configured(config, Duration::from_millis(100));
+        Ok(store.initialize()?.then_some(store))
+    }
+
+    fn configured(config: &AppConfig, busy_timeout: Duration) -> Self {
+        Self {
             database_path: config.database.path.clone(),
             busy_timeout,
             auto_cleanup_enabled: config.cleanup.auto_cleanup_enabled,
             export_before_cleanup: config.cleanup.export_before_cleanup,
             retention_days: config.cleanup.retention_days,
-        };
-        store.initialize()?;
-        Ok(store)
+        }
     }
 
     /// Creates a store for an explicit database path, primarily for isolated callers and tests.
@@ -293,19 +299,19 @@ impl SessionStore {
 
     /// Only an unsupported newer schema is fatal; every other failure is logged so a hook can
     /// still notify without session state.
-    fn initialize(&self) -> Result<()> {
+    fn initialize(&self) -> Result<bool> {
         let connection = match self.open_database() {
             Ok(connection) => connection,
             Err(error) => {
                 tracing::error!(%error, "failed to open session database");
-                return Ok(());
+                return Ok(false);
             }
         };
         let version = match connection.pragma_query_value(None, "user_version", |row| row.get::<_, i32>(0)) {
             Ok(version) => version,
             Err(error) => {
                 tracing::error!(%error, "failed to read session database schema version");
-                return Ok(());
+                return Ok(false);
             }
         };
         if version > SCHEMA_VERSION {
@@ -323,8 +329,9 @@ impl SessionStore {
         });
         if let Err(error) = initialized {
             tracing::error!(%error, "failed to initialize session database schema");
+            return Ok(false);
         }
-        Ok(())
+        Ok(true)
     }
 
     fn open_database(&self) -> Result<Connection> {
@@ -457,6 +464,18 @@ mod tests {
     use tempfile::tempdir;
 
     use super::*;
+
+    #[test]
+    fn unavailable_database_only_disables_tracking_for_the_current_hook() {
+        let directory = tempdir().unwrap();
+        let mut config = AppConfig::default();
+        config.database.path = directory.path().join("sessions.db");
+        let db = Connection::open(&config.database.path).unwrap();
+        db.execute_batch("BEGIN EXCLUSIVE").unwrap();
+        assert!(SessionStore::for_hook(&config).unwrap().is_none());
+        db.execute_batch("ROLLBACK").unwrap();
+        assert!(SessionStore::for_hook(&config).unwrap().is_some());
+    }
 
     #[test]
     fn tracks_active_turns_and_latest_completion() {
